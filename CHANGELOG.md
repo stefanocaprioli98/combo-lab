@@ -7,6 +7,17 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v27 — Duella più dinamico
+- Le carte attivate brillano e compaiono ingrandite al centro dello schermo con il numero della catena
+  (bagliore azzurro per le tue, rosso per quelle dell'avversario).
+- Animazioni per evocazioni, attacchi (il mostro che attacca si sposta, il bersaglio trema),
+  carte pescate e carte che arrivano sul campo.
+- I Life Points tremano quando si subiscono danni, con il numero che sale (−1000, +500).
+- Le carte giocabili hanno un bagliore che "respira"; toccando una carta fa uno zoom prima di aprirsi.
+- Le finestre di scelta aspettano la fine dell'animazione della carta attivata.
+- Domande e suggerimenti del motore in italiano (es. "Scegli le carte da mandare al Cimitero"),
+  senza più segnaposto come "[%ls]".
+
 ### v26 — Duella: carte dell'avversario rivelate
 - Se un effetto rende pubbliche le carte dell'avversario (es. **Mind Scan**), la sua mano si vede in alto
   e le sue carte coperte mostrano l'immagine; toccandole si legge l'effetto.

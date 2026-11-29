@@ -104,17 +104,54 @@ const nameOf = code => (info(code) || {}).name || 'Carta coperta';
 const needsScript = c => !(c.data.type & T.TOKEN) && !((c.data.type & T.NORMAL) && !(c.data.type & T.PENDULUM));
 
 /* testo di una descrizione del motore: stringa di sistema o stringa dell'effetto di una carta */
-function descText(desc, code) {
+/* traduzione italiana delle domande e dei suggerimenti più frequenti del motore */
+const SYS_IT = {
+  1: "Evocazione Normale", 2: "Evocazione Speciale", 3: "Evocazione di Scoperta", 7: "Attiva",
+  10: "Rimuovi i segnalini", 11: "Paga LP", 12: "Stacca i materiali",
+  30: "Si è verificato un replay: continuare l'attacco?", 31: "Attaccare direttamente?", 32: "Condurre un'altra Battle Phase?",
+  64: "Gemini", 65: "Usa l'effetto", 66: "Lasciala rivelata",
+  90: "Evocazione Normale senza Tributi?", 91: "Usare l'Evocazione Normale aggiuntiva?", 92: "Usare un mostro dell'avversario?",
+  93: "Continuare a scegliere i materiali?", 94: "Attivare ora l'effetto di questa carta?", 95: "Usare l'effetto di «%ls»?",
+  96: "Usare l'effetto di «%ls» per evitare la distruzione?", 97: "Mettere «%ls» nella Zona Magie & Trappole?", 98: "Applicare un effetto che sostituisce il costo?",
+  200: "Usare l'effetto di «%ls» da [%ls]?", 202: "Controllare il terreno?", 203: "Attivare una carta o un effetto?",
+  205: "Scegli l'ordine (dall'alto verso il basso)", 206: "Scegli l'ordine degli anelli della catena", 210: "Continuare a selezionare carte?",
+  218: "Pagare LP con l'effetto di «%ls» invece?", 219: "Staccare materiali Xyz con l'effetto di «%ls» invece?",
+  221: "Attivare l'effetto innescato di «%ls» da [%ls]?", 222: "Attivare un effetto innescato?",
+  500: "Scegli i Tributi", 501: "Scegli le carte da scartare", 502: "Scegli le carte da distruggere", 503: "Scegli le carte da bandire",
+  504: "Scegli le carte da mandare al Cimitero", 505: "Scegli le carte da far tornare in mano", 506: "Scegli le carte da aggiungere alla mano",
+  507: "Scegli le carte da rimettere nel Deck", 508: "Scegli la carta da Evocare Normalmente", 509: "Scegli le carte da Evocare Specialmente",
+  510: "Scegli le carte da posizionare", 511: "Scegli i materiali da Fusione", 512: "Scegli i materiali Synchro", 513: "Scegli i materiali Xyz",
+  514: "Scegli carte scoperte", 515: "Scegli carte coperte", 516: "Scegli mostri in Posizione di Attacco", 517: "Scegli mostri in Posizione di Difesa",
+  518: "Scegli la carta da equipaggiare", 519: "Scegli i materiali Xyz da staccare", 520: "Scegli i mostri di cui prendere il controllo",
+  521: "Scegli le carte da sostituire", 526: "Scegli le carte da rivelare", 527: "Scegli le carte da mettere sul terreno",
+  528: "Scegli il mostro di cui cambiare posizione", 529: "Scegli una tua carta", 530: "Scegli una carta dell'avversario",
+  531: "Scegli i mostri per l'Evocazione tramite Tributo", 532: "Scegli il mostro da cui staccare materiali Xyz", 533: "Scegli i materiali Link",
+  534: "Scegli le carte da tenere sul terreno", 549: "Scegli il bersaglio dell'attacco", 550: "Scegli l'effetto da attivare",
+  551: "Scegli i bersagli dell'effetto", 552: "Scegli testa o croce", 553: "Scegli il risultato del dado", 554: "Dichiara un tipo di carta",
+  555: "Scegli un'opzione", 556: "Scegli l'effetto da applicare", 560: "Scegli", 561: "Scegli la posizione", 562: "Dichiara un Attributo",
+  563: "Dichiara un Tipo", 564: "Dichiara il nome di una carta", 565: "Dichiara un numero", 566: "Scegli l'effetto da attivare",
+  567: "Dichiara un Livello/Rango", 568: "Scegli la carta da risolvere", 569: "Scegli la zona dove mettere «%ls»",
+  570: "Scegli le zone da rendere inutilizzabili", 571: "Scegli la zona in cui spostare la carta", 572: "Scegli le carte su cui mettere un segnalino",
+  573: "Aggiungi le carte alla mano", 574: "Manda le carte al Cimitero", 575: "Scegli le carte da annullare",
+  576: "Scegli le carte a cui cambiare ATK/DEF", 577: "Scegli le carte a cui applicare l'effetto", 578: "Scegli le carte da collegare come materiale",
+  579: "Scegli le carte da far tornare al Cimitero"
+};
+const LOC_IT = { 1: 'Deck', 2: 'mano', 4: 'Zona Mostri', 8: 'Zona Magie & Trappole', 16: 'Cimitero', 32: 'bandite', 64: 'Extra Deck', 128: 'materiali Xyz', 256: 'Zona Magia Terreno', 512: 'Zona Pendulum' };
+
+/* testo di una descrizione del motore: stringa di sistema (in italiano se possibile) o stringa dell'effetto di una carta.
+   I segnaposto %ls diventano, nell'ordine, il nome della carta e il luogo. */
+function descText(desc, code, loc) {
   const d = BigInt(desc || 0);
   let s = '';
   if (d === 0n) s = '';
-  else if (d < 10000n) s = E.sys.get(Number(d)) || '';
+  else if (d < 10000n) s = SYS_IT[Number(d)] || E.sys.get(Number(d)) || '';
   else {
     const c = info(Number(d >> 20n));
     s = (c && c.strs[Number(d & 0xfffffn)]) || (c ? c.name : '');
   }
   if (code) s = s.replace('%ls', nameOf(code));
-  return s;
+  if (loc) s = s.replace('%ls', LOC_IT[loc & 0x3ff] || '');
+  return s.replace(/\s*\[%ls\]|%ls/g, '').replace(/%d/g, '');
 }
 
 async function fetchScripts(list) {
@@ -190,7 +227,7 @@ function createDuel(cfg) {
   };
   addDeck(me, cfg.mine.cards);
   addDeck(1 - me, cfg.opp.cards);
-  D = { h, me, cfg, lp: [8000, 8000], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
+  D = { h, me, cfg, fx: [], prev: new Map(), prevHand: new Map(), lp: [8000, 8000], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
     mode: null, picks: [], minimized: false, botRetry: 0, missing, busy: false };
   core.startDuel(h);
   if (skipped) toast(`${skipped} carte non trovate nel database del motore: saltate`);
@@ -212,7 +249,10 @@ function step() {
     if (auto) { send(auto); continue; }
     D.minimized = false;
     render();
-    ask(req);
+    // lascia finire l'animazione delle carte attivate prima di aprire la finestra di scelta
+    const wait = fxBusyUntil - performance.now();
+    if (wait > 0) setTimeout(() => { if (D && D.req === req) ask(req); }, wait + 200);
+    else ask(req);
     return;
   }
   render();
@@ -246,17 +286,25 @@ function onMsg(m) {
     case 40: D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); break;
     case 41: D.phase = m.phase; break;
     case 90: log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
-    case 60: log(`${who(m.controller)}: Evocazione Normale di ${nameOf(m.code)}`); break;
-    case 62: log(`${who(m.controller)}: Evocazione Speciale di ${nameOf(m.code)}`); break;
-    case 64: log(`${who(m.controller)}: Evocazione di Scoperta di ${nameOf(m.code)}`); break;
+    case 60: case 62: case 64:
+      log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
+      D.fx.push({ kind: 'summon', key: keyOf(m.controller, m.location, m.sequence) });
+      break;
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
-    case 70: log(`Catena ${m.chain_size}: ${nameOf(m.code)} (${who(m.controller)})`, 'chain'); flash(nameOf(m.code)); break;
+    case 70:
+      log(`Catena ${m.chain_size}: ${nameOf(m.code)} (${who(m.controller)})`, 'chain');
+      D.fx.push({ kind: 'chain', key: keyOf(m.controller, m.location, m.sequence), code: m.code, n: m.chain_size, mine: m.controller === D.me });
+      break;
     case 75: case 76: log('  …annullato', 'chain'); break;
     case 91: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)}: −${m.amount} LP`, 'dmg'); break;
     case 92: D.lp[m.player] += m.amount; log(`${who(m.player)}: +${m.amount} LP`); break;
     case 94: D.lp[m.player] = m.lp; break;
     case 100: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)} paga ${m.amount} LP`); break;
-    case 110: log(m.target ? 'Attacco a un mostro' : 'Attacco diretto'); break;
+    case 110:
+      log(m.target ? 'Attacco a un mostro' : 'Attacco diretto');
+      D.fx.push({ kind: 'attack', key: keyOf(m.card.controller, m.card.location, m.card.sequence) });
+      if (m.target) D.fx.push({ kind: 'target', key: keyOf(m.target.controller, m.target.location, m.target.sequence) });
+      break;
     case 31: // CONFIRM_CARDS: carte rivelate
       if (m.player === D.me && m.cards.some(c => c.controller !== D.me)) {
         const t = 'Carte rivelate: ' + m.cards.map(c => nameOf(c.code)).join(', ');
@@ -388,6 +436,7 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   if (opts.act) cls.push('act');
   if (opts.place) cls.push('place');
   if (opts.picked) cls.push('picked');
+  if (opts.enter) cls.push('enter');
   if (!exists(c)) {
     return `<div class="${cls.join(' ')} empty" data-k="${k}"></div>`;
   }
@@ -429,12 +478,17 @@ function render() {
     };
   }
   const S = D.state;
+  const nextPrev = new Map();
   const hasAct = (p, loc, list) => (list || []).some((_, i) => acts.has(keyOf(p, loc, i)));
   const cell = (p, loc, seq) => {
     const list = loc === L.MZONE ? S[p].m : S[p].s;
     const k = keyOf(p, loc, seq);
     const picked = D.picks.some(z => keyOf(z.player, z.location, z.sequence) === k);
-    return cardHTML(list[seq], p, loc, seq, { act: acts.has(k), place: places.has(k), picked });
+    const c = list[seq];
+    const sig = exists(c) ? `${c.code}|${c.position}` : '';
+    const enter = sig && D.prev.get(k) !== sig && !(D.prev.get(k) || '').startsWith(c.code + '|');
+    nextPrev.set(k, sig);
+    return cardHTML(c, p, loc, seq, { act: acts.has(k), place: places.has(k), picked, enter });
   };
   const emz = side => { // side 0 = sinistra, 1 = destra (dal mio punto di vista)
     const mySeq = 5 + side, opSeq = 6 - side;
@@ -462,7 +516,16 @@ function render() {
     ${fwd.map(i => cell(me, L.SZONE, i)).join('')}
     ${pileHTML('Deck', me, L.DECK, null, S[me].deck)}`;
 
-  const hand = S[me].hand.map((c, i) => cardHTML(c, me, L.HAND, i, { act: acts.has(keyOf(me, L.HAND, i)) })).join('');
+  // carte appena arrivate in mano: quelle il cui codice compare più volte di prima
+  const seen = new Map(), handCount = new Map();
+  S[me].hand.forEach(c => handCount.set(c && c.code, (handCount.get(c && c.code) || 0) + 1));
+  const hand = S[me].hand.map((c, i) => {
+    const code = c && c.code, n = (seen.get(code) || 0) + 1;
+    seen.set(code, n);
+    const enter = n > (D.prevHand.get(code) || 0);
+    return cardHTML(c, me, L.HAND, i, { act: acts.has(keyOf(me, L.HAND, i)), enter });
+  }).join('');
+  D.prevHand = handCount;
   const oppHand = S[op].hand.map((c, i) => c && c.isPublic && c.code
     ? cardHTML(c, op, L.HAND, i, { upright: true })
     : '<span class="back mini"></span>').join('');
@@ -477,22 +540,65 @@ function render() {
   const phase = PHASE_NAME[D.phase] || '';
   v.querySelector('.duel-status').innerHTML = `<b>Turno ${D.turn}${phase ? ' · ' + esc(phase) : ''}</b><small>${D.tp === me ? 'Tocca a te' : "Turno dell'avversario"}</small>`;
   v.querySelector('.duel-body').innerHTML = `
-    <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${D.lp[op] < 2000 ? ' low' : ''}">${D.lp[op]}</span><span class="dopphand">${oppHand}</span></div>
+    <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${D.lp[op] < 2000 ? ' low' : ''}" data-p="${op}">${D.lp[op]}</span><span class="dopphand">${oppHand}</span></div>
     <div class="dfield">${field}</div>
-    <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${D.lp[me] < 2000 ? ' low' : ''}">${D.lp[me]}</span></div>
+    <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${D.lp[me] < 2000 ? ' low' : ''}" data-p="${me}">${D.lp[me]}</span></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
     <div class="dbar">${bar}</div>`;
+  D.prev = nextPrev;
+  // variazioni dei Life Points dall'ultimo disegno
+  if (D.shownLp) for (const p of [0, 1]) {
+    const d = D.lp[p] - D.shownLp[p];
+    if (d) D.fx.push({ kind: d < 0 ? 'hit' : 'heal', player: p, amount: Math.abs(d) });
+  }
+  D.shownLp = [...D.lp];
+  playFx();
 }
 
-let flashT;
-function flash(text) {
+/* ---------- effetti grafici ---------- */
+let fxBusyUntil = 0;
+function playFx() {
+  const list = D.fx.splice(0);
   const v = view();
-  let f = v.querySelector('.dflash');
-  if (!f) { f = document.createElement('div'); f.className = 'dflash'; v.appendChild(f); }
-  f.textContent = text;
-  f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
-  clearTimeout(flashT); flashT = setTimeout(() => f.classList.remove('show'), 1600);
+  const now = performance.now();
+  let i = 0;
+  for (const fx of list) {
+    const delay = fx.kind === 'chain' ? Math.max(0, fxBusyUntil - now) : 120 * i++;
+    if (fx.kind === 'chain') fxBusyUntil = Math.max(now, fxBusyUntil) + 750;
+    setTimeout(() => {
+      if (!D) return;
+      if (fx.kind === 'hit' || fx.kind === 'heal') {
+        const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
+        if (el) {
+          pulse(el, 'fx-' + fx.kind, 700);
+          const f = document.createElement('i');
+          f.className = 'lpfloat ' + fx.kind;
+          f.textContent = (fx.kind === 'hit' ? '−' : '+') + fx.amount;
+          el.appendChild(f);
+          setTimeout(() => f.remove(), 1200);
+        }
+        return;
+      }
+      const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
+      if (el) pulse(el, 'fx-' + fx.kind, fx.kind === 'chain' ? 1500 : 900);
+      if (fx.kind === 'chain') showChainCard(fx);
+    }, delay);
+  }
 }
+function pulse(el, cls, ms) {
+  el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), ms);
+}
+/* la carta attivata si ingrandisce al centro dello schermo con un bagliore */
+function showChainCard(fx) {
+  const v = view();
+  const d = document.createElement('div');
+  d.className = 'dfx-card' + (fx.mine ? '' : ' opp');
+  d.innerHTML = `<div class="dfx-glow"></div><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'"><span>Catena ${fx.n} · ${esc(nameOf(fx.code))}</span>`;
+  v.appendChild(d);
+  setTimeout(() => d.remove(), 1300);
+}
+
 
 /* trova la carta di una chiave "giocatore|luogo|sequenza" nello stato corrente */
 function cardAt(k) {
@@ -566,7 +672,7 @@ function ask(req) {
   if (t === 11 || t === 10) return;            // scelte sul tavolo
   if (t === 18 || t === 24) { D.mode = 'place'; D.picks = []; render(); return; }
   if (t === 12 || t === 13) {
-    const text = t === 12 ? (descText(req.description, req.code) || `Usare l'effetto di "${nameOf(req.code)}"?`) : descText(req.description) || 'Confermi?';
+    const text = t === 12 ? (descText(req.description, req.code, req.location) || `Usare l'effetto di "${nameOf(req.code)}"?`) : descText(req.description) || 'Confermi?';
     openSheet(`${t === 12 ? cardInfoHTML(req.code) : ''}<h2 class="dq">${esc(text)}</h2>
       <div class="row-btns"><button class="btn" data-yn="0">No</button><button class="btn primary" data-yn="1">Sì</button></div>`, { tall: t === 12, onClose });
     document.querySelectorAll('#sheet [data-yn]').forEach(b => { b.onclick = () => answer({ type: t === 12 ? 2 : 3, yes: b.dataset.yn === '1' }); });
@@ -783,7 +889,12 @@ function ensureView() {
     const pile = e.target.closest('[data-pile]');
     if (pile) return onPile(pile.dataset.pile);
     const card = e.target.closest('.dc[data-k]');
-    if (card) onCard(card.dataset.k);
+    if (card) {
+      if (card.classList.contains('empty') && D.mode !== 'place') return;
+      if (D.mode === 'place') return onCard(card.dataset.k);
+      pulse(card, 'tap', 260);
+      setTimeout(() => onCard(card.dataset.k), 140);
+    }
   });
   return v;
 }

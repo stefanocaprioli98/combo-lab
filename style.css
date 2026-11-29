@@ -819,3 +819,91 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 @media (min-width: 700px) { .dhand .dc { flex-basis: 80px; } }
 .dopphand .dc { width: 30px; flex: none; border-radius: 3px; }
 .dopphand .dc img { transform: none; }
+
+/* ---------- Duella: effetti grafici ---------- */
+.dc { transition: transform .15s ease, box-shadow .2s ease; }
+@media (hover: hover) { .dc:not(.empty):hover { transform: scale(1.06); z-index: 2; } }
+.dc.tap { animation: dTap .26s ease-out; z-index: 3; }
+@keyframes dTap { 40% { transform: scale(1.16); box-shadow: 0 0 0 2px var(--accent), 0 0 22px var(--accent); } }
+.dinfo img { animation: dInfoZoom .32s cubic-bezier(.2, .9, .3, 1.25); transform-origin: top left; }
+@keyframes dInfoZoom { from { transform: scale(.55); opacity: .2; } }
+
+/* carta appena arrivata sul campo o in mano */
+.dc.enter { animation: dEnter .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+@keyframes dEnter { from { transform: translateY(-14px) scale(1.25); opacity: 0; } }
+.dhand .dc.enter { animation-name: dDraw; }
+@keyframes dDraw { from { transform: translateY(30px) scale(.8); opacity: 0; } }
+.dhand .dc.enter:nth-child(2) { animation-delay: .06s; }
+.dhand .dc.enter:nth-child(3) { animation-delay: .12s; }
+.dhand .dc.enter:nth-child(4) { animation-delay: .18s; }
+.dhand .dc.enter:nth-child(5) { animation-delay: .24s; }
+.dhand .dc.enter:nth-child(n+6) { animation-delay: .3s; }
+
+/* carte giocabili: bagliore che respira */
+.dc.act { animation: dActGlow 1.6s ease-in-out infinite; }
+@keyframes dActGlow {
+  50% { box-shadow: 0 0 0 2px var(--accent), 0 0 20px 3px color-mix(in srgb, var(--accent) 75%, transparent); }
+}
+
+/* attivazione (catena), evocazione, attacco */
+.dc.fx-chain { animation: dChain 1.5s ease-out; z-index: 4; overflow: visible; }
+@keyframes dChain {
+  0% { box-shadow: 0 0 0 0 var(--accent2); }
+  18% { transform: scale(1.18); box-shadow: 0 0 0 3px var(--accent2), 0 0 28px 10px color-mix(in srgb, var(--accent2) 70%, transparent); filter: brightness(1.35); }
+  60% { box-shadow: 0 0 0 2px var(--accent2), 0 0 18px 4px color-mix(in srgb, var(--accent2) 50%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; filter: none; }
+}
+.dc.fx-summon { animation: dSummon .9s cubic-bezier(.2, .9, .3, 1.2); z-index: 4; }
+@keyframes dSummon {
+  0% { transform: scale(1.7); opacity: 0; filter: brightness(2.4); }
+  55% { transform: scale(.94); opacity: 1; filter: brightness(1.5); box-shadow: 0 0 26px 8px color-mix(in srgb, var(--accent) 70%, transparent); }
+  100% { transform: scale(1); filter: none; }
+}
+.dc.fx-attack { animation: dAttack .85s ease-out; z-index: 4; }
+@keyframes dAttack { 35% { transform: translateY(-16px) scale(1.14); box-shadow: 0 0 20px 6px rgba(255, 80, 80, .8); } }
+.dc.opp.fx-attack { animation-name: dAttackOpp; }
+@keyframes dAttackOpp { 35% { transform: translateY(16px) scale(1.14); box-shadow: 0 0 20px 6px rgba(255, 80, 80, .8); } }
+.dc.fx-target { animation: dTarget .7s ease-out .25s; }
+@keyframes dTarget { 20%, 60% { transform: translateX(-4px); box-shadow: 0 0 16px 4px rgba(255, 60, 60, .8); } 40%, 80% { transform: translateX(4px); } }
+
+/* Life Points */
+.dlp { position: relative; }
+.dlp.fx-hit { animation: dHit .6s ease-out; color: #ff6b6b; }
+@keyframes dHit { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+.dlp.fx-heal { animation: dHeal .7s ease-out; color: #6fd08c; }
+@keyframes dHeal { 40% { transform: scale(1.25); } }
+.lpfloat {
+  position: absolute; left: 100%; top: -4px; margin-left: 6px; font-style: normal; font-size: 15px; font-weight: 800;
+  pointer-events: none; animation: dFloat 1.2s ease-out forwards; white-space: nowrap;
+}
+.lpfloat.hit { color: #ff6b6b; }
+.lpfloat.heal { color: #6fd08c; }
+@keyframes dFloat { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-26px); } }
+
+/* carta attivata al centro dello schermo */
+.dfx-card {
+  position: absolute; left: 50%; top: 45%; width: min(46vw, 210px); transform: translate(-50%, -50%);
+  pointer-events: none; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  animation: dFxCard 1.3s cubic-bezier(.2, .9, .3, 1) forwards;
+}
+.dfx-card img { width: 100%; border-radius: 10px; position: relative; box-shadow: 0 0 0 2px var(--accent2), 0 0 40px 12px color-mix(in srgb, var(--accent2) 55%, transparent); }
+.dfx-card.opp img { box-shadow: 0 0 0 2px #ff5a7a, 0 0 40px 12px rgba(255, 90, 122, .5); }
+.dfx-card span {
+  font-family: var(--font-name); font-weight: 700; font-size: 14px; color: var(--text); text-align: center;
+  background: color-mix(in srgb, var(--panel) 90%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 4px 10px;
+}
+.dfx-glow {
+  position: absolute; inset: -30%; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent2) 45%, transparent), transparent 65%);
+  animation: dGlowSpin 1.3s ease-out;
+}
+.dfx-card.opp .dfx-glow { background: radial-gradient(circle, rgba(255, 90, 122, .4), transparent 65%); }
+@keyframes dFxCard {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.35) rotate(-6deg); }
+  22% { opacity: 1; transform: translate(-50%, -50%) scale(1.06) rotate(0); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.9); }
+}
+@keyframes dGlowSpin { from { transform: scale(.4); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1.2); opacity: 0; } }
+.dc.act.enter { animation: dEnter .4s cubic-bezier(.2, .9, .3, 1.2) both, dActGlow 1.6s ease-in-out .4s infinite; }
+.dhand .dc.act.enter { animation-name: dDraw, dActGlow; }
