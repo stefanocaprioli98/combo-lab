@@ -933,9 +933,9 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 /* ---------- carte coperte: alternano retro e fronte ---------- */
 .dc.fd-own img { filter: none; }
 .dc.fd-own::after { content: none; }
-.dc .back.fdflip { position: absolute; inset: 0; animation: dFdFlip 5s ease-in-out infinite; }
+.dc .back.fdflip { position: absolute; inset: 0; animation: dFdFlip 2.2s ease-in-out infinite; }
 .dc.def .back.fdflip { transform: rotate(-90deg) scale(.68); }
-@keyframes dFdFlip { 0%, 38% { opacity: 1; } 50%, 88% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes dFdFlip { 0%, 42% { opacity: 1; } 50%, 92% { opacity: 0; } 100% { opacity: 1; } }
 
 /* retro della carta più simile a quello vero: cornice marrone, ovale scuro e vortice arancione */
 .back {
@@ -1007,3 +1007,39 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .ph.can:active { transform: scale(.92); }
 .ph-arrow { color: var(--muted); font-style: normal; font-size: 18px; font-weight: 700; width: 10px; text-align: center; }
 @media (max-width: 370px) { .ph { width: 36px; height: 36px; font-size: 11px; } .ph-arrow { width: 7px; font-size: 15px; } }
+
+/* volume dei suoni (impostazioni) */
+.vol-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted); }
+.vol-row .ic { width: 20px; height: 20px; }
+.vol-row input { flex: 1; accent-color: var(--accent); height: 28px; }
+.vol-row b { min-width: 42px; text-align: right; color: var(--text); font-size: 14px; }
+
+/* ---------- Roll the Dice ---------- */
+.ddice { margin: 30px auto 0; text-align: center; display: grid; gap: 18px; max-width: 360px; }
+.ddice h2 { margin: 0; font-family: var(--font-display); color: var(--accent); font-size: 24px; }
+.dice-row { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.dice-p { display: grid; gap: 8px; justify-items: center; }
+.dice-p b { font-size: 14px; color: var(--muted); }
+.dice-vs { font-family: var(--font-name); font-weight: 800; color: var(--muted); }
+.die-slot { width: 86px; height: 86px; }
+.die {
+  width: 86px; height: 86px; border-radius: 18px; padding: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  background: linear-gradient(145deg, #ffffff, #d9d9e0); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .15), 0 8px 20px rgba(0, 0, 0, .5);
+}
+.die i { border-radius: 50%; }
+.die i.on { background: radial-gradient(circle at 35% 35%, #555, #111); }
+.die-slot.rolling .die { animation: dieShake .18s linear infinite; }
+@keyframes dieShake { 25% { transform: rotate(-12deg) translateY(-4px); } 75% { transform: rotate(12deg) translateY(2px); } }
+.die-slot.win .die { box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .15), 0 0 0 3px var(--accent), 0 0 28px color-mix(in srgb, var(--accent) 70%, transparent); animation: dieWin .5s cubic-bezier(.2, .9, .3, 1.4); }
+@keyframes dieWin { from { transform: scale(.8); } }
+.dice-res { margin: 0; min-height: 22px; font-size: 16px; }
+.dice-res b { color: var(--accent); }
+
+/* impatto sul mostro attaccato */
+.dc.fx-impact { animation: dImpact .5s ease-out; z-index: 5; }
+@keyframes dImpact {
+  0% { filter: brightness(2.2); box-shadow: 0 0 0 3px #fff, 0 0 30px 10px rgba(255, 80, 80, .9); }
+  20%, 60% { transform: translateX(-5px) rotate(-2deg); }
+  40%, 80% { transform: translateX(5px) rotate(2deg); }
+  100% { filter: none; box-shadow: none; }
+}

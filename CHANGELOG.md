@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v30 — Duella: Roll the Dice, suoni, attacchi animati
+- "Chi inizia": **Tu**, **Avversario** o **Roll the Dice** (si lanciano due dadi, chi fa di più inizia; se pari si rilancia).
+- **Suoni** sintetizzati (pescata, spostamento, evocazione, attivazione, attacco, danni, cure, cambio fase/turno,
+  vittoria, sconfitta, dadi). Impostazioni → **Suoni del duello**: attivi/disattivati e volume.
+- Attacco: il mostro si gira verso il bersaglio (o verso l'avversario se è diretto), carica, scatta in avanti,
+  colpisce (il bersaglio lampeggia e trema) e torna al suo posto.
+- Le carte coperte alternano retro e fronte circa ogni secondo.
+
 ### v29 — Duella: fasi, bagliori colorati, carta al centro
 - **Barra delle fasi** sopra la mano: DP → SP → M1 → BP → M2 → EP. La fase attuale è evidenziata
   (oro nel tuo turno, rossa in quello dell'avversario); si toccano le fasi a cui si può passare.

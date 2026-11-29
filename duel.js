@@ -193,9 +193,9 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i 
 const r64 = () => (BigInt(Math.floor(Math.random() * 2 ** 32)) << 32n | BigInt(Math.floor(Math.random() * 2 ** 32))) || 1n;
 const who = p => p === D.me ? 'Tu' : 'Avversario';
 
-function createDuel(cfg) {
+function createDuel(cfg, first) {
   const { core } = E;
-  const me = cfg.first === 'opp' ? 1 : cfg.first === 'random' ? rnd(2) : 0;
+  const me = first === 'opp' ? 1 : 0;
   const team = { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 };
   const missing = new Set();
   const h = core.createDuel({
@@ -284,8 +284,8 @@ function onMsg(m) {
       else if (m.hint_type === 2) { const t = descText(m.hint); if (t) toast(t); }
       break;
     case 5: D.over = { winner: m.player, reason: m.reason }; log(m.player === D.me ? 'Hai vinto!' : 'Hai perso', 'big'); break;
-    case 40: D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); break;
-    case 41: D.phase = m.phase; break;
+    case 40: D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); break;
+    case 41: D.phase = m.phase; if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' }); break;
     case 90: log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
     case 60: case 62: case 64:
       log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
@@ -303,8 +303,8 @@ function onMsg(m) {
     case 100: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)} paga ${m.amount} LP`); break;
     case 110:
       log(m.target ? 'Attacco a un mostro' : 'Attacco diretto');
-      D.fx.push({ kind: 'attack', key: keyOf(m.card.controller, m.card.location, m.card.sequence) });
-      if (m.target) D.fx.push({ kind: 'target', key: keyOf(m.target.controller, m.target.location, m.target.sequence) });
+      D.fx.push({ kind: 'attack', key: keyOf(m.card.controller, m.card.location, m.card.sequence),
+        tkey: m.target ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null, attacker: m.card.controller });
       break;
     case 31: // CONFIRM_CARDS: carte rivelate
       if (m.player === D.me && m.cards.some(c => c.controller !== D.me)) {
@@ -605,6 +605,8 @@ function playFx() {
     if (fx.kind === 'chain') fxBusyUntil = Math.max(now, fxBusyUntil) + 750;
     setTimeout(() => {
       if (!D) return;
+      if (fx.kind === 'sound') return sfx(fx.name);
+      sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
@@ -620,6 +622,7 @@ function playFx() {
         return;
       }
       const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
+      if (el && fx.kind === 'attack') return attackAnim(el, fx);
       if (el) pulse(el, 'fx-' + fx.kind, fx.kind === 'chain' ? 1500 : 900);
       if (fx.kind === 'chain') showChainCard(fx);
     }, delay);
@@ -656,6 +659,42 @@ function hiddenFor(lp) {
   const loc = lp.location & 0x3ff;
   return loc === L.HAND || loc === L.DECK || ((loc === L.MZONE || loc === L.SZONE || loc === L.EXTRA) && (lp.position & 0xA));
 }
+/* attacco: il mostro si gira verso il bersaglio (o verso l'avversario se è diretto),
+   carica un attimo, scatta in avanti, colpisce e torna al suo posto */
+function attackAnim(el, fx) {
+  const v = view();
+  let tgt = fx.tkey && v.querySelector(`.dc[data-k="${fx.tkey}"]`);
+  if (!tgt) tgt = v.querySelector(`.dlp[data-p="${1 - fx.attacker}"]`);
+  if (!tgt || reduceMotion()) return pulse(el, 'fx-attack', 900);
+  const a = el.getBoundingClientRect(), b = tgt.getBoundingClientRect();
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  // angolo rispetto alla direzione "in avanti" del mostro (in alto per me, in basso per l'avversario)
+  const forward = fx.attacker === D.me ? -Math.PI / 2 : Math.PI / 2;
+  let ang = (Math.atan2(dy, dx) - forward) * 180 / Math.PI;
+  ang = ((ang + 540) % 360) - 180;
+  ang = Math.max(-60, Math.min(60, ang));
+  const reach = fx.tkey ? 0.72 : 0.5;   // contro un mostro arriva quasi a toccarlo
+  el.style.zIndex = 6;
+  const glow = '0 0 0 2px #ff5a5a, 0 0 26px 8px rgba(255, 70, 70, .75)';
+  const anim = el.animate([
+    { transform: 'none', boxShadow: 'none' },
+    { transform: `rotate(${ang}deg) translate(0, 0) scale(1.06)`, boxShadow: glow, offset: 0.22 },
+    { transform: `translate(${-dx * 0.07}px, ${-dy * 0.07}px) rotate(${ang}deg) scale(1.1)`, boxShadow: glow, offset: 0.36 },
+    { transform: `translate(${dx * reach}px, ${dy * reach}px) rotate(${ang}deg) scale(1.16)`, boxShadow: glow, offset: 0.52 },
+    { transform: `translate(${dx * (reach - 0.06)}px, ${dy * (reach - 0.06)}px) rotate(${ang}deg) scale(1.12)`, boxShadow: glow, offset: 0.62 },
+    { transform: 'none', boxShadow: 'none' }
+  ], { duration: 1000, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+  const done = () => { el.style.zIndex = ''; };
+  anim.onfinish = done; anim.oncancel = done;
+  // impatto sul bersaglio quando l'attaccante arriva
+  setTimeout(() => {
+    if (!tgt.isConnected) return;
+    if (tgt.classList.contains('dc')) pulse(tgt, 'fx-impact', 500);
+    else pulse(tgt, 'fx-hit', 600);
+    sfx('hit');
+  }, 520);
+}
+
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* la carta "vola" dal luogo di partenza a quello di arrivo */
 function fly(fx) {
@@ -982,6 +1021,7 @@ function askAnnounce(req, onClose) {
 function finish() {
   if (!D.over) D.over = { winner: -1 };
   const won = D.over.winner === D.me;
+  setTimeout(() => sfx(D && D.over && D.over.winner < 0 ? 'phase' : won ? 'win' : 'lose'), 300);
   render();
   openSheet(`<div class="dend ${won ? 'won' : 'lost'}"><b>${D.over.winner < 0 ? 'Duello terminato' : won ? 'Hai vinto!' : 'Hai perso'}</b>
     <span>Turno ${D.turn} · LP ${D.lp[D.me]} contro ${D.lp[1 - D.me]}</span></div>
@@ -1006,6 +1046,53 @@ function barAction(what) {
   }
 }
 
+/* suoni: il motore audio è in app.js (playSfx), con volume e on/off nelle impostazioni */
+const sfx = name => { try { if (typeof playSfx === 'function') playSfx(name); } catch {} };
+
+/* Roll the Dice: ognuno lancia un dado, chi fa di più inizia (in caso di pari si rilancia) */
+const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const dieHTML = n => `<div class="die">${Array.from({ length: 9 }, (_, i) => `<i${PIPS[n].includes(i) ? ' class="on"' : ''}></i>`).join('')}</div>`;
+function rollDice(body) {
+  return new Promise(resolve => {
+    body.innerHTML = `<div class="ddice">
+      <h2>Roll the Dice</h2>
+      <div class="dice-row">
+        <div class="dice-p"><div class="die-slot" data-p="me"></div><b>Tu</b></div>
+        <div class="dice-vs">VS</div>
+        <div class="dice-p"><div class="die-slot" data-p="opp"></div><b>Avversario</b></div>
+      </div>
+      <p class="dice-res">&nbsp;</p>
+    </div>`;
+    const slotMe = body.querySelector('[data-p="me"]'), slotOp = body.querySelector('[data-p="opp"]'), res = body.querySelector('.dice-res');
+    const roll = () => {
+      res.innerHTML = '&nbsp;';
+      slotMe.classList.add('rolling'); slotOp.classList.add('rolling');
+      sfx('dice');
+      let ticks = 0;
+      const iv = setInterval(() => {
+        slotMe.innerHTML = dieHTML(1 + rnd(6)); slotOp.innerHTML = dieHTML(1 + rnd(6));
+        if (++ticks === 6) sfx('dice');
+        if (ticks < 12) return;
+        clearInterval(iv);
+        const a = 1 + rnd(6), b = 1 + rnd(6);
+        slotMe.innerHTML = dieHTML(a); slotOp.innerHTML = dieHTML(b);
+        slotMe.classList.remove('rolling'); slotOp.classList.remove('rolling');
+        if (a === b) {
+          res.textContent = `Pareggio (${a} a ${b}): si rilancia!`;
+          sfx('phase');
+          return setTimeout(roll, 1100);
+        }
+        const meFirst = a > b;
+        (meFirst ? slotMe : slotOp).classList.add('win');
+        res.innerHTML = `${a} contro ${b}: <b>${meFirst ? 'inizi tu!' : "inizia l'avversario"}</b>`;
+        sfx(meFirst ? 'heal' : 'turn');
+        setTimeout(() => resolve(meFirst ? 'me' : 'opp'), 1500);
+      }, 90);
+    };
+    roll();
+  });
+}
+
 /* ---------- apertura e chiusura ---------- */
 function ensureView() {
   let v = view();
@@ -1023,6 +1110,7 @@ function ensureView() {
     if (!D || !E) return;
     const b = e.target.closest('[data-do]');
     if (b) {
+      if (b.classList.contains('ph')) sfx('phase');
       if (b.dataset.do === 'quit') return confirmQuit();
       if (b.dataset.do === 'log') return showLog();
       return barAction(b.dataset.do);
@@ -1034,6 +1122,7 @@ function ensureView() {
       if (card.classList.contains('empty') && D.mode !== 'place') return;
       if (D.mode === 'place') return onCard(card.dataset.k);
       pulse(card, 'tap', 260);
+      sfx('tap');
       setTimeout(() => onCard(card.dataset.k, card), 140);
     }
   });
@@ -1071,7 +1160,8 @@ async function start(cfg) {
     await loadData(progress);
     progress('Preparo gli effetti delle carte…');
     await prepareScripts([...cfg.mine.cards, ...cfg.opp.cards]);
-    createDuel(cfg);
+    const first = cfg.first === 'random' ? await rollDice(body) : cfg.first;
+    createDuel(cfg, first);
     step();
   } catch (e) {
     console.error(e);

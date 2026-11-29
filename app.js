@@ -26,6 +26,7 @@ const FRAME_COLORS = {
 
 const ICONS = {
   plus: '<path d="M12 5v14M5 12h14"/>',
+  volume: '<path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>',
   back: '<path d="M15 18l-6-6 6-6"/>',
   more: '<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>',
   gear: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
@@ -492,6 +493,87 @@ function renderHome() {
   renderDecks();
 }
 
+/* ---------- Suoni (sintetizzati con Web Audio, nessun file audio) ---------- */
+const soundCfg = () => Object.assign({ on: true, vol: 70 }, settings.sound || {});
+let audioCtx = null;
+/* va chiamata dentro un tocco dell'utente: su iPhone l'audio si sblocca solo così */
+function unlockAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!audioCtx) audioCtx = new AC();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const b = audioCtx.createBuffer(1, 1, 22050), s = audioCtx.createBufferSource();
+    s.buffer = b; s.connect(audioCtx.destination); s.start(0);
+  } catch { audioCtx = null; }
+  return audioCtx;
+}
+const lastSfx = {};
+function playSfx(name) {
+  const cfg = soundCfg();
+  if (!cfg.on || !cfg.vol || !audioCtx) return;
+  const ac = audioCtx;
+  if (ac.state === 'suspended') ac.resume();
+  const now = ac.currentTime;
+  if (lastSfx[name] && now - lastSfx[name] < 0.045) return;   // niente raffiche dello stesso suono
+  lastSfx[name] = now;
+  const master = ac.createGain();
+  master.gain.value = Math.pow(cfg.vol / 100, 1.6) * 0.9;
+  master.connect(ac.destination);
+  const tone = (f, t0, dur, o = {}) => {
+    const osc = ac.createOscillator(), g = ac.createGain();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, now + t0);
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, now + t0 + dur);
+    g.gain.setValueAtTime(0.0001, now + t0);
+    g.gain.exponentialRampToValueAtTime(o.gain || 0.25, now + t0 + (o.attack || 0.006));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + t0 + dur);
+    osc.connect(g); g.connect(master);
+    osc.start(now + t0); osc.stop(now + t0 + dur + 0.02);
+  };
+  const noise = (t0, dur, o = {}) => {
+    const len = Math.max(1, Math.floor(ac.sampleRate * dur));
+    const buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = buf;
+    f.type = o.filter || 'bandpass'; f.Q.value = o.q || 1;
+    f.frequency.setValueAtTime(o.freq || 1500, now + t0);
+    if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, now + t0 + dur);
+    g.gain.setValueAtTime(0.0001, now + t0);
+    g.gain.exponentialRampToValueAtTime(o.gain || 0.3, now + t0 + (o.attack || 0.01));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + t0 + dur);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.start(now + t0); src.stop(now + t0 + dur + 0.02);
+  };
+  switch (name) {
+    case 'tap': tone(1250, 0, 0.05, { type: 'triangle', gain: 0.12 }); break;
+    case 'draw': noise(0, 0.16, { freq: 3800, to: 1600, q: 0.8, gain: 0.22 }); break;
+    case 'move': noise(0, 0.12, { freq: 2600, to: 900, q: 0.7, gain: 0.2 }); tone(150, 0.08, 0.09, { gain: 0.16 }); break;
+    case 'summon':
+      noise(0, 0.38, { freq: 400, to: 3200, q: 0.9, gain: 0.22, attack: 0.05 });
+      tone(523, 0.2, 0.25, { type: 'triangle', gain: 0.16 }); tone(784, 0.27, 0.35, { type: 'triangle', gain: 0.16 });
+      break;
+    case 'chain':
+      tone(880, 0, 0.18, { type: 'triangle', gain: 0.18 }); tone(1318, 0.07, 0.3, { type: 'triangle', gain: 0.16 });
+      tone(1760, 0.14, 0.45, { type: 'sine', gain: 0.1 }); noise(0, 0.3, { freq: 6000, q: 2, gain: 0.06 });
+      break;
+    case 'attack':
+      noise(0, 0.22, { freq: 2600, to: 300, q: 0.8, gain: 0.3 });
+      tone(95, 0.18, 0.25, { type: 'sawtooth', to: 50, gain: 0.22 }); noise(0.18, 0.18, { filter: 'lowpass', freq: 600, gain: 0.3 });
+      break;
+    case 'hit':
+      tone(140, 0, 0.42, { type: 'square', to: 45, gain: 0.16 }); noise(0, 0.3, { filter: 'lowpass', freq: 900, to: 200, gain: 0.32 });
+      break;
+    case 'heal': [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.3, { type: 'sine', gain: 0.14 })); break;
+    case 'phase': tone(660, 0, 0.08, { type: 'triangle', gain: 0.12 }); tone(990, 0.06, 0.1, { type: 'triangle', gain: 0.1 }); break;
+    case 'turn': tone(440, 0, 0.14, { type: 'triangle', gain: 0.15 }); tone(660, 0.12, 0.22, { type: 'triangle', gain: 0.15 }); break;
+    case 'dice': for (let i = 0; i < 7; i++) noise(i * 0.07 + Math.random() * 0.03, 0.04, { freq: 2500 + Math.random() * 2000, q: 3, gain: 0.25 }); break;
+    case 'win': [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.11, i === 4 ? 0.7 : 0.25, { type: 'triangle', gain: 0.18 })); break;
+    case 'lose': [392, 330, 262, 196].forEach((f, i) => tone(f, i * 0.18, 0.35, { type: 'sine', gain: 0.17 })); break;
+  }
+}
+
 /* ---------- Duella (simulatore, codice in duel.js) ---------- */
 const duelDeckCards = d => DECK_SECTIONS.filter(([s]) => s !== 'side')
   .flatMap(([s]) => (d[s] || []).flatMap(e => Array(e.qty || 1).fill(+e.card.id))).filter(Boolean);
@@ -513,7 +595,7 @@ function renderDuelSetup() {
     <label class="lbl">Deck dell'avversario</label>
     <select class="field" id="duelOpp">${opts(ds.opp || ds.mine)}</select>
     <label class="lbl">Chi inizia</label>
-    <div class="seg" id="duelFirst">${[['me', 'Tu'], ['opp', 'Avversario'], ['random', 'Casuale']].map(([k, l]) => `<button data-f="${k}"${k === first ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+    <div class="seg" id="duelFirst">${[['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']].map(([k, l]) => `<button data-f="${k}"${k === first ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
     <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
   </div>`;
@@ -530,6 +612,7 @@ function renderDuelSetup() {
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     btn.disabled = true;
+    unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
     try {
       const m = await import('./duel.js');
       await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp) }, first: firstSel });
@@ -718,6 +801,17 @@ function openSettings() {
             <b>${t.label}</b><small>${t.sub}</small>
           </button>`).join('')}</div>`).join('')}
     </div>
+    <label class="lbl">Suoni del duello</label>
+    <div class="seg" id="soundSeg">
+      <button data-s="1" class="${soundCfg().on ? 'on' : ''}">Attivi</button>
+      <button data-s="0" class="${soundCfg().on ? '' : 'on'}">Disattivati</button>
+    </div>
+    <div class="vol-row"${soundCfg().on ? '' : ' hidden'}>
+      <span>${icon('volume')}</span>
+      <input type="range" id="soundVol" min="0" max="100" step="5" value="${soundCfg().vol}" aria-label="Volume">
+      <b id="soundVolV">${soundCfg().vol}%</b>
+    </div>
+    <p class="muted small">Se l'iPhone è in modalità silenzioso, i suoni potrebbero non sentirsi.</p>
     <label class="lbl">Lingua delle carte</label>
     <div class="seg" id="langSeg">
       <button data-lang="en" class="${settings.lang === 'en' ? 'on' : ''}">English</button>
@@ -738,6 +832,21 @@ function openSettings() {
     <p class="muted small">Viene aggiornata da sola ogni 3 giorni. Limita le copie delle carte Proibite (0), Limitate (1) e Semi-Limitate (2).</p>
     <p class="muted small">Dati e immagini delle carte: YGOPRODeck. App non ufficiale, per uso personale.</p>`);
   $('#acctBtn').onclick = () => openAccount();
+  $('#soundSeg').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    settings.sound = Object.assign(soundCfg(), { on: b.dataset.s === '1' });
+    saveJSON(KEY_SETTINGS, settings);
+    [...$('#soundSeg').children].forEach(x => x.classList.toggle('on', x === b));
+    document.querySelector('.vol-row').hidden = !settings.sound.on;
+    unlockAudio();
+    playSfx('chain');
+  };
+  $('#soundVol').oninput = e => {
+    settings.sound = Object.assign(soundCfg(), { vol: +e.target.value });
+    $('#soundVolV').textContent = settings.sound.vol + '%';
+  };
+  $('#soundVol').onchange = () => { saveJSON(KEY_SETTINGS, settings); unlockAudio(); playSfx('summon'); };
   $('#themePick').onclick = e => {
     const b = e.target.closest('.theme-sw');
     if (!b) return;
