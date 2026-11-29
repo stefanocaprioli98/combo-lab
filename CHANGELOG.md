@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v28 — Duella: carte che si spostano
+- Quando una carta cambia posto (mano → terreno, terreno → Cimitero, Cimitero → bandite, Deck → mano,
+  Extra Deck → terreno, ecc.) si vede volare dal punto di partenza a quello di arrivo.
+- Le carte nascoste dell'avversario (mano, Deck, carte coperte) volano a faccia in giù.
+- Le finestre di scelta si aprono dopo la fine degli spostamenti.
+- La cronologia registra le carte mandate al Cimitero o bandite.
+
 ### v27 — Duella più dinamico
 - Le carte attivate brillano e compaiono ingrandite al centro dello schermo con il numero della catena
   (bagliore azzurro per le tue, rosso per quelle dell'avversario).

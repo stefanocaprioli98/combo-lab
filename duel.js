@@ -311,6 +311,15 @@ function onMsg(m) {
         log(t); toast(t);
       }
       break;
+    case 50: { // MOVE: una carta cambia posto
+      const { from, to } = m;
+      if (!from || !to || !from.location || !to.location) break;
+      const el = locEl(from);
+      if (el) D.fx.push({ kind: 'move', code: m.card, from, to, rect: cardRect(el) });
+      if ((to.location === L.GRAVE || to.location === L.REMOVED) && from.location !== to.location && m.card)
+        log(`${nameOf(m.card)} → ${to.location === L.GRAVE ? 'Cimitero' : 'bandita'}`);
+      break;
+    }
     case 130: log('Lancio di una moneta'); break;
     case 131: log('Lancio di un dado'); break;
     default:
@@ -561,12 +570,13 @@ function playFx() {
   const list = D.fx.splice(0);
   const v = view();
   const now = performance.now();
-  let i = 0;
+  let i = 0, mv = 0;
   for (const fx of list) {
-    const delay = fx.kind === 'chain' ? Math.max(0, fxBusyUntil - now) : 120 * i++;
+    const delay = fx.kind === 'chain' ? Math.max(0, fxBusyUntil - now) : fx.kind === 'move' ? 90 * mv++ : 120 * i++;
     if (fx.kind === 'chain') fxBusyUntil = Math.max(now, fxBusyUntil) + 750;
     setTimeout(() => {
       if (!D) return;
+      if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
         if (el) {
@@ -584,7 +594,66 @@ function playFx() {
       if (fx.kind === 'chain') showChainCard(fx);
     }, delay);
   }
+  // le finestre di scelta aspettano anche la fine degli spostamenti
+  if (mv && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + 90 * (mv - 1) + 560);
 }
+/* elemento del tavolo che corrisponde a un luogo del motore */
+function locEl(lp) {
+  const v = view();
+  if (!v || !D) return null;
+  let loc = lp.location & 0x3ff, seq = lp.sequence;
+  const p = lp.controller;
+  if (loc & L.OVERLAY) loc = L.MZONE;          // materiale Xyz: sta sotto il mostro
+  if (loc === L.MZONE || loc === L.SZONE) return v.querySelector(`.dc[data-k="${keyOf(p, loc, seq)}"]`);
+  if (loc === L.HAND) {
+    if (p === D.me) return v.querySelector(`.dhand .dc[data-k="${keyOf(p, L.HAND, seq)}"]`) || v.querySelector('.dhand');
+    const oh = v.querySelector('.dopphand');
+    return (oh && oh.children[seq]) || oh;
+  }
+  if (loc === L.GRAVE || loc === L.REMOVED || loc === L.EXTRA || loc === L.DECK) return v.querySelector(`[data-pile="${p}|${loc}"]`);
+  return null;
+}
+/* rettangolo di una carta; per i contenitori (mano) una carta finta al centro */
+function cardRect(el) {
+  const r = el.getBoundingClientRect();
+  if (el.classList.contains('dc') || el.classList.contains('dpile') || el.classList.contains('back')) return r;
+  const w = 46, h = 67;
+  return { left: r.left + r.width / 2 - w / 2, top: r.top + r.height / 2 - h / 2, width: w, height: h };
+}
+/* una carta è nascosta per me se è dell'avversario e non è visibile (mano, Deck, coperta) */
+function hiddenFor(lp) {
+  if (lp.controller === D.me) return false;
+  const loc = lp.location & 0x3ff;
+  return loc === L.HAND || loc === L.DECK || ((loc === L.MZONE || loc === L.SZONE || loc === L.EXTRA) && (lp.position & 0xA));
+}
+const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* la carta "vola" dal luogo di partenza a quello di arrivo */
+function fly(fx) {
+  if (reduceMotion()) return;
+  const toEl = locEl(fx.to);
+  if (!toEl) return;
+  const a = fx.rect, b = cardRect(toEl);
+  if (!a.width || !b.width) return;
+  const show = fx.code && !(hiddenFor(fx.from) && hiddenFor(fx.to));
+  const el = document.createElement('div');
+  el.className = 'dfly';
+  el.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
+  Object.assign(el.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  document.body.appendChild(el);
+  const isCell = toEl.classList.contains('dc');
+  if (isCell) toEl.style.visibility = 'hidden';
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const sc = Math.min(b.width / a.width, b.height / a.height) || 1;
+  const mid = Math.max(1, (1 + sc) / 2) * 1.18;
+  const anim = el.animate([
+    { transform: 'translate(0, 0) scale(1)', opacity: .95 },
+    { transform: `translate(${dx * .5}px, ${dy * .5 - 26}px) scale(${mid})`, opacity: 1, offset: .45 },
+    { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, opacity: .85 }
+  ], { duration: 520, easing: 'cubic-bezier(.35, .1, .25, 1)' });
+  const done = () => { el.remove(); if (isCell) toEl.style.visibility = ''; };
+  anim.onfinish = done; anim.oncancel = done;
+}
+
 function pulse(el, cls, ms) {
   el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
   setTimeout(() => el.classList.remove(cls), ms);
