@@ -588,17 +588,32 @@ function renderDuelSetup() {
   const opts = sel => decks.map(d => `<option value="${esc(d.id)}"${d.id === sel ? ' selected' : ''}>${esc(d.name)} (${duelDeckCards(d).length})</option>`).join('');
   const first = ds.first || 'me';
   pane.innerHTML = `<div class="duel-setup">
-    <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro.
-      In questa prima versione l'avversario è <b>fermo</b>: pesca e passa il turno, ideale per provare le combo.</p>
+    <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro, contro la CPU.</p>
     <label class="lbl">Il tuo deck</label>
     <select class="field" id="duelMine">${opts(ds.mine)}</select>
     <label class="lbl">Deck dell'avversario</label>
     <select class="field" id="duelOpp">${opts(ds.opp || ds.mine)}</select>
+    <label class="lbl">Avversario (CPU)</label>
+    <div class="seg" id="duelAi">${[['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale']].map(([k, l]) => `<button data-ai="${k}"${k === (ds.ai || 'normal') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+    <p class="muted small" id="duelAiInfo"></p>
     <label class="lbl">Chi inizia</label>
     <div class="seg" id="duelFirst">${[['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']].map(([k, l]) => `<button data-f="${k}"${k === first ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
     <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
   </div>`;
+  const AI_INFO = {
+    off: 'Pesca e passa il turno: ideale per provare le combo con calma.',
+    easy: "Evoca, attiva gli effetti e attacca, ma con scelte semplici e un po' a caso.",
+    normal: 'Sceglie i bersagli migliori, ti interrompe con hand trap e trappole, non fa attacchi suicidi.'
+  };
+  const showAiInfo = () => { const b = $('#duelAi .on'); $('#duelAiInfo').textContent = AI_INFO[b ? b.dataset.ai : 'normal']; };
+  showAiInfo();
+  $('#duelAi').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...$('#duelAi').children].forEach(x => x.classList.toggle('on', x === b));
+    showAiInfo();
+  };
   $('#duelFirst').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -608,14 +623,15 @@ function renderDuelSetup() {
     const mine = decks.find(d => d.id === $('#duelMine').value);
     const opp = decks.find(d => d.id === $('#duelOpp').value) || mine;
     const firstSel = $('#duelFirst .on') ? $('#duelFirst .on').dataset.f : 'me';
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel };
+    const ai = $('#duelAi .on') ? $('#duelAi .on').dataset.ai : 'normal';
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     btn.disabled = true;
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp) }, first: firstSel });
+      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp) }, first: firstSel, ai });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');

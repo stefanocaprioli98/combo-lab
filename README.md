@@ -50,7 +50,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - Tavolo con zone, mano, Cimitero, carte bandite ed Extra Deck; tocchi una carta illuminata per evocarla,
   attivarla o attaccare; il motore chiede le scelte quando servono (bersagli, catene, zone, posizione).
 - Chi inizia: tu, l'avversario o **Roll the Dice**; animazioni e suoni (regolabili nelle impostazioni).
-- Per ora l'avversario è **fermo** (pesca e passa): l'intelligenza artificiale arriverà nei prossimi step.
+- Avversario controllato dalla CPU: **Fermo**, **Facile** o **Normale** (un livello **Difficile** è in programma).
 
 ### Aspetto
 - Impostazioni → Temi: **Millennium**, **Arcano** o **Neon**, scelti separatamente per Yu-Gi-Oh! e per Magic.

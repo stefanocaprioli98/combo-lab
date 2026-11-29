@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v32 — Duella: IA dell'avversario (Facile e Normale)
+- All'inizio del duello si sceglie l'avversario: **Fermo** (pesca e passa), **Facile** o **Normale**.
+- **Facile**: evoca, attiva gli effetti, posiziona trappole e attacca, con scelte semplici e un po' di casualità.
+- **Normale**: attiva prima le Magie Terreno, evoca il mostro più forte (o lo posiziona se è debole),
+  sceglie i bersagli migliori (distrugge le tue carte più forti, paga i costi con le carte meno utili),
+  ti interrompe con hand trap e trappole quando attivi effetti o attacchi, attacca solo se vince lo scontro.
+- Le mosse della CPU sono distanziate, così si vedono tutte le animazioni.
+
 ### v31 — Duella: versione grande per PC
 - Su schermi larghi (PC) il duello usa tutto lo schermo: campo grande al centro, a sinistra la carta
   sotto il mouse (immagine grande ed effetto), a destra la cronologia sempre visibile.
