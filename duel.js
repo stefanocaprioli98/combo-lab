@@ -552,8 +552,8 @@ function render() {
 
   let bar = '';
   if (D.over) bar = `<button class="btn primary" data-do="again">Rigioca</button><button class="btn" data-do="exit">Esci</button>`;
-  else if (r && r.type === 11) bar = `<span class="dhint">Tocca una carta illuminata, oppure una fase qui sopra per andare avanti</span>`;
-  else if (r && r.type === 10) bar = `<span class="dhint">Tocca un mostro per attaccare, oppure una fase qui sopra</span>`;
+  else if (r && r.type === 11) bar = `<span class="dhint">Tocca una carta illuminata, oppure una fase per andare avanti</span>`;
+  else if (r && r.type === 10) bar = `<span class="dhint">Tocca un mostro per attaccare, oppure una fase</span>`;
   else if (r && D.mode === 'place') bar = `<span class="dhint">${esc(D.hint || 'Scegli una zona')} (${D.picks.length}/${r.count})</span><button class="btn" data-do="autoplace">Automatico</button>`;
   else if (r && D.minimized) bar = `<span class="dhint">${esc(D.hint || 'Devi fare una scelta')}</span><button class="btn primary" data-do="reopen">Mostra la scelta</button>`;
 
@@ -565,7 +565,11 @@ function render() {
     <div class="dphases">${phasesHTML(r)}</div>
     <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${D.lp[me] < 2000 ? ' low' : ''}" data-p="${me}">${D.lp[me]}</span></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
-    <div class="dbar">${bar}</div>`;
+    <div class="dbar">${bar}</div>
+    ${wide() ? `<aside class="dside-l">${previewHTML()}</aside>
+    <aside class="dside-r"><h3>Cronologia</h3><div class="dlog live">${D.log.slice(-120).map(l => `<div class="${l.cls}">${esc(l.text)}</div>`).join('')}</div></aside>` : ''}`;
+  const lg = v.querySelector('.dlog.live');
+  if (lg) lg.scrollTop = lg.scrollHeight;
   D.prev = nextPrev;
   // variazioni dei Life Points dall'ultimo disegno
   if (D.shownLp) for (const p of [0, 1]) {
@@ -574,6 +578,42 @@ function render() {
   }
   D.shownLp = [...D.lp];
   playFx();
+}
+
+/* ---------- versione per schermi larghi (PC) ---------- */
+const wide = () => window.matchMedia && matchMedia('(min-width: 900px) and (min-height: 560px)').matches;
+/* pannello di sinistra: la carta sotto il mouse (o l'ultima toccata) */
+function previewHTML() {
+  const pv = D && D.preview;
+  if (!pv) return '<div class="dpv-empty">Passa il mouse su una carta per leggerne l\'effetto</div>';
+  const ci = info(pv.code);
+  if (!ci) return '';
+  const t = ci.data.type, c = pv.c;
+  let stats = '';
+  if (t & T.MONSTER) {
+    const lvl = t & T.LINK ? `LINK-${ci.data.level}` : t & T.XYZ ? `Rango ${ci.data.level}` : `Livello ${ci.data.level}`;
+    const atk = c && c.attack !== undefined ? c.attack : ci.data.attack;
+    const def = c && c.defense !== undefined ? c.defense : ci.data.defense;
+    stats = `<div class="dstats">${lvl} · ATK ${atk}${t & T.LINK ? '' : ` / DEF ${def}`}</div>`;
+  }
+  return `<img src="${imgL(pv.code)}" alt="" onerror="this.src='${imgS(pv.code)}'">
+    <h3>${esc(ci.name)}</h3>${stats}<p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p>`;
+}
+/* la carta è visibile per me? (le carte nascoste dell'avversario non si possono leggere) */
+function visibleCard(k) {
+  const { p, loc, c } = cardAt(k);
+  if (!exists(c) || !c.code) return null;
+  if (p !== D.me && !c.isPublic && ((c.position & 0xA) || loc === L.HAND)) return null;
+  return c;
+}
+function setPreview(k) {
+  if (!D || !wide() || D.previewK === k) return;
+  const c = visibleCard(k);
+  if (!c) return;
+  D.preview = { code: c.code, c };
+  D.previewK = k;
+  const el = view().querySelector('.dside-l');
+  if (el) el.innerHTML = previewHTML();
 }
 
 /* barra delle fasi: DP → SP → M1 → BP → M2 → EP; si toccano quelle a cui si può passare */
@@ -1106,6 +1146,14 @@ function ensureView() {
     </header>
     <div class="duel-body"></div>`;
   document.body.insertBefore(v, document.getElementById('sheet'));
+  v.addEventListener('mouseover', e => {
+    const card = e.target.closest('.dc[data-k]');
+    if (card && !card.classList.contains('empty')) setPreview(card.dataset.k);
+  });
+  let wasWide = wide();
+  window.addEventListener('resize', () => {
+    if (wide() !== wasWide) { wasWide = wide(); if (D && !v.hidden) render(); }
+  });
   v.addEventListener('click', e => {
     if (!D || !E) return;
     const b = e.target.closest('[data-do]');
@@ -1119,6 +1167,7 @@ function ensureView() {
     if (pile) return onPile(pile.dataset.pile);
     const card = e.target.closest('.dc[data-k]');
     if (card) {
+      setPreview(card.dataset.k);
       if (card.classList.contains('empty') && D.mode !== 'place') return;
       if (D.mode === 'place') return onCard(card.dataset.k);
       pulse(card, 'tap', 260);

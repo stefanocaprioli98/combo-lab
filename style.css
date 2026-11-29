@@ -1043,3 +1043,50 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
   40%, 80% { transform: translateX(5px) rotate(2deg); }
   100% { filter: none; box-shadow: none; }
 }
+
+/* =========================================================
+   DUELLA su schermo largo (PC): campo grande al centro,
+   carta sotto il mouse a sinistra, cronologia a destra
+   ========================================================= */
+.dside-l, .dside-r { display: none; }
+@media (min-width: 900px) and (min-height: 560px) {
+  #duelView .duel-body {
+    --fw: min(calc((100vh - 335px) / 1.05), 860px);
+    display: grid; max-width: none; padding: 10px 22px 14px; overflow: hidden; align-content: start; justify-content: center;
+    grid-template-columns: minmax(220px, 340px) var(--fw) minmax(220px, 320px);
+    grid-template-rows: auto auto auto auto; column-gap: 24px; row-gap: 6px;
+  }
+  .duel-body > .dplayer.opp { grid-column: 2; grid-row: 1; }
+  .duel-body > .dfield { grid-column: 2; grid-row: 2; width: 100%; gap: 6px; }
+  .duel-body > .dplayer.me { grid-column: 2; grid-row: 3; justify-self: start; align-self: center; }
+  .duel-body > .dphases { grid-column: 2; grid-row: 3; justify-self: end; }
+  .duel-body > .dhand { grid-column: 2; grid-row: 4; justify-content: center; min-height: 128px; overflow-x: auto; }
+  .duel-body > .dbar { grid-column: 3; grid-row: 4; align-self: center; }
+  .dhand .dc { flex: 0 0 84px; }
+  .dlp { font-size: 24px; }
+  .dname { font-size: 14px; }
+  .dpile b { font-size: 18px; }
+  .dpile small, .dc .stat { font-size: 11px; line-height: 15px; }
+  .ph { width: 46px; height: 46px; font-size: 14px; }
+
+  .dside-l, .dside-r {
+    display: flex; flex-direction: column; min-height: 0; max-height: calc(100vh - 90px);
+    background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); border-radius: 16px; padding: 14px;
+  }
+  .dside-l { grid-column: 1; grid-row: 1 / 5; gap: 8px; overflow: auto; }
+  .dside-l img { width: 100%; border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+  .dside-l h3 { margin: 4px 0 0; font-family: var(--font-display); font-size: 18px; }
+  .dside-l .desc { font-size: 13px; line-height: 1.5; margin: 0; }
+  .dpv-empty { color: var(--muted); text-align: center; margin: auto 0; font-size: 14px; line-height: 1.5; }
+  .dside-r { grid-column: 3; grid-row: 1 / 4; max-height: none; }
+  .dside-r h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 16px; color: var(--accent); }
+  .dside-r .dlog { margin: 0; overflow: auto; flex: 1; min-height: 0; padding-right: 4px; display: block; }
+  .dside-r .dlog > div { margin-bottom: 4px; }
+  .dside-r .dlog .turn { border-top: 1px solid var(--line); padding-top: 8px; }
+
+  .dz-card img { width: min(32vw, 380px); max-height: 56vh; }
+  .dz-info { max-width: 560px; max-height: 24vh; }
+  .dz-acts { max-width: 560px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .dfx-card { width: min(22vw, 260px); }
+  .dlpbig b { font-size: 76px; }
+}

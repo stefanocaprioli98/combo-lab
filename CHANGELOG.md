@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v31 — Duella: versione grande per PC
+- Su schermi larghi (PC) il duello usa tutto lo schermo: campo grande al centro, a sinistra la carta
+  sotto il mouse (immagine grande ed effetto), a destra la cronologia sempre visibile.
+- Life Points e fasi sulla stessa riga, mano centrata con carte più grandi; carta ingrandita, catene
+  e numeri dei LP più grandi.
+- Su iPhone non cambia nulla: la disposizione si adatta da sola alla larghezza dello schermo.
+
 ### v30 — Duella: Roll the Dice, suoni, attacchi animati
 - "Chi inizia": **Tu**, **Avversario** o **Roll the Dice** (si lanciano due dadi, chi fa di più inizia; se pari si rilancia).
 - **Suoni** sintetizzati (pescata, spostamento, evocazione, attivazione, attacco, danni, cure, cambio fase/turno,
