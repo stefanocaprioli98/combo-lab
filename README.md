@@ -55,6 +55,11 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
+### Laboratorio (sperimentale)
+- `lab/duel-test.html`: prova del motore delle regole di EDOPro ([ocgcore](https://github.com/edo9300/ygopro-core),
+  via [ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm)) nel browser, con i dati e gli script delle carte di
+  [Project Ignis](https://github.com/ProjectIgnis). Serve a capire se un simulatore di duello può funzionare sul dispositivo.
+
 ## Come si usa
 
 ### Su iPhone

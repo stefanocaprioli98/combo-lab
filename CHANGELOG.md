@@ -5,6 +5,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 29 novembre 2026
+
+### v24 — Prova del motore di duello (sperimentale)
+- Nuova pagina di prova `lab/duel-test.html`: verifica se il motore delle regole di EDOPro
+  (ocgcore compilato in WebAssembly) funziona sul dispositivo.
+- Usa i deck salvati in Combo Lab; due bot giocano qualche turno a caso per controllare regole e script.
+- Non cambia nulla nell'app.
+
 ## 19 novembre 2026
 
 ### v23 — Temi grafici e nuova icona
