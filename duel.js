@@ -297,16 +297,18 @@ function onMsg(m) {
       break;
     case 5: D.over = { winner: m.player, reason: m.reason }; log(m.player === D.me ? 'Hai vinto!' : 'Hai perso', 'big'); break;
     case 74: D.chainBy = null; break;
-    case 40: D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); break;
+    case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); break;
     case 41: D.phase = m.phase; if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' }); break;
     case 90: log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
     case 60: case 62: case 64:
+      if (m.controller !== D.me) D.oppEvent = true;
       log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
       D.fx.push({ kind: 'summon', key: keyOf(m.controller, m.location, m.sequence) });
       break;
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
       D.chainBy = m.controller;
+      if (m.controller !== D.me) D.oppEvent = true;
       log(`Catena ${m.chain_size}: ${nameOf(m.code)} (${who(m.controller)})`, 'chain');
       D.fx.push({ kind: 'chain', key: keyOf(m.controller, m.location, m.sequence), code: m.code, n: m.chain_size, mine: m.controller === D.me });
       break;
@@ -317,6 +319,7 @@ function onMsg(m) {
     case 100: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)} paga ${m.amount} LP`); break;
     case 110:
       D.atkBy = m.card.controller;
+      if (m.card.controller !== D.me) D.oppEvent = true;
       log(m.target ? 'Attacco a un mostro' : 'Attacco diretto');
       D.fx.push({ kind: 'attack', key: keyOf(m.card.controller, m.card.location, m.card.sequence),
         tkey: m.target ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null, attacker: m.card.controller });
@@ -346,10 +349,18 @@ function onMsg(m) {
 /* risposte automatiche per me: niente da attivare in catena, ordinamenti, carta/forbice */
 function autoMine(req) {
   switch (req.type) {
-    case 16:
+    case 16: {
       if (!req.selects.length) return { type: 8, index: null };
       if (req.forced && req.selects.length === 1) return { type: 8, index: 0 };
+      if (req.forced) return null;
+      const mode = chainMode();
+      if (mode === 'never') return { type: 8, index: null };
+      // Auto: chiede solo se l'avversario ha appena fatto qualcosa (evocazione, attivazione, attacco)
+      // o se c'è un effetto innescato da usare; altrimenti si va avanti da soli
+      if (mode === 'auto' && !req.spe_count && !D.oppEvent) return { type: 8, index: null };
+      D.oppEvent = false;
       return null;
+    }
     case 21: case 25: return { type: 15, order: null };
     case 132: return { type: 20, value: 1 + rnd(3) };
     case 22: return counterAuto(req);
@@ -799,7 +810,7 @@ function render() {
   else if (r && r.type === 11) bar = `<span class="dhint">Tocca una carta illuminata, oppure una fase per andare avanti</span>`;
   else if (r && r.type === 10) bar = `<span class="dhint">Tocca un mostro per attaccare, oppure una fase</span>`;
   else if (r && D.mode === 'place') bar = `<span class="dhint">${esc(D.hint || 'Scegli una zona')} (${D.picks.length}/${r.count})</span><button class="btn" data-do="autoplace">Automatico</button>`;
-  else if (r && D.minimized) bar = `<span class="dhint">${esc(D.hint || 'Devi fare una scelta')}</span><button class="btn primary" data-do="reopen">Mostra la scelta</button>`;
+  else if (r && D.minimized) bar = `<span class="dhint">Scelta in sospeso: ${esc(D.hint || 'devi fare una scelta')}</span>`;
 
   const phase = PHASE_NAME[D.phase] || '';
   v.querySelector('.duel-status').innerHTML = `<b>Turno ${D.turn}${phase ? ' · ' + esc(phase) : ''}</b><small>${D.tp === me ? 'Tocca a te' : "Turno dell'avversario"}</small>`;
@@ -810,6 +821,7 @@ function render() {
     <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${D.lp[me] < 2000 ? ' low' : ''}" data-p="${me}">${D.lp[me]}</span></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
     <div class="dbar">${bar}</div>
+    ${r && D.minimized && D.mode !== 'place' ? `<button class="dresume" data-do="reopen"><span>▲</span> Riprendi la scelta<small>${esc(D.hint || '')}</small></button>` : ''}
     ${wide() ? `<aside class="dside-l">${previewHTML()}</aside>
     <aside class="dside-r"><h3>Cronologia</h3><div class="dlog live">${D.log.slice(-120).map(l => `<div class="${l.cls}">${esc(l.text)}</div>`).join('')}</div></aside>` : ''}`;
   const lg = v.querySelector('.dlog.live');
@@ -1130,6 +1142,20 @@ function onPile(pk) {
 
 /* ---------- finestre di scelta ---------- */
 function ask(req) {
+  askInner(req);
+  const sh = document.getElementById('sheet');
+  if (D && D.req === req && D.mode !== 'place' && !sh.hidden && !sh.querySelector('.dmin')) {
+    const head = sh.querySelector('.sheet-head');
+    if (head) {
+      const b = document.createElement('button');
+      b.className = 'dmin';
+      b.innerHTML = '<span>👁</span> Guarda il campo';
+      b.onclick = () => closeSheet();     // la chiusura riduce la scelta (onClose) senza rispondere
+      head.appendChild(b);
+    }
+  }
+}
+function askInner(req) {
   const t = req.type;
   const onClose = () => { if (D && D.req === req) { D.minimized = true; render(); } };
   const hint = D.hint;
@@ -1330,13 +1356,22 @@ function barAction(what) {
   }
 }
 
+/* quando chiedere "vuoi attivare qualcosa in catena?" */
+const CHAIN_MODES = { auto: ['Auto', 'Ti chiedo di attivare carte solo quando l\'avversario evoca, attiva un effetto o attacca'],
+  always: ['Sempre', 'Ti chiedo a ogni occasione in cui puoi attivare una carta (anche a ogni fase)'],
+  never: ['Mai', 'Non ti chiedo mai di rispondere in catena (gli effetti obbligatori restano)'] };
+const chainMode = () => (CHAIN_MODES[settings.chainMode] ? settings.chainMode : 'auto');
+function chainBtnHTML() { return `<span>⛓</span>${CHAIN_MODES[chainMode()][0]}`; }
+
 /* suoni: il motore audio è in app.js (playSfx), con volume e on/off nelle impostazioni */
 const sfx = name => { try { if (typeof playSfx === 'function') playSfx(name); } catch {} };
 
 /* Roll the Dice: ognuno lancia un dado, chi fa di più inizia (in caso di pari si rilancia) */
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 const dieHTML = n => `<div class="die">${Array.from({ length: 9 }, (_, i) => `<i${PIPS[n].includes(i) ? ' class="on"' : ''}></i>`).join('')}</div>`;
-function rollDice(body) {
+let D_cfgAi = 'normal';
+function rollDice(body, ai) {
+  D_cfgAi = ai || 'normal';
   return new Promise(resolve => {
     body.innerHTML = `<div class="ddice">
       <h2>Roll the Dice</h2>
@@ -1366,11 +1401,22 @@ function rollDice(body) {
           sfx('phase');
           return setTimeout(roll, 1100);
         }
-        const meFirst = a > b;
-        (meFirst ? slotMe : slotOp).classList.add('win');
-        res.innerHTML = `${a} contro ${b}: <b>${meFirst ? 'inizi tu!' : "inizia l'avversario"}</b>`;
-        sfx(meFirst ? 'heal' : 'turn');
-        setTimeout(() => resolve(meFirst ? 'me' : 'opp'), 1500);
+        const iWon = a > b;
+        (iWon ? slotMe : slotOp).classList.add('win');
+        if (iWon) {
+          sfx('heal');
+          res.innerHTML = `${a} contro ${b}: <b>hai vinto il lancio!</b> Scegli:
+            <span class="dice-choice"><button class="btn primary" data-first="me">Inizio io</button><button class="btn" data-first="opp">Passo, inizia l'avversario</button></span>`;
+          res.querySelectorAll('[data-first]').forEach(b => {
+            b.onclick = () => { sfx('phase'); resolve(b.dataset.first); };
+          });
+        } else {
+          // la CPU di solito preferisce iniziare; a livello Facile sceglie a caso
+          const cpuFirst = (D_cfgAi === 'easy' || D_cfgAi === 'off') ? chance(0.5) : true;
+          sfx('turn');
+          res.innerHTML = `${a} contro ${b}: vince l'avversario, che sceglie di <b>${cpuFirst ? 'iniziare' : 'passare: inizi tu'}</b>`;
+          setTimeout(() => resolve(cpuFirst ? 'opp' : 'me'), 1900);
+        }
       }, 90);
     };
     roll();
@@ -1386,6 +1432,7 @@ function ensureView() {
   v.innerHTML = `<header class="topbar">
       <button class="icon-btn" data-do="quit" aria-label="Esci dal duello">${icon('close')}</button>
       <div class="duel-status"></div>
+      <button class="chainmode" data-do="chainmode" aria-label="Quando chiedere le catene">${chainBtnHTML()}</button>
       <button class="icon-btn" data-do="log" aria-label="Cronologia">${icon('more')}</button>
     </header>
     <div class="duel-body"></div>`;
@@ -1405,6 +1452,13 @@ function ensureView() {
       if (b.classList.contains('ph')) sfx('phase');
       if (b.dataset.do === 'quit') return confirmQuit();
       if (b.dataset.do === 'log') return showLog();
+      if (b.dataset.do === 'chainmode') {
+        const order = ['auto', 'always', 'never'];
+        settings.chainMode = order[(order.indexOf(chainMode()) + 1) % 3];
+        saveJSON(KEY_SETTINGS, settings);
+        b.innerHTML = chainBtnHTML();
+        return toast(`Catene: ${CHAIN_MODES[chainMode()][0]} · ${CHAIN_MODES[chainMode()][1]}`);
+      }
       return barAction(b.dataset.do);
     }
     const pile = e.target.closest('[data-pile]');
@@ -1453,7 +1507,7 @@ async function start(cfg) {
     await loadData(progress);
     progress('Preparo gli effetti delle carte…');
     await prepareScripts([...cfg.mine.cards, ...cfg.opp.cards]);
-    const first = cfg.first === 'random' ? await rollDice(body) : cfg.first;
+    const first = cfg.first === 'random' ? await rollDice(body, cfg.ai) : cfg.first;
     createDuel(cfg, first);
     step();
   } catch (e) {

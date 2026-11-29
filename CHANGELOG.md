@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v33 — Duella: scelta dopo il dado, finestre riducibili, catene in Auto
+- Roll the Dice: se vinci il lancio scegli **Inizio io** o **Passo**; se vince la CPU decide lei.
+- Ogni finestra di scelta ha **Guarda il campo**: la finestra si riduce per vedere il terreno, poi si riprende
+  col pulsante **Riprendi la scelta** in basso.
+- Modalità delle catene (pulsante ⛓ in alto): **Auto** (predefinita) chiede di attivare carte come
+  Infinite Impermanence solo quando l'avversario evoca, attiva un effetto o attacca, oppure per gli effetti
+  innescati; **Sempre** chiede a ogni occasione; **Mai** non chiede.
+
 ### v32 — Duella: IA dell'avversario (Facile e Normale)
 - All'inizio del duello si sceglie l'avversario: **Fermo** (pesca e passa), **Facile** o **Normale**.
 - **Facile**: evoca, attiva gli effetti, posiziona trappole e attacca, con scelte semplici e un po' di casualità.

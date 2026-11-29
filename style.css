@@ -1090,3 +1090,31 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
   .dfx-card { width: min(22vw, 260px); }
   .dlpbig b { font-size: 76px; }
 }
+
+/* ---------- scelta del primo giocatore dopo il dado ---------- */
+.dice-choice { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+.dice-choice .btn { flex: 1 1 140px; }
+
+/* ---------- ridurre e riprendere una scelta ---------- */
+.dmin {
+  position: absolute; left: 12px; top: 8px; display: flex; align-items: center; gap: 6px;
+  background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 20px;
+  padding: 6px 12px; font-size: 13px; font-weight: 700;
+}
+.dresume {
+  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); transform: translateX(-50%); z-index: 15;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 86%;
+  background: var(--accent); color: var(--on-accent); border: 0; border-radius: 22px; padding: 10px 22px;
+  font-weight: 800; font-size: 15px; box-shadow: 0 8px 24px rgba(0, 0, 0, .55), 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: dResume 1.8s ease-in-out infinite;
+}
+.dresume span { font-size: 11px; line-height: 1; }
+.dresume small { font-weight: 600; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@keyframes dResume { 50% { transform: translateX(-50%) translateY(-3px); } }
+
+/* pulsante della modalità catene (in alto) */
+.chainmode {
+  display: flex; align-items: center; gap: 4px; background: var(--panel2); border: 1px solid var(--line); color: var(--text);
+  border-radius: 16px; padding: 5px 10px; font-size: 12px; font-weight: 700; flex: none;
+}
+.chainmode span { font-size: 12px; }
