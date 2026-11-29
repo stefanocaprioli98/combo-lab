@@ -912,3 +912,98 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dfly { position: fixed; z-index: 30; pointer-events: none; border-radius: 5px; overflow: hidden;
   box-shadow: 0 6px 18px rgba(0, 0, 0, .6), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); will-change: transform; }
 .dfly img, .dfly .back { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* ---------- Duella: colori del bagliore ---------- */
+.dc.act { box-shadow: none; animation: none; border-color: var(--line); }
+.dpile.act { box-shadow: none; border-color: var(--line); }
+.dhand .dc.act { transform: none; }
+.dc.g-eff, .dpile.g-eff { --glow: #ffd54a; }
+.dc.g-sum, .dpile.g-sum { --glow: #8fdcff; }
+.dc.g-atk, .dpile.g-atk { --glow: #ff6b5a; }
+.dc.g-eff, .dc.g-sum, .dc.g-atk, .dpile.g-eff, .dpile.g-sum, .dpile.g-atk {
+  border-color: var(--glow); box-shadow: 0 0 0 2px var(--glow), 0 0 10px color-mix(in srgb, var(--glow) 55%, transparent);
+  animation: dGlow 1.6s ease-in-out infinite;
+}
+@keyframes dGlow { 50% { box-shadow: 0 0 0 2px var(--glow), 0 0 22px 4px color-mix(in srgb, var(--glow) 80%, transparent); } }
+.dhand .dc.g-eff, .dhand .dc.g-sum { transform: translateY(-5px); }
+.dc.enter.g-eff, .dc.enter.g-sum, .dc.enter.g-atk { animation: dEnter .4s cubic-bezier(.2, .9, .3, 1.2) both, dGlow 1.6s ease-in-out .4s infinite; }
+.dhand .dc.enter.g-eff, .dhand .dc.enter.g-sum { animation-name: dDraw, dGlow; }
+.btn.sum { background: #8fdcff; border-color: #8fdcff; color: #04202c; }
+
+/* ---------- carte coperte: alternano retro e fronte ---------- */
+.dc.fd-own img { filter: none; }
+.dc.fd-own::after { content: none; }
+.dc .back.fdflip { position: absolute; inset: 0; animation: dFdFlip 5s ease-in-out infinite; }
+.dc.def .back.fdflip { transform: rotate(-90deg) scale(.68); }
+@keyframes dFdFlip { 0%, 38% { opacity: 1; } 50%, 88% { opacity: 0; } 100% { opacity: 1; } }
+
+/* retro della carta più simile a quello vero: cornice marrone, ovale scuro e vortice arancione */
+.back {
+  background:
+    radial-gradient(ellipse 30% 22% at 50% 50%, #0b0603 0 55%, transparent 58%),
+    radial-gradient(ellipse 36% 27% at 50% 50%, #f0a040 0 40%, #b5561a 62%, #4a230b 78%, transparent 80%),
+    repeating-conic-gradient(from 0deg at 50% 50%, rgba(255, 170, 70, .16) 0 10deg, transparent 10deg 22deg),
+    linear-gradient(160deg, #6b3b17, #2a160a 45%, #5a3214);
+  border: 2px solid #3d220e; box-shadow: inset 0 0 0 1px #a8682c;
+}
+.back.mini { box-shadow: none; }
+
+/* ---------- carta ingrandita al centro ---------- */
+.dzoom {
+  position: absolute; inset: 0; z-index: 25; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 12px);
+  background: rgba(4, 4, 8, .5); backdrop-filter: blur(6px) saturate(.9); -webkit-backdrop-filter: blur(6px) saturate(.9);
+  animation: dzIn .2s ease-out;
+}
+.dzoom.out { animation: dzOut .18s ease-in forwards; }
+@keyframes dzIn { from { opacity: 0; } }
+@keyframes dzOut { to { opacity: 0; } }
+.dz-card img {
+  display: block; width: min(60vw, 290px); max-height: 46vh; object-fit: contain; border-radius: 12px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .15), 0 18px 50px rgba(0, 0, 0, .7), 0 0 40px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.dz-info {
+  width: 100%; max-width: 440px; max-height: 26vh; overflow: auto; padding: 10px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line);
+}
+.dz-info h2 { margin: 0; font-size: 17px; font-family: var(--font-display); }
+.dz-where { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.dz-info .desc { font-size: 13px; line-height: 1.45; margin: 6px 0 0; }
+.dz-acts { width: 100%; max-width: 440px; display: grid; gap: 8px; }
+.dz-acts .btn { flex: none; }
+.dz-hint { color: rgba(255, 255, 255, .55); font-size: 12px; }
+
+/* ---------- Life Points grandi al centro ---------- */
+.dlpbig {
+  position: absolute; left: 50%; z-index: 22; pointer-events: none; text-align: center; display: flex; flex-direction: column; align-items: center;
+  animation: dLpBig 1.8s cubic-bezier(.2, .9, .3, 1) forwards;
+}
+.dlpbig.me { top: 70%; }
+.dlpbig.opp { top: 26%; }
+.dlpbig b { font-family: var(--font-name); font-size: 58px; line-height: 1; font-weight: 800; letter-spacing: 1px; }
+.dlpbig small { font-size: 13px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px #000; margin-top: 4px; }
+.dlpbig.hit b { color: #ff5a5a; text-shadow: 0 0 18px rgba(255, 60, 60, .8), 0 3px 8px #000; }
+.dlpbig.heal b { color: #6fe39a; text-shadow: 0 0 18px rgba(60, 220, 120, .7), 0 3px 8px #000; }
+@keyframes dLpBig {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.4); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); }
+  28% { transform: translate(-50%, -50%) scale(1); }
+  75% { opacity: 1; transform: translate(-50%, -58%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(.95); }
+}
+
+/* ---------- barra delle fasi ---------- */
+.dphases { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 4px 0 2px; }
+.ph {
+  width: 42px; height: 42px; border-radius: 50%; flex: none; padding: 0;
+  border: 2px solid var(--line); background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--muted);
+  font-family: var(--font-name); font-weight: 800; font-size: 13px; letter-spacing: .3px;
+}
+.ph:disabled { opacity: .75; }
+.ph.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); opacity: 1; box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent); }
+.ph.on.opp { border-color: #ff6b7d; background: #ff6b7d; color: #2a0610; box-shadow: 0 0 12px rgba(255, 107, 125, .5); }
+.ph.can { border-color: #8fdcff; color: #8fdcff; cursor: pointer; animation: dPhCan 1.6s ease-in-out infinite; }
+@keyframes dPhCan { 50% { box-shadow: 0 0 14px rgba(143, 220, 255, .7); } }
+.ph.can:active { transform: scale(.92); }
+.ph-arrow { color: var(--muted); font-style: normal; font-size: 18px; font-weight: 700; width: 10px; text-align: center; }
+@media (max-width: 370px) { .ph { width: 36px; height: 36px; font-size: 11px; } .ph-arrow { width: 7px; font-size: 15px; } }

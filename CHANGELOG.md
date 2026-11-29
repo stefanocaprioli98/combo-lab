@@ -7,6 +7,19 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v29 — Duella: fasi, bagliori colorati, carta al centro
+- **Barra delle fasi** sopra la mano: DP → SP → M1 → BP → M2 → EP. La fase attuale è evidenziata
+  (oro nel tuo turno, rossa in quello dell'avversario); si toccano le fasi a cui si può passare.
+  Draw e Standby Phase restano automatiche (si fermano solo se c'è un effetto da scegliere).
+- Bagliore **giallo** sulle carte con un effetto attivabile, **azzurro** su quelle che si possono evocare
+  o posizionare come mostro, **rosso** sui mostri che possono attaccare. Nessun bagliore se una
+  Magia/Trappola si può solo posizionare (la carta resta comunque toccabile).
+- Le carte coperte sul terreno alternano lentamente il retro e il fronte; retro della carta più realistico.
+- Toccando una carta, si ingrandisce al centro dello schermo partendo dalla sua posizione, con il campo
+  sfocato dietro; sotto ci sono l'effetto e le azioni.
+- Quando cambiano i Life Points compare un numero grande al centro: in basso per i tuoi, in alto per
+  quelli dell'avversario (rosso se si perdono, verde se si guadagnano).
+
 ### v28 — Duella: carte che si spostano
 - Quando una carta cambia posto (mano → terreno, terreno → Cimitero, Cimitero → bandite, Deck → mano,
   Extra Deck → terreno, ecc.) si vede volare dal punto di partenza a quello di arrivo.

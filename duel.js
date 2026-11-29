@@ -265,6 +265,7 @@ function send(resp) {
 function answer(resp) {
   if (!D || !D.req) return;
   dismissSheet();
+  closeZoom();
   D.mode = null; D.picks = []; D.hint = '';
   send(resp);
   step();
@@ -411,24 +412,31 @@ function actionMap() {
   const map = new Map();
   const r = D.req;
   if (!r || r.player !== D.me) return map;
-  const add = (list, label, resp) => (list || []).forEach((c, i) => {
+  const add = (list, label, resp, cat) => (list || []).forEach((c, i) => {
     const k = keyOf(c.controller, c.location, c.sequence);
     if (!map.has(k)) map.set(k, []);
-    map.get(k).push({ label: typeof label === 'function' ? label(c) : label, resp: resp(i) });
+    map.get(k).push({ label: typeof label === 'function' ? label(c) : label, resp: resp(i), cat });
   });
   const actLabel = c => { const d = descText(c.description, c.code); return d && !/^Activate$/i.test(d) ? `Attiva: ${d}` : 'Attiva'; };
   if (r.type === 11) {
-    add(r.summons, 'Evocazione Normale', i => ({ type: 1, action: 0, index: i }));
-    add(r.special_summons, 'Evocazione Speciale', i => ({ type: 1, action: 1, index: i }));
-    add(r.pos_changes, 'Cambia posizione', i => ({ type: 1, action: 2, index: i }));
-    add(r.monster_sets, 'Posiziona coperto', i => ({ type: 1, action: 3, index: i }));
-    add(r.spell_sets, 'Posiziona', i => ({ type: 1, action: 4, index: i }));
-    add(r.activates, actLabel, i => ({ type: 1, action: 5, index: i }));
+    add(r.summons, 'Evocazione Normale', i => ({ type: 1, action: 0, index: i }), 'sum');
+    add(r.special_summons, 'Evocazione Speciale', i => ({ type: 1, action: 1, index: i }), 'sum');
+    add(r.pos_changes, 'Cambia posizione', i => ({ type: 1, action: 2, index: i }), 'pos');
+    add(r.monster_sets, 'Posiziona coperto', i => ({ type: 1, action: 3, index: i }), 'sum');
+    add(r.spell_sets, 'Posiziona', i => ({ type: 1, action: 4, index: i }), 'sset');
+    add(r.activates, actLabel, i => ({ type: 1, action: 5, index: i }), 'eff');
   } else if (r.type === 10) {
-    add(r.attacks, c => c.can_direct ? 'Attacca (anche diretto)' : 'Attacca', i => ({ type: 0, action: 1, index: i }));
-    add(r.chains, actLabel, i => ({ type: 0, action: 0, index: i }));
+    add(r.attacks, c => c.can_direct ? 'Attacca (anche diretto)' : 'Attacca', i => ({ type: 0, action: 1, index: i }), 'atk');
+    add(r.chains, actLabel, i => ({ type: 0, action: 0, index: i }), 'eff');
   }
   return map;
+}
+/* colore del bagliore: giallo = effetto attivabile, azzurro = evocazione o mostro da posizionare,
+   rosso = può attaccare; nessun bagliore se si può solo posizionare una Magia/Trappola o cambiare posizione */
+function glowOf(list) {
+  if (!list || !list.length) return '';
+  const cats = new Set(list.map(a => a.cat));
+  return cats.has('eff') ? 'g-eff' : cats.has('sum') ? 'g-sum' : cats.has('atk') ? 'g-atk' : '';
 }
 
 /* zone selezionabili durante SELECT_PLACE */
@@ -443,6 +451,7 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   const k = keyOf(p, loc, seq);
   const cls = ['dc'];
   if (opts.act) cls.push('act');
+  if (opts.glow) cls.push(opts.glow);
   if (opts.place) cls.push('place');
   if (opts.picked) cls.push('picked');
   if (opts.enter) cls.push('enter');
@@ -460,14 +469,14 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   const stat = isMon ? (c.type & T.LINK ? `${c.attack}` : `${c.attack}/${c.defense}`) : '';
   const mats = c.overlayCards && c.overlayCards.length ? `<i class="mats">${c.overlayCards.length}</i>` : '';
   return `<div class="${cls.join(' ')}" data-k="${k}">${showFace
-    ? `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>`
+    ? `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>${facedown ? '<span class="back fdflip"></span>' : ''}`
     : '<span class="back"></span>'}${stat ? `<b class="stat">${stat}</b>` : ''}${mats}</div>`;
 }
 
 function pileHTML(label, p, loc, list, count, opts = {}) {
   const top = list && list.length ? list[list.length - 1] : null;
   const faceup = loc === L.GRAVE || loc === L.REMOVED;
-  const any = opts.act ? ' act' : '';
+  const any = opts.act ? ' act' + (opts.glow ? ' ' + opts.glow : '') : '';
   return `<button class="dpile${any}" data-pile="${p}|${loc}">
     ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
     <b>${count}</b><small>${label}</small></button>`;
@@ -488,7 +497,8 @@ function render() {
   }
   const S = D.state;
   const nextPrev = new Map();
-  const hasAct = (p, loc, list) => (list || []).some((_, i) => acts.has(keyOf(p, loc, i)));
+  const pileActs = (p, loc, list) => (list || []).flatMap((_, i) => acts.get(keyOf(p, loc, i)) || []);
+  const hasAct = (p, loc, list) => pileActs(p, loc, list).length > 0;
   const cell = (p, loc, seq) => {
     const list = loc === L.MZONE ? S[p].m : S[p].s;
     const k = keyOf(p, loc, seq);
@@ -497,7 +507,7 @@ function render() {
     const sig = exists(c) ? `${c.code}|${c.position}` : '';
     const enter = sig && D.prev.get(k) !== sig && !(D.prev.get(k) || '').startsWith(c.code + '|');
     nextPrev.set(k, sig);
-    return cardHTML(c, p, loc, seq, { act: acts.has(k), place: places.has(k), picked, enter });
+    return cardHTML(c, p, loc, seq, { act: acts.has(k), glow: glowOf(acts.get(k)), place: places.has(k), picked, enter });
   };
   const emz = side => { // side 0 = sinistra, 1 = destra (dal mio punto di vista)
     const mySeq = 5 + side, opSeq = 6 - side;
@@ -512,16 +522,16 @@ function render() {
     ${pileHTML('Deck', op, L.DECK, null, S[op].deck)}
     ${rev.map(i => cell(op, L.SZONE, i)).join('')}
     ${pileHTML('Extra', op, L.EXTRA, null, S[op].extra.length)}
-    ${pileHTML('Cimitero', op, L.GRAVE, S[op].grave, S[op].grave.length, { act: hasAct(op, L.GRAVE, S[op].grave) })}
+    ${pileHTML('Cimitero', op, L.GRAVE, S[op].grave, S[op].grave.length, { act: hasAct(op, L.GRAVE, S[op].grave), glow: glowOf(pileActs(op, L.GRAVE, S[op].grave)) })}
     ${rev.map(i => cell(op, L.MZONE, i)).join('')}
     ${cell(op, L.SZONE, 5)}
-    ${pileHTML('Bandite', op, L.REMOVED, S[op].rem, S[op].rem.length, { act: hasAct(op, L.REMOVED, S[op].rem) })}
+    ${pileHTML('Bandite', op, L.REMOVED, S[op].rem, S[op].rem.length, { act: hasAct(op, L.REMOVED, S[op].rem), glow: glowOf(pileActs(op, L.REMOVED, S[op].rem)) })}
     <div class="dgap"></div>${emz(0)}<div class="dgap"></div>${emz(1)}<div class="dgap"></div>
-    ${pileHTML('Bandite', me, L.REMOVED, S[me].rem, S[me].rem.length, { act: hasAct(me, L.REMOVED, S[me].rem) })}
+    ${pileHTML('Bandite', me, L.REMOVED, S[me].rem, S[me].rem.length, { act: hasAct(me, L.REMOVED, S[me].rem), glow: glowOf(pileActs(me, L.REMOVED, S[me].rem)) })}
     ${cell(me, L.SZONE, 5)}
     ${fwd.map(i => cell(me, L.MZONE, i)).join('')}
-    ${pileHTML('Cimitero', me, L.GRAVE, S[me].grave, S[me].grave.length, { act: hasAct(me, L.GRAVE, S[me].grave) })}
-    ${pileHTML('Extra', me, L.EXTRA, null, S[me].extra.length, { act: hasAct(me, L.EXTRA, S[me].extra) })}
+    ${pileHTML('Cimitero', me, L.GRAVE, S[me].grave, S[me].grave.length, { act: hasAct(me, L.GRAVE, S[me].grave), glow: glowOf(pileActs(me, L.GRAVE, S[me].grave)) })}
+    ${pileHTML('Extra', me, L.EXTRA, null, S[me].extra.length, { act: hasAct(me, L.EXTRA, S[me].extra), glow: glowOf(pileActs(me, L.EXTRA, S[me].extra)) })}
     ${fwd.map(i => cell(me, L.SZONE, i)).join('')}
     ${pileHTML('Deck', me, L.DECK, null, S[me].deck)}`;
 
@@ -532,7 +542,8 @@ function render() {
     const code = c && c.code, n = (seen.get(code) || 0) + 1;
     seen.set(code, n);
     const enter = n > (D.prevHand.get(code) || 0);
-    return cardHTML(c, me, L.HAND, i, { act: acts.has(keyOf(me, L.HAND, i)), enter });
+    const k = keyOf(me, L.HAND, i);
+    return cardHTML(c, me, L.HAND, i, { act: acts.has(k), glow: glowOf(acts.get(k)), enter });
   }).join('');
   D.prevHand = handCount;
   const oppHand = S[op].hand.map((c, i) => c && c.isPublic && c.code
@@ -541,8 +552,8 @@ function render() {
 
   let bar = '';
   if (D.over) bar = `<button class="btn primary" data-do="again">Rigioca</button><button class="btn" data-do="exit">Esci</button>`;
-  else if (r && r.type === 11) bar = `<span class="dhint">Tocca una carta illuminata</span>${r.to_bp ? '<button class="btn" data-do="bp">Battle Phase</button>' : ''}${r.to_ep ? '<button class="btn primary" data-do="ep">Fine turno</button>' : ''}`;
-  else if (r && r.type === 10) bar = `<span class="dhint">Scegli chi attacca</span>${r.to_m2 ? '<button class="btn" data-do="m2">Main Phase 2</button>' : ''}${r.to_ep ? '<button class="btn primary" data-do="ep">Fine turno</button>' : ''}`;
+  else if (r && r.type === 11) bar = `<span class="dhint">Tocca una carta illuminata, oppure una fase qui sopra per andare avanti</span>`;
+  else if (r && r.type === 10) bar = `<span class="dhint">Tocca un mostro per attaccare, oppure una fase qui sopra</span>`;
   else if (r && D.mode === 'place') bar = `<span class="dhint">${esc(D.hint || 'Scegli una zona')} (${D.picks.length}/${r.count})</span><button class="btn" data-do="autoplace">Automatico</button>`;
   else if (r && D.minimized) bar = `<span class="dhint">${esc(D.hint || 'Devi fare una scelta')}</span><button class="btn primary" data-do="reopen">Mostra la scelta</button>`;
 
@@ -551,6 +562,7 @@ function render() {
   v.querySelector('.duel-body').innerHTML = `
     <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${D.lp[op] < 2000 ? ' low' : ''}" data-p="${op}">${D.lp[op]}</span><span class="dopphand">${oppHand}</span></div>
     <div class="dfield">${field}</div>
+    <div class="dphases">${phasesHTML(r)}</div>
     <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${D.lp[me] < 2000 ? ' low' : ''}" data-p="${me}">${D.lp[me]}</span></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
     <div class="dbar">${bar}</div>`;
@@ -562,6 +574,23 @@ function render() {
   }
   D.shownLp = [...D.lp];
   playFx();
+}
+
+/* barra delle fasi: DP → SP → M1 → BP → M2 → EP; si toccano quelle a cui si può passare */
+const PHASES = [['DP', 'Draw Phase', 1], ['SP', 'Standby Phase', 2], ['M1', 'Main Phase 1', 4],
+  ['BP', 'Battle Phase', 8 | 16 | 32 | 64 | 128], ['M2', 'Main Phase 2', 256], ['EP', 'End Phase', 512]];
+function phasesHTML(r) {
+  const can = {};
+  if (r && r.type === 11) { if (r.to_bp) can.BP = 'bp'; if (r.to_ep) can.EP = 'ep'; }
+  if (r && r.type === 10) { if (r.to_m2) can.M2 = 'm2'; if (r.to_ep) can.EP = 'ep'; }
+  const opp = D.tp !== D.me;
+  return PHASES.map(([s, name, mask], i) => {
+    const cls = ['ph'];
+    if (D.phase & mask) cls.push('on');
+    if (can[s]) cls.push('can');
+    if (opp) cls.push('opp');
+    return `${i ? '<i class="ph-arrow">›</i>' : ''}<button class="${cls.join(' ')}" title="${name}" ${can[s] ? `data-do="${can[s]}"` : 'disabled'}>${s}</button>`;
+  }).join('');
 }
 
 /* ---------- effetti grafici ---------- */
@@ -581,12 +610,13 @@ function playFx() {
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
         if (el) {
           pulse(el, 'fx-' + fx.kind, 700);
-          const f = document.createElement('i');
-          f.className = 'lpfloat ' + fx.kind;
-          f.textContent = (fx.kind === 'hit' ? '−' : '+') + fx.amount;
-          el.appendChild(f);
-          setTimeout(() => f.remove(), 1200);
         }
+        // numero grande: in basso al centro per me, in alto al centro per l'avversario
+        const big = document.createElement('div');
+        big.className = `dlpbig ${fx.kind} ${fx.player === D.me ? 'me' : 'opp'}`;
+        big.innerHTML = `<b>${fx.kind === 'hit' ? '−' : '+'}${fx.amount}</b><small>${fx.player === D.me ? 'I tuoi LP' : "LP dell'avversario"}: ${D.lp[fx.player]}</small>`;
+        v.appendChild(big);
+        setTimeout(() => big.remove(), 1800);
         return;
       }
       const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
@@ -693,7 +723,7 @@ function cardInfoHTML(code, c) {
 }
 
 /* tocco su una carta del tavolo */
-function onCard(k) {
+function onCard(k, srcEl) {
   if (!D) return;
   if (D.mode === 'place') {
     const z = placeSet().get(k);
@@ -710,12 +740,54 @@ function onCard(k) {
   if (!exists(c)) return;
   const acts = actionMap().get(k) || [];
   if (p !== D.me && !c.isPublic && ((c.position & 0xA) || loc === L.HAND || !c.code) && !acts.length)
-    return openSheet('<h2>Carta coperta</h2><p class="muted">Non puoi vedere le carte coperte dell\'avversario.</p>');
+    return toast('Carta coperta: non puoi vederla');
   const where = LOC_NAME[loc] + (p !== D.me ? ' (avversario)' : '');
-  openSheet(`${cardInfoHTML(c.code, c)}
-    <div class="muted small">${esc(where)}</div>
-    ${acts.length ? `<div class="dacts">${acts.map((a, i) => `<button class="btn primary" data-a="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}`, { tall: true });
-  document.querySelectorAll('#sheet [data-a]').forEach(b => { b.onclick = () => answer(acts[+b.dataset.a].resp); });
+  openZoom(c.code, c, where, acts, srcEl);
+}
+/* carta ingrandita al centro dello schermo, con il campo sfocato dietro */
+function closeZoom() {
+  const v = view();
+  const z = v && v.querySelector('.dzoom');
+  if (!z) return;
+  z.classList.add('out');
+  setTimeout(() => z.remove(), 180);
+}
+function openZoom(code, c, where, acts, srcEl) {
+  const old = view().querySelector('.dzoom');
+  if (old) old.remove();
+  const ci = info(code);
+  if (!ci) return;
+  const t = ci.data.type;
+  let stats = '';
+  if (t & T.MONSTER) {
+    const lvl = t & T.LINK ? `LINK-${ci.data.level}` : t & T.XYZ ? `Rango ${ci.data.level}` : `Livello ${ci.data.level}`;
+    const atk = c && c.attack !== undefined ? c.attack : ci.data.attack;
+    const def = c && c.defense !== undefined ? c.defense : ci.data.defense;
+    stats = `<div class="dstats">${lvl} · ATK ${atk}${t & T.LINK ? '' : ` / DEF ${def}`}</div>`;
+  }
+  const z = document.createElement('div');
+  z.className = 'dzoom';
+  z.innerHTML = `<div class="dz-card"><img src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>
+    <div class="dz-info"><h2>${esc(ci.name)}</h2>${stats}<div class="dz-where">${esc(where || '')}</div>
+      <p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p></div>
+    ${acts && acts.length ? `<div class="dz-acts">${acts.map((a, i) => `<button class="btn ${a.cat === 'eff' ? 'primary' : a.cat === 'sum' ? 'sum' : ''}" data-a="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}
+    <div class="dz-hint">Tocca fuori dalla carta per chiudere</div>`;
+  view().appendChild(z);
+  z.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]');
+    if (b) { const r = acts[+b.dataset.a].resp; closeZoom(); return answer(r); }
+    if (!e.target.closest('.dz-info')) closeZoom();
+  });
+  // la carta parte dal punto in cui si trova sul tavolo
+  const box = z.querySelector('.dz-card');
+  if (srcEl && srcEl.isConnected && !reduceMotion()) {
+    const a = srcEl.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.width && b.width) {
+      const dx = a.left + a.width / 2 - (b.left + b.width / 2), dy = a.top + a.height / 2 - (b.top + b.height / 2);
+      box.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${a.width / b.width})`, opacity: .6 }, { transform: 'none', opacity: 1 }],
+        { duration: 320, easing: 'cubic-bezier(.2, .9, .3, 1.1)' });
+    }
+  }
 }
 
 /* tocco su un mazzetto (Cimitero, Bandite, Extra Deck) */
@@ -962,7 +1034,7 @@ function ensureView() {
       if (card.classList.contains('empty') && D.mode !== 'place') return;
       if (D.mode === 'place') return onCard(card.dataset.k);
       pulse(card, 'tap', 260);
-      setTimeout(() => onCard(card.dataset.k), 140);
+      setTimeout(() => onCard(card.dataset.k, card), 140);
     }
   });
   return v;
@@ -977,6 +1049,7 @@ function confirmQuit() {
 
 function closeDuel() {
   dismissSheet();
+  closeZoom();
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
   const v = view();
   if (v) v.hidden = true;
