@@ -7,6 +7,17 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v25 — Duella: primo step del simulatore
+- Nuova scheda **Duella** nella home Yu-Gi-Oh!: scegli il tuo deck, quello dell'avversario e chi inizia.
+- Duello con le regole applicate dal motore di EDOPro: Draw, Main, Battle ed End Phase, catene,
+  evocazioni (anche Fusion, Synchro, Xyz, Link, Pendulum), effetti e Life Points.
+- Tavolo con zone, Extra Monster Zone, mano, Cimitero, bandite ed Extra Deck; le carte giocabili sono illuminate.
+- Finestre di scelta per bersagli, catene, zone, posizione, effetti, dichiarazioni; la scelta si può
+  ridurre per guardare il tavolo e riaprire.
+- Cronologia del duello (menu in alto a destra), schermata di fine duello con "Rigioca".
+- Avversario fermo (pesca e passa) in questa prima versione.
+- Il motore, il database e gli effetti delle carte (circa 10 MB) si scaricano solo al primo duello e restano in cache.
+
 ### v24 — Prova del motore di duello (sperimentale)
 - Nuova pagina di prova `lab/duel-test.html`: verifica se il motore delle regole di EDOPro
   (ocgcore compilato in WebAssembly) funziona sul dispositivo.

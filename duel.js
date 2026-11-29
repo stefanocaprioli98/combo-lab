@@ -1,0 +1,832 @@
+/* ============================================================
+   Duella: simulatore di duello Yu-Gi-Oh!
+   Motore delle regole: ocgcore di EDOPro (WebAssembly, cartella engine/).
+   Dati e script delle carte: Project Ignis (BabelCDB, CardScripts, Distribution).
+   Caricato da app.js solo quando si apre un duello. Usa gli helper globali di app.js
+   ($, esc, openSheet, closeSheet, dismissSheet, toast, icon).
+   ============================================================ */
+import createCore, { OcgDuelMode, OcgProcessResult, cardMatchesOpcode } from './engine/index.js';
+
+const RAW = 'https://raw.githubusercontent.com/ProjectIgnis';
+const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;
+const STR_URL = `${RAW}/Distribution/master/config/strings.conf`;
+const SCRIPT_URL = `${RAW}/CardScripts/master/`;
+const SQLJS = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/';
+const ROOT_SCRIPTS = ['archetype_setcode_constants.lua', 'card_counter_constants.lua', 'cards_specific_functions.lua', 'chain.lua',
+  'constant.lua', 'debug_utility.lua', 'deprecated_functions.lua', 'proc_equip.lua', 'proc_fusion.lua', 'proc_fusion_spell.lua',
+  'proc_gemini.lua', 'proc_link.lua', 'proc_maximum.lua', 'proc_normal.lua', 'proc_pendulum.lua', 'proc_persistent.lua',
+  'proc_ritual.lua', 'proc_rush.lua', 'proc_skill.lua', 'proc_spirit.lua', 'proc_synchro.lua', 'proc_union.lua',
+  'proc_workaround.lua', 'proc_xyz.lua', 'utility.lua'];
+
+// luoghi del motore
+const L = { DECK: 1, HAND: 2, MZONE: 4, SZONE: 8, GRAVE: 16, REMOVED: 32, EXTRA: 64, OVERLAY: 128 };
+const LOC_NAME = { 1: 'Deck', 2: 'Mano', 4: 'Campo', 8: 'Campo', 16: 'Cimitero', 32: 'Bandita', 64: 'Extra Deck', 128: 'Materiale' };
+const PHASE_NAME = { 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 16: 'Battle Phase', 32: 'Battle Phase',
+  64: 'Battle Phase', 128: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' };
+const SELECTS = new Set([10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 132, 140, 141, 142, 143]);
+const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 65536 | 8388608; // codice, posizione, tipo, livello, rango, ATK, DEF, materiali, link
+const T = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, NORMAL: 0x10, EFFECT: 0x20, FUSION: 0x40, RITUAL: 0x80, SYNCHRO: 0x2000,
+  TOKEN: 0x4000, XYZ: 0x800000, PENDULUM: 0x1000000, LINK: 0x4000000 };
+const isExtraType = t => (t & (T.FUSION | T.SYNCHRO | T.XYZ | T.LINK)) !== 0;
+const imgS = code => `https://images.ygoprodeck.com/images/cards_small/${code}.jpg`;
+const imgL = code => `https://images.ygoprodeck.com/images/cards/${code}.jpg`;
+
+/* ---------- dati (caricati una volta) ---------- */
+let E = null;            // { core, db, stCard, stSearch, sys }
+const cardCache = new Map();
+const scripts = new Map();
+
+function loadSqlJs() {
+  if (window.initSqlJs) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = SQLJS + 'sql-wasm.js';
+    s.onload = res; s.onerror = () => rej(new Error('sql.js non caricato'));
+    document.head.appendChild(s);
+  });
+}
+async function fetchOk(url, as = 'text') {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${r.status} ${url.split('/').pop()}`);
+  return as === 'buf' ? r.arrayBuffer() : r.text();
+}
+
+async function loadData(progress) {
+  if (E) return E;
+  progress('Avvio il motore delle regole…');
+  const corePromise = createCore({ sync: true });
+  progress('Scarico il database delle carte (8 MB, solo la prima volta)…');
+  const [core, , buf, strText] = await Promise.all([corePromise, loadSqlJs(), fetchOk(CDB_URL, 'buf'), fetchOk(STR_URL).catch(() => '')]);
+  const SQL = await initSqlJs({ locateFile: f => SQLJS + f });
+  const db = new SQL.Database(new Uint8Array(buf));
+  const strCols = Array.from({ length: 16 }, (_, i) => `t.str${i + 1}`).join(', ');
+  const stCard = db.prepare(`SELECT d.id, d.alias, d.type, d.atk, d.def, d.level, d.race, d.attribute,
+    d.setcode & 65535 AS s0, (d.setcode >> 16) & 65535 AS s1, (d.setcode >> 32) & 65535 AS s2, (d.setcode >> 48) & 65535 AS s3,
+    t.name, t.desc, ${strCols} FROM datas d JOIN texts t ON t.id = d.id WHERE d.id = ?`);
+  const stSearch = db.prepare(`SELECT d.id FROM datas d JOIN texts t ON t.id = d.id
+    WHERE t.name LIKE ? AND d.alias = 0 AND (d.type & ${T.TOKEN}) = 0 ORDER BY length(t.name) LIMIT 80`);
+  const sys = new Map();
+  for (const line of strText.split('\n')) {
+    const m = line.match(/^!system (\d+) (.*)$/);
+    if (m) sys.set(+m[1], m[2].trim());
+  }
+  E = { core, db, stCard, stSearch, sys };
+  return E;
+}
+
+/* dati di una carta dal database (con nome, testo e stringhe degli effetti) */
+function info(code) {
+  code = +code;
+  if (!code) return null;
+  if (cardCache.has(code)) return cardCache.get(code);
+  const st = E.stCard;
+  st.bind([code]);
+  let v = null;
+  if (st.step()) {
+    const r = st.getAsObject();
+    const isLink = (r.type & T.LINK) !== 0;
+    v = {
+      data: {
+        code: r.id, alias: r.alias, setcodes: [r.s0, r.s1, r.s2, r.s3].filter(Boolean),
+        type: r.type, level: r.level & 0xff, attribute: r.attribute, race: BigInt(r.race),
+        attack: r.atk, defense: isLink ? 0 : r.def, lscale: (r.level >>> 24) & 0xff, rscale: (r.level >>> 16) & 0xff,
+        link_marker: isLink ? r.def : 0
+      },
+      name: r.name, desc: r.desc || '',
+      strs: Array.from({ length: 16 }, (_, i) => r[`str${i + 1}`] || '')
+    };
+  }
+  st.reset();
+  cardCache.set(code, v);
+  return v;
+}
+const nameOf = code => (info(code) || {}).name || 'Carta coperta';
+const needsScript = c => !(c.data.type & T.TOKEN) && !((c.data.type & T.NORMAL) && !(c.data.type & T.PENDULUM));
+
+/* testo di una descrizione del motore: stringa di sistema o stringa dell'effetto di una carta */
+function descText(desc, code) {
+  const d = BigInt(desc || 0);
+  let s = '';
+  if (d === 0n) s = '';
+  else if (d < 10000n) s = E.sys.get(Number(d)) || '';
+  else {
+    const c = info(Number(d >> 20n));
+    s = (c && c.strs[Number(d & 0xfffffn)]) || (c ? c.name : '');
+  }
+  if (code) s = s.replace('%ls', nameOf(code));
+  return s;
+}
+
+async function fetchScripts(list) {
+  const todo = [...list].filter(n => !scripts.has(n));
+  let i = 0;
+  const worker = async () => {
+    while (i < todo.length) {
+      const n = todo[i++];
+      const path = /^c\d+\.lua$/.test(n) ? 'official/' + n : n;
+      try { scripts.set(n, await fetchOk(SCRIPT_URL + path)); } catch { scripts.set(n, null); }
+    }
+  };
+  await Promise.all(Array.from({ length: 8 }, worker));
+}
+
+async function prepareScripts(codes) {
+  const need = new Set(ROOT_SCRIPTS);
+  const add = code => { const c = info(code); if (c && needsScript(c)) need.add(`c${c.data.code}.lua`); return c; };
+  for (const code of codes) { const c = add(code); if (c && c.data.alias) add(c.data.alias); }
+  await fetchScripts(need);
+  // carte e script citati dagli script dei deck (token, carte evocate da effetti, ecc.)
+  const more = new Set();
+  for (const [n, txt] of scripts) {
+    if (!txt || !/^c\d+\.lua$/.test(n)) continue;
+    for (const m of txt.matchAll(/LoadScript\("([^"]+)"\)/g)) more.add(m[1].replace(/^.*[\\/]/, ''));
+    for (const m of txt.matchAll(/\b(\d{5,9})\b/g)) {
+      const c = info(+m[1]);
+      if (c && needsScript(c)) more.add(`c${c.data.code}.lua`);
+    }
+  }
+  await fetchScripts(more);
+}
+
+/* ---------- stato del duello ---------- */
+let D = null;
+
+const rnd = n => Math.floor(Math.random() * n);
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const r64 = () => (BigInt(Math.floor(Math.random() * 2 ** 32)) << 32n | BigInt(Math.floor(Math.random() * 2 ** 32))) || 1n;
+const who = p => p === D.me ? 'Tu' : 'Avversario';
+
+function createDuel(cfg) {
+  const { core } = E;
+  const me = cfg.first === 'opp' ? 1 : cfg.first === 'random' ? rnd(2) : 0;
+  const team = { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 };
+  const missing = new Set();
+  const h = core.createDuel({
+    flags: OcgDuelMode.MODE_MR5,
+    seed: [r64(), r64(), r64(), r64()],
+    team1: team, team2: team,
+    cardReader: code => { const c = info(code); return c ? c.data : null; },
+    scriptReader: name => {
+      const key = name.replace(/^.*[\\/]/, '');
+      const v = scripts.get(key);
+      if (v == null) missing.add(key);
+      return v ?? null;
+    },
+    errorHandler: (type, text) => console.warn('[motore]', text)
+  });
+  if (!h) throw new Error('Il motore non ha creato il duello');
+  core.loadScript(h, 'constant.lua', scripts.get('constant.lua'));
+  core.loadScript(h, 'utility.lua', scripts.get('utility.lua'));
+  let skipped = 0;
+  const addDeck = (p, codes) => {
+    const main = [], extra = [];
+    for (const code of codes) {
+      const c = info(code);
+      if (!c) { skipped++; continue; }
+      (isExtraType(c.data.type) ? extra : main).push(c.data.code);
+    }
+    for (const code of shuffle(main)) core.duelNewCard(h, { team: p, duelist: 0, code, controller: p, location: L.DECK, sequence: 0, position: 8 });
+    for (const code of extra) core.duelNewCard(h, { team: p, duelist: 0, code, controller: p, location: L.EXTRA, sequence: 0, position: 8 });
+  };
+  addDeck(me, cfg.mine.cards);
+  addDeck(1 - me, cfg.opp.cards);
+  D = { h, me, cfg, lp: [8000, 8000], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
+    mode: null, picks: [], minimized: false, botRetry: 0, missing, busy: false };
+  core.startDuel(h);
+  if (skipped) toast(`${skipped} carte non trovate nel database del motore: saltate`);
+}
+
+function log(text, cls = '') { D.log.push({ text, cls }); }
+
+/* ---------- ciclo del motore ---------- */
+function step() {
+  const { core } = E;
+  for (let guard = 0; guard < 20000; guard++) {
+    const st = core.duelProcess(D.h);
+    for (const m of core.duelGetMessage(D.h)) onMsg(m);
+    if (D.over || st === OcgProcessResult.END) { render(); return finish(); }
+    if (st !== OcgProcessResult.WAITING) continue;
+    const req = D.req;
+    if (!req) { console.warn('in attesa senza richiesta'); render(); return; }
+    const auto = req.player !== D.me ? bot(req) : autoMine(req);
+    if (auto) { send(auto); continue; }
+    D.minimized = false;
+    render();
+    ask(req);
+    return;
+  }
+  render();
+}
+function send(resp) {
+  E.core.duelSetResponse(D.h, resp);
+  D.lastReq = D.req; D.req = null;
+}
+/* risposta del giocatore */
+function answer(resp) {
+  if (!D || !D.req) return;
+  dismissSheet();
+  D.mode = null; D.picks = []; D.hint = '';
+  send(resp);
+  step();
+}
+
+function onMsg(m) {
+  switch (m.type) {
+    case 1: // RETRY: risposta non valida
+      D.req = D.lastReq;
+      if (D.req && D.req.player === D.me) toast('Scelta non valida, riprova');
+      else D.botRetry++;
+      break;
+    case 2: // HINT
+      if (m.player !== D.me) break;
+      if (m.hint_type === 3) D.hint = descText(m.hint);
+      else if (m.hint_type === 2) { const t = descText(m.hint); if (t) toast(t); }
+      break;
+    case 5: D.over = { winner: m.player, reason: m.reason }; log(m.player === D.me ? 'Hai vinto!' : 'Hai perso', 'big'); break;
+    case 40: D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); break;
+    case 41: D.phase = m.phase; break;
+    case 90: log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
+    case 60: log(`${who(m.controller)}: Evocazione Normale di ${nameOf(m.code)}`); break;
+    case 62: log(`${who(m.controller)}: Evocazione Speciale di ${nameOf(m.code)}`); break;
+    case 64: log(`${who(m.controller)}: Evocazione di Scoperta di ${nameOf(m.code)}`); break;
+    case 54: log(`${who(D.tp)}: posiziona una carta`); break;
+    case 70: log(`Catena ${m.chain_size}: ${nameOf(m.code)} (${who(m.controller)})`, 'chain'); flash(nameOf(m.code)); break;
+    case 75: case 76: log('  …annullato', 'chain'); break;
+    case 91: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)}: −${m.amount} LP`, 'dmg'); break;
+    case 92: D.lp[m.player] += m.amount; log(`${who(m.player)}: +${m.amount} LP`); break;
+    case 94: D.lp[m.player] = m.lp; break;
+    case 100: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)} paga ${m.amount} LP`); break;
+    case 110: log(m.target ? 'Attacco a un mostro' : 'Attacco diretto'); break;
+    case 31: // CONFIRM_CARDS: carte rivelate
+      if (m.player === D.me && m.cards.some(c => c.controller !== D.me)) {
+        const t = 'Carte rivelate: ' + m.cards.map(c => nameOf(c.code)).join(', ');
+        log(t); toast(t);
+      }
+      break;
+    case 130: log('Lancio di una moneta'); break;
+    case 131: log('Lancio di un dado'); break;
+    default:
+      if (SELECTS.has(m.type)) D.req = m;
+  }
+}
+
+/* risposte automatiche per me: niente da attivare in catena, ordinamenti, carta/forbice */
+function autoMine(req) {
+  switch (req.type) {
+    case 16:
+      if (!req.selects.length) return { type: 8, index: null };
+      if (req.forced && req.selects.length === 1) return { type: 8, index: 0 };
+      return null;
+    case 21: case 25: return { type: 15, order: null };
+    case 132: return { type: 20, value: 1 + rnd(3) };
+    case 22: return counterAuto(req);
+    case 14: return req.options.length === 1 ? { type: 4, index: 0 } : null;
+  }
+  return null;
+}
+function counterAuto(req) {
+  let left = req.count;
+  return { type: 13, counters: req.cards.map(c => { const n = Math.min(c.count, left); left -= n; return n; }) };
+}
+
+/* avversario fermo: pesca e passa, risponde solo quando è obbligato */
+function bot(req) {
+  const random = D.botRetry > 0;
+  const firstN = (n, len) => random ? shuffle([...Array(len).keys()]).slice(0, n) : [...Array(Math.min(n, len)).keys()];
+  switch (req.type) {
+    case 11: return { type: 1, action: req.to_ep ? 7 : 6, index: null };
+    case 10: return { type: 0, action: req.to_ep ? 3 : 2, index: null };
+    case 12: return { type: 2, yes: false };
+    case 13: return { type: 3, yes: false };
+    case 14: return { type: 4, index: random ? rnd(req.options.length) : 0 };
+    case 15: return { type: 5, indicies: firstN(Math.max(req.min, 1), req.selects.length) };
+    case 20: return { type: 12, indicies: firstN(req.min, req.selects.length) };
+    case 16: return { type: 8, index: req.forced ? 0 : null };
+    case 18: return { type: 10, places: freePlaces(req) };
+    case 24: return { type: 9, places: freePlaces(req) };
+    case 19: for (const p of [4, 1, 8, 2]) if (req.positions & p) return { type: 11, position: p }; return { type: 11, position: 1 };
+    case 21: case 25: return { type: 15, order: null };
+    case 22: return counterAuto(req);
+    case 23: {
+      const val = c => c.amount & 0xffff;
+      let sum = req.selects_must.reduce((a, c) => a + val(c), 0);
+      const pick = [];
+      for (const i of firstN(req.selects.length, req.selects.length)) { if (sum >= req.amount) break; pick.push(i); sum += val(req.selects[i]); }
+      return { type: 14, indicies: pick };
+    }
+    case 26:
+      if (req.can_finish && req.unselect_cards.length >= req.min) return { type: 7, index: null };
+      return { type: 7, index: req.select_cards.length ? (random ? rnd(req.select_cards.length) : 0) : null };
+    case 140: return { type: 16, races: bitsOf(BigInt(req.available), req.count, 64).map(b => 1n << BigInt(b)) };
+    case 141: return { type: 17, attributes: bitsOf(req.available, req.count, 8).map(b => 1 << b) };
+    case 142: return { type: 18, card: 46986414 };
+    case 143: return { type: 19, value: 0 };
+    case 132: return { type: 20, value: 1 + rnd(3) };
+  }
+  return null;
+}
+function bitsOf(mask, count, n) {
+  const out = [];
+  for (let b = 0; b < n && out.length < count; b++) if ((typeof mask === 'bigint' ? (mask >> BigInt(b)) & 1n : (mask >> b) & 1)) out.push(b);
+  return out;
+}
+/* zone libere di una richiesta SELECT_PLACE: un bit acceso = zona NON disponibile */
+function zoneList(req) {
+  const out = [];
+  for (let i = 0; i < 32; i++) {
+    if (req.field_mask & (1 << i)) continue;
+    const k = i % 16;
+    if (k > 12) continue;
+    out.push({ player: i < 16 ? req.player : 1 - req.player, location: k < 8 ? L.MZONE : L.SZONE, sequence: k < 8 ? k : k - 8 });
+  }
+  return out;
+}
+const freePlaces = req => zoneList(req).slice(0, req.count);
+
+/* ---------- interfaccia ---------- */
+const view = () => document.getElementById('duelView');
+const keyOf = (p, loc, seq) => `${p}|${loc}|${seq}`;
+
+function q(p, loc) { return E.core.duelQueryLocation(D.h, { flags: QF, controller: p, location: loc }) || []; }
+
+/* azioni disponibili per ogni carta, dalla richiesta in corso */
+function actionMap() {
+  const map = new Map();
+  const r = D.req;
+  if (!r || r.player !== D.me) return map;
+  const add = (list, label, resp) => (list || []).forEach((c, i) => {
+    const k = keyOf(c.controller, c.location, c.sequence);
+    if (!map.has(k)) map.set(k, []);
+    map.get(k).push({ label: typeof label === 'function' ? label(c) : label, resp: resp(i) });
+  });
+  const actLabel = c => { const d = descText(c.description, c.code); return d && !/^Activate$/i.test(d) ? `Attiva: ${d}` : 'Attiva'; };
+  if (r.type === 11) {
+    add(r.summons, 'Evocazione Normale', i => ({ type: 1, action: 0, index: i }));
+    add(r.special_summons, 'Evocazione Speciale', i => ({ type: 1, action: 1, index: i }));
+    add(r.pos_changes, 'Cambia posizione', i => ({ type: 1, action: 2, index: i }));
+    add(r.monster_sets, 'Posiziona coperto', i => ({ type: 1, action: 3, index: i }));
+    add(r.spell_sets, 'Posiziona', i => ({ type: 1, action: 4, index: i }));
+    add(r.activates, actLabel, i => ({ type: 1, action: 5, index: i }));
+  } else if (r.type === 10) {
+    add(r.attacks, c => c.can_direct ? 'Attacca (anche diretto)' : 'Attacca', i => ({ type: 0, action: 1, index: i }));
+    add(r.chains, actLabel, i => ({ type: 0, action: 0, index: i }));
+  }
+  return map;
+}
+
+/* zone selezionabili durante SELECT_PLACE */
+function placeSet() {
+  const s = new Map();
+  if (D.req && D.mode === 'place') for (const z of zoneList(D.req)) s.set(keyOf(z.player, z.location, z.sequence), z);
+  return s;
+}
+
+const exists = c => !!c && !!(c.code || c.position);
+function cardHTML(c, p, loc, seq, opts = {}) {
+  const k = keyOf(p, loc, seq);
+  const cls = ['dc'];
+  if (opts.act) cls.push('act');
+  if (opts.place) cls.push('place');
+  if (opts.picked) cls.push('picked');
+  if (!exists(c)) {
+    return `<div class="${cls.join(' ')} empty" data-k="${k}"></div>`;
+  }
+  const onField = loc === L.MZONE || loc === L.SZONE;
+  const facedown = onField && (c.position & 0xA);
+  const showFace = c.code && (!facedown || p === D.me);
+  if (loc === L.MZONE && (c.position & 0xC)) cls.push('def');
+  if (facedown) cls.push(p === D.me ? 'fd-own' : 'fd');
+  if (p !== D.me) cls.push('opp');
+  const isMon = loc === L.MZONE && !facedown;
+  const stat = isMon ? (c.type & T.LINK ? `${c.attack}` : `${c.attack}/${c.defense}`) : '';
+  const mats = c.overlayCards && c.overlayCards.length ? `<i class="mats">${c.overlayCards.length}</i>` : '';
+  return `<div class="${cls.join(' ')}" data-k="${k}">${showFace
+    ? `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>`
+    : '<span class="back"></span>'}${stat ? `<b class="stat">${stat}</b>` : ''}${mats}</div>`;
+}
+
+function pileHTML(label, p, loc, list, count, opts = {}) {
+  const top = list && list.length ? list[list.length - 1] : null;
+  const faceup = loc === L.GRAVE || loc === L.REMOVED;
+  const any = opts.act ? ' act' : '';
+  return `<button class="dpile${any}" data-pile="${p}|${loc}">
+    ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
+    <b>${count}</b><small>${label}</small></button>`;
+}
+
+function render() {
+  if (!D || !E) return;
+  const v = view();
+  const me = D.me, op = 1 - me;
+  const acts = actionMap();
+  const places = placeSet();
+  D.state = {};
+  for (const p of [0, 1]) {
+    D.state[p] = {
+      m: q(p, L.MZONE), s: q(p, L.SZONE), hand: q(p, L.HAND), grave: q(p, L.GRAVE), rem: q(p, L.REMOVED), extra: q(p, L.EXTRA),
+      deck: E.core.duelQueryCount(D.h, p, L.DECK)
+    };
+  }
+  const S = D.state;
+  const hasAct = (p, loc, list) => (list || []).some((_, i) => acts.has(keyOf(p, loc, i)));
+  const cell = (p, loc, seq) => {
+    const list = loc === L.MZONE ? S[p].m : S[p].s;
+    const k = keyOf(p, loc, seq);
+    const picked = D.picks.some(z => keyOf(z.player, z.location, z.sequence) === k);
+    return cardHTML(list[seq], p, loc, seq, { act: acts.has(k), place: places.has(k), picked });
+  };
+  const emz = side => { // side 0 = sinistra, 1 = destra (dal mio punto di vista)
+    const mySeq = 5 + side, opSeq = 6 - side;
+    if (exists(S[op].m[opSeq])) return cell(op, L.MZONE, opSeq);
+    if (places.has(keyOf(op, L.MZONE, opSeq)) && !places.has(keyOf(me, L.MZONE, mySeq))) return cell(op, L.MZONE, opSeq);
+    return cell(me, L.MZONE, mySeq);
+  };
+  const rev = [4, 3, 2, 1, 0], fwd = [0, 1, 2, 3, 4];
+  const r = D.req && D.req.player === me ? D.req : null;
+
+  const field = `
+    ${pileHTML('Deck', op, L.DECK, null, S[op].deck)}
+    ${rev.map(i => cell(op, L.SZONE, i)).join('')}
+    ${pileHTML('Extra', op, L.EXTRA, null, S[op].extra.length)}
+    ${pileHTML('Cimitero', op, L.GRAVE, S[op].grave, S[op].grave.length, { act: hasAct(op, L.GRAVE, S[op].grave) })}
+    ${rev.map(i => cell(op, L.MZONE, i)).join('')}
+    ${cell(op, L.SZONE, 5)}
+    ${pileHTML('Bandite', op, L.REMOVED, S[op].rem, S[op].rem.length, { act: hasAct(op, L.REMOVED, S[op].rem) })}
+    <div class="dgap"></div>${emz(0)}<div class="dgap"></div>${emz(1)}<div class="dgap"></div>
+    ${pileHTML('Bandite', me, L.REMOVED, S[me].rem, S[me].rem.length, { act: hasAct(me, L.REMOVED, S[me].rem) })}
+    ${cell(me, L.SZONE, 5)}
+    ${fwd.map(i => cell(me, L.MZONE, i)).join('')}
+    ${pileHTML('Cimitero', me, L.GRAVE, S[me].grave, S[me].grave.length, { act: hasAct(me, L.GRAVE, S[me].grave) })}
+    ${pileHTML('Extra', me, L.EXTRA, null, S[me].extra.length, { act: hasAct(me, L.EXTRA, S[me].extra) })}
+    ${fwd.map(i => cell(me, L.SZONE, i)).join('')}
+    ${pileHTML('Deck', me, L.DECK, null, S[me].deck)}`;
+
+  const hand = S[me].hand.map((c, i) => cardHTML(c, me, L.HAND, i, { act: acts.has(keyOf(me, L.HAND, i)) })).join('');
+  const oppHand = S[op].hand.map(() => '<span class="back mini"></span>').join('');
+
+  let bar = '';
+  if (D.over) bar = `<button class="btn primary" data-do="again">Rigioca</button><button class="btn" data-do="exit">Esci</button>`;
+  else if (r && r.type === 11) bar = `<span class="dhint">Tocca una carta illuminata</span>${r.to_bp ? '<button class="btn" data-do="bp">Battle Phase</button>' : ''}${r.to_ep ? '<button class="btn primary" data-do="ep">Fine turno</button>' : ''}`;
+  else if (r && r.type === 10) bar = `<span class="dhint">Scegli chi attacca</span>${r.to_m2 ? '<button class="btn" data-do="m2">Main Phase 2</button>' : ''}${r.to_ep ? '<button class="btn primary" data-do="ep">Fine turno</button>' : ''}`;
+  else if (r && D.mode === 'place') bar = `<span class="dhint">${esc(D.hint || 'Scegli una zona')} (${D.picks.length}/${r.count})</span><button class="btn" data-do="autoplace">Automatico</button>`;
+  else if (r && D.minimized) bar = `<span class="dhint">${esc(D.hint || 'Devi fare una scelta')}</span><button class="btn primary" data-do="reopen">Mostra la scelta</button>`;
+
+  const phase = PHASE_NAME[D.phase] || '';
+  v.querySelector('.duel-status').innerHTML = `<b>Turno ${D.turn}${phase ? ' · ' + esc(phase) : ''}</b><small>${D.tp === me ? 'Tocca a te' : "Turno dell'avversario"}</small>`;
+  v.querySelector('.duel-body').innerHTML = `
+    <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${D.lp[op] < 2000 ? ' low' : ''}">${D.lp[op]}</span><span class="dopphand">${oppHand}</span></div>
+    <div class="dfield">${field}</div>
+    <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${D.lp[me] < 2000 ? ' low' : ''}">${D.lp[me]}</span></div>
+    <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
+    <div class="dbar">${bar}</div>`;
+}
+
+let flashT;
+function flash(text) {
+  const v = view();
+  let f = v.querySelector('.dflash');
+  if (!f) { f = document.createElement('div'); f.className = 'dflash'; v.appendChild(f); }
+  f.textContent = text;
+  f.classList.remove('show'); void f.offsetWidth; f.classList.add('show');
+  clearTimeout(flashT); flashT = setTimeout(() => f.classList.remove('show'), 1600);
+}
+
+/* trova la carta di una chiave "giocatore|luogo|sequenza" nello stato corrente */
+function cardAt(k) {
+  const [p, loc, seq] = k.split('|').map(Number);
+  const S = D.state[p];
+  const list = { [L.MZONE]: S.m, [L.SZONE]: S.s, [L.HAND]: S.hand, [L.GRAVE]: S.grave, [L.REMOVED]: S.rem, [L.EXTRA]: S.extra }[loc] || [];
+  return { p, loc, seq, c: list[seq] };
+}
+
+function cardInfoHTML(code, c) {
+  const ci = info(code);
+  if (!ci) return '<p class="muted">Carta coperta.</p>';
+  const t = ci.data.type;
+  let stats = '';
+  if (t & T.MONSTER) {
+    const lvl = t & T.LINK ? `LINK-${ci.data.level}` : t & T.XYZ ? `Rango ${ci.data.level}` : `Livello ${ci.data.level}`;
+    const atk = c && c.attack !== undefined ? c.attack : ci.data.attack;
+    const def = c && c.defense !== undefined ? c.defense : ci.data.defense;
+    stats = `<div class="dstats">${lvl} · ATK ${atk}${t & T.LINK ? '' : ` / DEF ${def}`}</div>`;
+  }
+  return `<div class="dinfo"><img src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'">
+    <div><h2>${esc(ci.name)}</h2>${stats}<p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p></div></div>`;
+}
+
+/* tocco su una carta del tavolo */
+function onCard(k) {
+  if (!D) return;
+  if (D.mode === 'place') {
+    const z = placeSet().get(k);
+    if (!z) return;
+    const i = D.picks.findIndex(x => keyOf(x.player, x.location, x.sequence) === k);
+    if (i >= 0) D.picks.splice(i, 1); else D.picks.push(z);
+    if (D.picks.length >= D.req.count) {
+      const places = D.picks;
+      return answer({ type: D.req.type === 18 ? 10 : 9, places });
+    }
+    return render();
+  }
+  const { p, loc, c } = cardAt(k);
+  if (!exists(c)) return;
+  const acts = actionMap().get(k) || [];
+  if (p !== D.me && ((c.position & 0xA) || !c.code) && !acts.length)
+    return openSheet('<h2>Carta coperta</h2><p class="muted">Non puoi vedere le carte coperte dell\'avversario.</p>');
+  const where = LOC_NAME[loc] + (p !== D.me ? ' (avversario)' : '');
+  openSheet(`${cardInfoHTML(c.code, c)}
+    <div class="muted small">${esc(where)}</div>
+    ${acts.length ? `<div class="dacts">${acts.map((a, i) => `<button class="btn primary" data-a="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}`, { tall: true });
+  document.querySelectorAll('#sheet [data-a]').forEach(b => { b.onclick = () => answer(acts[+b.dataset.a].resp); });
+}
+
+/* tocco su un mazzetto (Cimitero, Bandite, Extra Deck) */
+function onPile(pk) {
+  const [p, loc] = pk.split('|').map(Number);
+  if (loc === L.DECK) return toast(`${p === D.me ? 'Il tuo' : "Il Deck dell'avversario"} Deck: ${D.state[p].deck} carte`);
+  if (loc === L.EXTRA && p !== D.me) return toast(`Extra Deck dell'avversario: ${D.state[p].extra.length} carte`);
+  const list = { [L.GRAVE]: D.state[p].grave, [L.REMOVED]: D.state[p].rem, [L.EXTRA]: D.state[p].extra }[loc];
+  const acts = actionMap();
+  const title = `${{ [L.GRAVE]: 'Cimitero', [L.REMOVED]: 'Carte bandite', [L.EXTRA]: 'Extra Deck' }[loc]}${p !== D.me ? ' (avversario)' : ''}`;
+  openSheet(`<h2>${title}</h2>${list.length ? `<div class="dgrid">${list.map((c, i) => {
+    const k = keyOf(p, loc, i);
+    return `<button class="dtile${acts.has(k) ? ' act' : ''}" data-k="${k}"><img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span>${esc(nameOf(c.code))}</span></button>`;
+  }).reverse().join('')}</div>` : '<p class="muted">Vuoto.</p>'}`, { tall: true });
+  document.querySelectorAll('#sheet .dtile').forEach(b => { b.onclick = () => { dismissSheet(); setTimeout(() => onCard(b.dataset.k), 240); }; });
+}
+
+/* ---------- finestre di scelta ---------- */
+function ask(req) {
+  const t = req.type;
+  const onClose = () => { if (D && D.req === req) { D.minimized = true; render(); } };
+  const hint = D.hint;
+  if (t === 11 || t === 10) return;            // scelte sul tavolo
+  if (t === 18 || t === 24) { D.mode = 'place'; D.picks = []; render(); return; }
+  if (t === 12 || t === 13) {
+    const text = t === 12 ? (descText(req.description, req.code) || `Usare l'effetto di "${nameOf(req.code)}"?`) : descText(req.description) || 'Confermi?';
+    openSheet(`${t === 12 ? cardInfoHTML(req.code) : ''}<h2 class="dq">${esc(text)}</h2>
+      <div class="row-btns"><button class="btn" data-yn="0">No</button><button class="btn primary" data-yn="1">Sì</button></div>`, { tall: t === 12, onClose });
+    document.querySelectorAll('#sheet [data-yn]').forEach(b => { b.onclick = () => answer({ type: t === 12 ? 2 : 3, yes: b.dataset.yn === '1' }); });
+    return;
+  }
+  if (t === 14 || t === 143) {
+    const opts = t === 14 ? req.options.map(o => descText(o) || `Opzione`) : req.options.map(o => String(o));
+    openSheet(`<h2>${esc(hint || (t === 14 ? 'Scegli un effetto' : 'Scegli un numero'))}</h2>
+      <div class="dlist">${opts.map((o, i) => `<button class="btn" data-o="${i}">${esc(o)}</button>`).join('')}</div>`, { onClose });
+    document.querySelectorAll('#sheet [data-o]').forEach(b => { b.onclick = () => answer(t === 14 ? { type: 4, index: +b.dataset.o } : { type: 19, value: +b.dataset.o }); });
+    return;
+  }
+  if (t === 16) {
+    openSheet(`<h2>${req.forced ? 'Scegli quale effetto attivare' : 'Vuoi attivare qualcosa in catena?'}</h2>
+      <div class="dlist">${req.selects.map((c, i) => `<button class="dchain" data-o="${i}"><img src="${imgS(c.code)}" alt="" onerror="this.classList.add('noimg')">
+        <span><b>${esc(nameOf(c.code))}</b><small>${esc(descText(c.description, c.code))}</small></span></button>`).join('')}</div>
+      ${req.forced ? '' : '<div class="row-btns"><button class="btn" data-no>No, continua</button></div>'}`, { onClose });
+    document.querySelectorAll('#sheet [data-o]').forEach(b => { b.onclick = () => answer({ type: 8, index: +b.dataset.o }); });
+    const no = document.querySelector('#sheet [data-no]');
+    if (no) no.onclick = () => answer({ type: 8, index: null });
+    return;
+  }
+  if (t === 19) {
+    const P = [[1, 'Attacco scoperto'], [4, 'Difesa scoperta'], [2, 'Attacco coperto'], [8, 'Difesa coperta']].filter(([p]) => req.positions & p);
+    openSheet(`${cardInfoHTML(req.code)}<h2 class="dq">In che posizione?</h2>
+      <div class="dlist">${P.map(([p, l]) => `<button class="btn" data-o="${p}">${l}</button>`).join('')}</div>`, { tall: true, onClose });
+    document.querySelectorAll('#sheet [data-o]').forEach(b => { b.onclick = () => answer({ type: 11, position: +b.dataset.o }); });
+    return;
+  }
+  if (t === 15 || t === 20 || t === 23) return askCards(req, onClose);
+  if (t === 26) return askUnselect(req, onClose);
+  if (t === 140 || t === 141) return askBits(req, onClose);
+  if (t === 142) return askAnnounce(req, onClose);
+  // tipo non gestito: risposta automatica
+  const auto = bot(req);
+  if (auto) answer(auto);
+}
+
+function tileHTML(c, i, on) {
+  const facedown = c.controller !== D.me && ((c.position & 0xA) || [L.DECK, L.HAND, L.EXTRA].includes(c.location));
+  const where = (LOC_NAME[c.location] || '') + (c.controller !== D.me ? ' · avv.' : '');
+  const extra = c.amount !== undefined && c.amount > 0 ? ` · ${c.amount & 0xffff}${c.amount >>> 16 ? '/' + (c.amount >>> 16) : ''}` : '';
+  return `<button class="dtile${on ? ' on' : ''}" data-i="${i}">${facedown || !c.code ? '<span class="back"></span>' : `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">`}
+    <span>${esc(facedown || !c.code ? 'Carta coperta' : nameOf(c.code))}</span><small>${esc(where + extra)}</small></button>`;
+}
+
+/* selezione di più carte (SELECT_CARD, SELECT_TRIBUTE, SELECT_SUM) */
+function askCards(req, onClose) {
+  const chosen = new Set();
+  const isSum = req.type === 23;
+  const list = req.selects;
+  const valid = () => {
+    const n = chosen.size;
+    if (!isSum) return n >= Math.max(req.min, 1) && n <= req.max || (req.min === 0 && n === 0 && false);
+    const cards = [...req.selects_must, ...[...chosen].map(i => list[i])];
+    let sums = new Set([0]);
+    for (const c of cards) {
+      const a = c.amount & 0xffff, b = c.amount >>> 16, nx = new Set();
+      for (const s of sums) { nx.add(s + a); if (b) nx.add(s + b); }
+      sums = nx;
+    }
+    const total = cards.length;
+    if (req.max && (total < req.min || total > req.max)) return false;
+    return req.select_max ? [...sums].some(s => s >= req.amount) : sums.has(req.amount);
+  };
+  const title = D.hint || (isSum ? `Scegli carte per un totale di ${req.amount}` : `Scegli ${req.min === req.max ? req.min : `da ${req.min} a ${req.max}`} carta/e`);
+  const draw = () => {
+    const s = document.getElementById('sheet');
+    s.querySelector('.dgrid').innerHTML = list.map((c, i) => tileHTML(c, i, chosen.has(i))).join('');
+    const ok = s.querySelector('[data-ok]');
+    ok.disabled = !valid();
+    ok.textContent = `Conferma (${chosen.size})`;
+  };
+  openSheet(`<h2>${esc(title)}</h2>
+    ${isSum && req.selects_must.length ? `<p class="muted small">Già incluse: ${esc(req.selects_must.map(c => nameOf(c.code)).join(', '))}</p>` : ''}
+    <div class="dgrid"></div>
+    <div class="row-btns">${req.can_cancel ? '<button class="btn" data-cancel>Annulla</button>' : ''}<button class="btn primary" data-ok>Conferma</button></div>`, { tall: true, onClose });
+  const s = document.getElementById('sheet');
+  s.querySelector('.dgrid').onclick = e => {
+    const b = e.target.closest('.dtile');
+    if (!b) return;
+    const i = +b.dataset.i;
+    if (chosen.has(i)) chosen.delete(i);
+    else {
+      if (!isSum && chosen.size >= req.max) { if (req.max === 1) chosen.clear(); else return; }
+      chosen.add(i);
+    }
+    draw();
+  };
+  s.querySelector('[data-ok]').onclick = () => {
+    const idx = [...chosen].sort((a, b) => a - b);
+    answer(req.type === 15 ? { type: 5, indicies: idx } : req.type === 20 ? { type: 12, indicies: idx } : { type: 14, indicies: idx });
+  };
+  const c = s.querySelector('[data-cancel]');
+  if (c) c.onclick = () => answer(req.type === 15 ? { type: 5, indicies: null } : { type: 12, indicies: null });
+  draw();
+}
+
+/* selezione una carta alla volta (SELECT_UNSELECT_CARD) */
+function askUnselect(req, onClose) {
+  const all = [...req.select_cards, ...req.unselect_cards];
+  const title = D.hint || (req.can_finish ? 'Scegli altre carte o termina' : `Scegli una carta`);
+  openSheet(`<h2>${esc(title)}</h2>
+    <div class="dgrid">${all.map((c, i) => tileHTML(c, i, i >= req.select_cards.length)).join('')}</div>
+    <div class="row-btns">${req.can_cancel ? '<button class="btn" data-cancel>Annulla</button>' : ''}${req.can_finish ? '<button class="btn primary" data-fin>Fine</button>' : ''}</div>`, { tall: true, onClose });
+  const s = document.getElementById('sheet');
+  s.querySelector('.dgrid').onclick = e => { const b = e.target.closest('.dtile'); if (b) answer({ type: 7, index: +b.dataset.i }); };
+  const f = s.querySelector('[data-fin]'), c = s.querySelector('[data-cancel]');
+  if (f) f.onclick = () => answer({ type: 7, index: null });
+  if (c) c.onclick = () => answer({ type: 7, index: null });
+}
+
+const RACES = ['Warrior', 'Spellcaster', 'Fairy', 'Fiend', 'Zombie', 'Machine', 'Aqua', 'Pyro', 'Rock', 'Winged Beast', 'Plant', 'Insect',
+  'Thunder', 'Dragon', 'Beast', 'Beast-Warrior', 'Dinosaur', 'Fish', 'Sea Serpent', 'Reptile', 'Psychic', 'Divine-Beast', 'Creator God',
+  'Wyrm', 'Cyberse', 'Illusion'];
+const ATTRS = ['EARTH', 'WATER', 'FIRE', 'WIND', 'LIGHT', 'DARK', 'DIVINE'];
+function askBits(req, onClose) {
+  const isRace = req.type === 140;
+  const names = isRace ? RACES : ATTRS;
+  const avail = names.map((n, b) => ({ n, b })).filter(({ b }) => isRace ? (BigInt(req.available) >> BigInt(b)) & 1n : (req.available >> b) & 1);
+  const chosen = new Set();
+  openSheet(`<h2>${esc(D.hint || (isRace ? `Dichiara ${req.count} Tipo/i` : `Dichiara ${req.count} Attributo/i`))}</h2>
+    <div class="dlist">${avail.map(({ n, b }) => `<button class="btn" data-b="${b}">${n}</button>`).join('')}</div>
+    <div class="row-btns"><button class="btn primary" data-ok disabled>Conferma</button></div>`, { onClose });
+  const s = document.getElementById('sheet');
+  s.querySelectorAll('[data-b]').forEach(b => {
+    b.onclick = () => {
+      const v = +b.dataset.b;
+      if (chosen.has(v)) chosen.delete(v); else if (chosen.size < req.count) chosen.add(v);
+      b.classList.toggle('primary', chosen.has(v));
+      s.querySelector('[data-ok]').disabled = chosen.size !== req.count;
+    };
+  });
+  s.querySelector('[data-ok]').onclick = () => answer(isRace
+    ? { type: 16, races: [...chosen].map(b => 1n << BigInt(b)) }
+    : { type: 17, attributes: [...chosen].map(b => 1 << b) });
+}
+
+function askAnnounce(req, onClose) {
+  openSheet(`<h2>${esc(D.hint || 'Dichiara il nome di una carta')}</h2>
+    <input class="field" id="annQ" placeholder="Nome in inglese…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="dlist" id="annRes"></div>`, { tall: true, onClose });
+  const inp = document.getElementById('annQ');
+  inp.oninput = () => {
+    const v = inp.value.trim();
+    const out = [];
+    if (v.length >= 2) {
+      const st = E.stSearch;
+      st.bind(['%' + v.split(/\s+/).join('%') + '%']);
+      while (st.step()) {
+        const id = st.get()[0];
+        const ci = info(id);
+        let ok = true;
+        try { ok = !req.opcodes || !req.opcodes.length || cardMatchesOpcode(ci.data, req.opcodes); } catch { ok = true; }
+        if (ok) out.push(ci);
+        if (out.length >= 30) break;
+      }
+      st.reset();
+    }
+    document.getElementById('annRes').innerHTML = out.map(ci => `<button class="dchain" data-id="${ci.data.code}"><img src="${imgS(ci.data.code)}" alt="" onerror="this.classList.add('noimg')"><span><b>${esc(ci.name)}</b></span></button>`).join('');
+    document.querySelectorAll('#annRes [data-id]').forEach(b => { b.onclick = () => answer({ type: 18, card: +b.dataset.id }); });
+  };
+  setTimeout(() => inp.focus(), 260);
+}
+
+function finish() {
+  if (!D.over) D.over = { winner: -1 };
+  const won = D.over.winner === D.me;
+  render();
+  openSheet(`<div class="dend ${won ? 'won' : 'lost'}"><b>${D.over.winner < 0 ? 'Duello terminato' : won ? 'Hai vinto!' : 'Hai perso'}</b>
+    <span>Turno ${D.turn} · LP ${D.lp[D.me]} contro ${D.lp[1 - D.me]}</span></div>
+    <div class="row-btns"><button class="btn" data-do="exit">Esci</button><button class="btn primary" data-do="again">Rigioca</button></div>`);
+  document.querySelectorAll('#sheet [data-do]').forEach(b => { b.onclick = () => { dismissSheet(); barAction(b.dataset.do); }; });
+}
+
+function showLog() {
+  openSheet(`<h2>Cronologia</h2><div class="dlog">${D.log.slice().reverse().map(l => `<div class="${l.cls}">${esc(l.text)}</div>`).join('') || '<p class="muted">Ancora niente.</p>'}</div>`, { tall: true });
+}
+
+function barAction(what) {
+  const r = D && D.req;
+  switch (what) {
+    case 'bp': return answer({ type: 1, action: 6, index: null });
+    case 'ep': return r && r.type === 10 ? answer({ type: 0, action: 3, index: null }) : answer({ type: 1, action: 7, index: null });
+    case 'm2': return answer({ type: 0, action: 2, index: null });
+    case 'autoplace': return answer({ type: r.type === 18 ? 10 : 9, places: freePlaces(r) });
+    case 'reopen': D.minimized = false; render(); return ask(r);
+    case 'again': return start(D.cfg);
+    case 'exit': return closeDuel();
+  }
+}
+
+/* ---------- apertura e chiusura ---------- */
+function ensureView() {
+  let v = view();
+  if (v) return v;
+  v = document.createElement('section');
+  v.id = 'duelView'; v.className = 'view'; v.hidden = true;
+  v.innerHTML = `<header class="topbar">
+      <button class="icon-btn" data-do="quit" aria-label="Esci dal duello">${icon('close')}</button>
+      <div class="duel-status"></div>
+      <button class="icon-btn" data-do="log" aria-label="Cronologia">${icon('more')}</button>
+    </header>
+    <div class="duel-body"></div>`;
+  document.body.insertBefore(v, document.getElementById('sheet'));
+  v.addEventListener('click', e => {
+    if (!D || !E) return;
+    const b = e.target.closest('[data-do]');
+    if (b) {
+      if (b.dataset.do === 'quit') return confirmQuit();
+      if (b.dataset.do === 'log') return showLog();
+      return barAction(b.dataset.do);
+    }
+    const pile = e.target.closest('[data-pile]');
+    if (pile) return onPile(pile.dataset.pile);
+    const card = e.target.closest('.dc[data-k]');
+    if (card) onCard(card.dataset.k);
+  });
+  return v;
+}
+
+function confirmQuit() {
+  if (D && D.over) return closeDuel();
+  openSheet(`<h2>Uscire dal duello?</h2><p class="muted">Il duello in corso andrà perso.</p>
+    <div class="row-btns"><button class="btn" data-x="0">Continua a giocare</button><button class="btn primary" data-x="1">Esci</button></div>`);
+  document.querySelectorAll('#sheet [data-x]').forEach(b => { b.onclick = () => { dismissSheet(); if (b.dataset.x === '1') closeDuel(); }; });
+}
+
+function closeDuel() {
+  dismissSheet();
+  if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
+  const v = view();
+  if (v) v.hidden = true;
+  document.getElementById('home').hidden = false;
+  if (typeof renderHome === 'function') renderHome();
+}
+
+async function start(cfg) {
+  const v = ensureView();
+  dismissSheet();
+  if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
+  ['home', 'deckView', 'editor'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
+  v.hidden = false;
+  v.querySelector('.duel-status').innerHTML = '<b>Duello</b><small>Preparazione…</small>';
+  const body = v.querySelector('.duel-body');
+  const steps = [];
+  const progress = t => { steps.push(t); body.innerHTML = `<div class="dload"><i class="spin"></i>${steps.map(s => `<div>${esc(s)}</div>`).join('')}</div>`; };
+  try {
+    await loadData(progress);
+    progress('Preparo gli effetti delle carte…');
+    await prepareScripts([...cfg.mine.cards, ...cfg.opp.cards]);
+    createDuel(cfg);
+    step();
+  } catch (e) {
+    console.error(e);
+    body.innerHTML = `<div class="dload err"><b>Non sono riuscito ad avviare il duello.</b><div>${esc(e.message || e)}</div>
+      <div>Controlla la connessione e riprova: la prima volta servono circa 10 MB.</div>
+      <button class="btn primary" data-do="exit">Torna indietro</button></div>`;
+  }
+}
+
+/* cfg: { mine: { name, cards: [codici] }, opp: { name, cards }, first: 'me' | 'opp' | 'random' } */
+export function openDuel(cfg) { return start(cfg); }
+
+// per i test automatici
+export const _test = { get D() { return D; }, answer, step, render, info };

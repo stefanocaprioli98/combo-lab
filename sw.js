@@ -3,11 +3,12 @@
    - immagini carte: prima la cache (scaricate una sola volta)
    - API carte: prima la rete, poi la cache
    - librerie Firebase: prima la cache (così il login funziona anche offline) */
-const VERSION = 'v24';
+const VERSION = 'v25';
 const SHELL_CACHE = 'combolab-shell-' + VERSION;
 const IMG_CACHE = 'combolab-img';
 const API_CACHE = 'combolab-api';
 const LIB_CACHE = 'combolab-lib';   // librerie Firebase (versione fissa, non cambiano)
+const DUEL_CACHE = 'combolab-duel'; // database, testi ed effetti delle carte per il simulatore
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
@@ -39,6 +40,15 @@ async function networkFirst(req, cacheName, ms, fetcher) {
   }
 }
 
+/* risponde subito con la copia salvata e intanto la aggiorna dalla rete */
+async function staleWhileRevalidate(req, cacheName) {
+  const cache = await caches.open(cacheName);
+  const hit = await cache.match(req);
+  const net = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; });
+  if (hit) { net.catch(() => {}); return hit; }
+  return net;
+}
+
 async function cacheFirst(req, cacheName) {
   const cache = await caches.open(cacheName);
   const hit = await cache.match(req, { ignoreVary: true });
@@ -55,6 +65,10 @@ self.addEventListener('fetch', e => {
   if (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/')) {
     e.respondWith(cacheFirst(req, LIB_CACHE));
   } else if (url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com') {
+    e.respondWith(cacheFirst(req, LIB_CACHE));
+  } else if (url.hostname === 'raw.githubusercontent.com' && url.pathname.startsWith('/ProjectIgnis/')) {
+    e.respondWith(staleWhileRevalidate(req, DUEL_CACHE));
+  } else if (url.hostname === 'cdnjs.cloudflare.com') {
     e.respondWith(cacheFirst(req, LIB_CACHE));
   } else if (url.hostname === 'cards.scryfall.io' || url.hostname === 'svgs.scryfall.io') {
     e.respondWith(cacheFirst(req, IMG_CACHE));

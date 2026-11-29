@@ -1,6 +1,6 @@
 /* Prova del motore di duello (ocgcore di EDOPro compilato in WebAssembly).
    Due "bot" che giocano a caso: serve solo a verificare che regole e script girino sul dispositivo. */
-import createCore, { OcgDuelMode, OcgProcessResult } from './ocg/index.js';
+import createCore, { OcgDuelMode, OcgProcessResult } from '../engine/index.js';
 
 const RAW = 'https://raw.githubusercontent.com/ProjectIgnis';
 const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;

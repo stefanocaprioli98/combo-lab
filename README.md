@@ -44,6 +44,13 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - Testi in inglese (originale TCG); l'italiano è selezionabile nelle impostazioni.
 - Su computer, passando il mouse su una carta si vede l'immagine grande con l'effetto.
 
+### Duella (in costruzione)
+- Scheda **Duella**: scegli il tuo deck, il deck dell'avversario e chi inizia, poi giochi un duello vero
+  con le regole applicate in automatico dal motore di EDOPro.
+- Tavolo con zone, mano, Cimitero, carte bandite ed Extra Deck; tocchi una carta illuminata per evocarla,
+  attivarla o attaccare; il motore chiede le scelte quando servono (bersagli, catene, zone, posizione).
+- Per ora l'avversario è **fermo** (pesca e passa): l'intelligenza artificiale arriverà nei prossimi step.
+
 ### Aspetto
 - Impostazioni → Temi: **Millennium**, **Arcano** o **Neon**, scelti separatamente per Yu-Gi-Oh! e per Magic.
 - Font dei titoli e motivo di sfondo diversi per ogni tema, animazioni leggere.
@@ -56,7 +63,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 ---
 
 ### Laboratorio (sperimentale)
-- `lab/duel-test.html`: prova del motore delle regole di EDOPro ([ocgcore](https://github.com/edo9300/ygopro-core),
+- `lab/duel-test.html`: prova veloce del motore delle regole di EDOPro ([ocgcore](https://github.com/edo9300/ygopro-core),
   via [ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm)) nel browser, con i dati e gli script delle carte di
   [Project Ignis](https://github.com/ProjectIgnis). Serve a capire se un simulatore di duello può funzionare sul dispositivo.
 
@@ -85,6 +92,7 @@ Tocca la nuvola in alto nella home e accedi con lo stesso account su ogni dispos
 | Dati delle carte e banlist TCG | API pubblica di YGOPRODeck |
 | Carte Magic e legalità | API pubblica di Scryfall |
 | Account e sincronizzazione | Firebase Authentication + Cloud Firestore (piano gratuito) |
+| Simulatore di duello | `duel.js` + motore ocgcore di EDOPro in WebAssembly (`engine/`, da [ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm)); database, script e testi delle carte di [Project Ignis](https://github.com/ProjectIgnis), letti con sql.js |
 
 I dati di ogni utente sono salvati in Firestore sotto `users/<id utente>/` e le regole
 di sicurezza permettono a ogni account di leggere e scrivere solo i propri dati.

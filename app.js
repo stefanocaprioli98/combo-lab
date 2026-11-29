@@ -106,9 +106,10 @@ function toast(msg) {
 }
 
 /* ---------- Bottom sheet ---------- */
-let sheetOnClose = null;
+let sheetOnClose = null, sheetCloseT = null;
 function openSheet(html, opts = {}) {
   const s = $('#sheet'), b = $('#backdrop');
+  clearTimeout(sheetCloseT);   // un foglio che si sta chiudendo non deve nascondere quello nuovo
   s.className = 'sheet' + (opts.tall ? ' tall' : '');
   s.innerHTML = `<div class="sheet-head"><div class="grab"></div><button class="sheet-x" aria-label="Chiudi">${icon('close')}</button></div>
     <div class="sheet-body">${html}</div>`;
@@ -123,7 +124,8 @@ function closeSheet() {
   if (typeof applyTheme === 'function') setTimeout(applyTheme, 0);
   s.classList.remove('open'); b.classList.remove('open');
   const cb = sheetOnClose; sheetOnClose = null;
-  setTimeout(() => {
+  clearTimeout(sheetCloseT);
+  sheetCloseT = setTimeout(() => {
     if (!s.classList.contains('open')) { s.hidden = true; b.hidden = true; s.innerHTML = ''; }
   }, 230);
   if (cb) cb();
@@ -462,7 +464,7 @@ function rootsOf(c) {
   return [n || [...c.nodes].sort((a, b) => a.y - b.y || a.x - b.x)[0]];
 }
 
-let homeTab = settings.tab === 'decks' ? 'decks' : 'combos';
+let homeTab = ['decks', 'duel'].includes(settings.tab) ? settings.tab : 'combos';
 
 function renderHome() {
   const game = settings.game === 'mtg' ? 'mtg' : 'ygo';
@@ -473,16 +475,69 @@ function renderHome() {
   if (game === 'mtg') {
     $('#paneCombos').hidden = true;
     $('#paneDecks').hidden = true;
+    $('#paneDuel').hidden = true;
+    $('#newComboBtn').hidden = false;
     $('#fabLabel').textContent = 'Nuovo deck';
     renderMtgDecks();
     return;
   }
   $('#paneCombos').hidden = homeTab !== 'combos';
   $('#paneDecks').hidden = homeTab !== 'decks';
+  $('#paneDuel').hidden = homeTab !== 'duel';
+  $('#newComboBtn').hidden = homeTab === 'duel';
   [...$('#homeTabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === homeTab));
   $('#fabLabel').textContent = homeTab === 'decks' ? 'Nuovo deck' : 'Nuova combo';
+  if (homeTab === 'duel') { renderDuelSetup(); return; }
   renderCombos();
   renderDecks();
+}
+
+/* ---------- Duella (simulatore, codice in duel.js) ---------- */
+const duelDeckCards = d => DECK_SECTIONS.filter(([s]) => s !== 'side')
+  .flatMap(([s]) => (d[s] || []).flatMap(e => Array(e.qty || 1).fill(+e.card.id))).filter(Boolean);
+function renderDuelSetup() {
+  const decks = data.decks.filter(d => !isMtg(d) && duelDeckCards(d).length);
+  const pane = $('#paneDuel');
+  if (!decks.length) {
+    pane.innerHTML = `<div class="empty"><b>Nessun deck pronto</b><span>Crea un deck Yu-Gi-Oh! nella scheda Deck, poi torna qui per provarlo in duello.</span></div>`;
+    return;
+  }
+  const ds = settings.duel || {};
+  const opts = sel => decks.map(d => `<option value="${esc(d.id)}"${d.id === sel ? ' selected' : ''}>${esc(d.name)} (${duelDeckCards(d).length})</option>`).join('');
+  const first = ds.first || 'me';
+  pane.innerHTML = `<div class="duel-setup">
+    <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro.
+      In questa prima versione l'avversario è <b>fermo</b>: pesca e passa il turno, ideale per provare le combo.</p>
+    <label class="lbl">Il tuo deck</label>
+    <select class="field" id="duelMine">${opts(ds.mine)}</select>
+    <label class="lbl">Deck dell'avversario</label>
+    <select class="field" id="duelOpp">${opts(ds.opp || ds.mine)}</select>
+    <label class="lbl">Chi inizia</label>
+    <div class="seg" id="duelFirst">${[['me', 'Tu'], ['opp', 'Avversario'], ['random', 'Casuale']].map(([k, l]) => `<button data-f="${k}"${k === first ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+    <button class="btn primary big" id="duelStart">Inizia il duello</button>
+    <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
+  </div>`;
+  $('#duelFirst').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...$('#duelFirst').children].forEach(x => x.classList.toggle('on', x === b));
+  };
+  $('#duelStart').onclick = async () => {
+    const mine = decks.find(d => d.id === $('#duelMine').value);
+    const opp = decks.find(d => d.id === $('#duelOpp').value) || mine;
+    const firstSel = $('#duelFirst .on') ? $('#duelFirst .on').dataset.f : 'me';
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel };
+    saveJSON(KEY_SETTINGS, settings);
+    const btn = $('#duelStart');
+    btn.disabled = true;
+    try {
+      const m = await import('./duel.js');
+      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp) }, first: firstSel });
+    } catch (e) {
+      console.error(e);
+      toast('Non riesco ad aprire il duello: controlla la connessione');
+    } finally { btn.disabled = false; }
+  };
 }
 
 function renderCombos() {
@@ -2948,7 +3003,7 @@ function init() {
     settings.game = b.dataset.game;
     saveJSON(KEY_SETTINGS, settings);
     renderHome();
-    animateIn(settings.game === 'mtg' ? $('#mtgDeckList') : (homeTab === 'decks' ? $('#deckList') : $('#comboList')), 'animate-list');
+    if (settings.game === 'mtg' || homeTab !== 'duel') animateIn(settings.game === 'mtg' ? $('#mtgDeckList') : (homeTab === 'decks' ? $('#deckList') : $('#comboList')), 'animate-list');
   };
   $('#mtgDeckList').addEventListener('click', e => {
     const item = e.target.closest('.combo-item');
@@ -2963,7 +3018,7 @@ function init() {
     settings.tab = homeTab;
     saveJSON(KEY_SETTINGS, settings);
     renderHome();
-    animateIn(homeTab === 'decks' ? $('#deckList') : $('#comboList'), 'animate-list');
+    if (homeTab !== 'duel') animateIn(homeTab === 'decks' ? $('#deckList') : $('#comboList'), 'animate-list');
   };
   $('#deckList').addEventListener('click', e => {
     const item = e.target.closest('.combo-item');
