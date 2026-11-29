@@ -1183,3 +1183,24 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .cover-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; }
 .cover-grid span { font-size: 11px; padding: 4px; line-height: 1.2; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 @media (min-width: 900px) { .deck-pick { aspect-ratio: 16 / 13; } .vs { font-size: 30px; } }
+
+/* ---------- fascia delle fasi e dei turni ---------- */
+.dbanner {
+  position: absolute; left: 0; right: 0; top: 42%; z-index: 19; pointer-events: none; display: flex; flex-direction: column; align-items: center;
+  padding: 10px 0 9px; transform: translateY(-50%);
+  --bc: var(--accent);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--bc) 22%, rgba(0, 0, 0, .82)) 18%, color-mix(in srgb, var(--bc) 22%, rgba(0, 0, 0, .82)) 82%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--bc) 70%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--bc) 70%, transparent);
+  animation: dBanner .95s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+.dbanner.opp { --bc: #ff5a72; }
+.dbanner.turn { animation-duration: 1.45s; padding: 14px 0 12px; }
+.dbanner b {
+  font-family: var(--font-display); font-size: 30px; letter-spacing: 3px; text-transform: uppercase; color: var(--bc);
+  text-shadow: 0 0 18px color-mix(in srgb, var(--bc) 70%, transparent), 0 2px 6px #000; animation: dBannerTxt .95s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+.dbanner.turn b { font-size: 38px; animation-duration: 1.45s; }
+.dbanner small { color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: .85; }
+@keyframes dBanner { 0% { opacity: 0; clip-path: inset(0 50% 0 50%); } 18% { opacity: 1; clip-path: inset(0 0 0 0); } 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes dBannerTxt { 0% { transform: translateX(-40px); opacity: 0; } 22% { transform: translateX(0); opacity: 1; } 78% { transform: translateX(6px); opacity: 1; } 100% { transform: translateX(40px); opacity: 0; } }
+@media (min-width: 900px) { .dbanner b { font-size: 40px; } .dbanner.turn b { font-size: 50px; } }

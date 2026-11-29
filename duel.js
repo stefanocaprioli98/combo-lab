@@ -352,8 +352,12 @@ function onMsg(m) {
       break;
     case 5: D.over = { winner: m.player, reason: m.reason }; log(m.player === D.me ? 'Hai vinto!' : 'Hai perso', 'big'); break;
     case 74: D.chainBy = null; break;
-    case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); break;
-    case 41: D.phase = m.phase; if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' }); break;
+    case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); D.fx.push({ kind: 'banner', turn: D.turn, mine: m.player === D.me }); break;
+    case 41:
+      D.phase = m.phase;
+      if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' });
+      if (PHASE_BANNER[m.phase]) D.fx.push({ kind: 'banner', phase: m.phase, mine: D.tp === D.me });
+      break;
     case 90: log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
     case 60: case 62: case 64:
       if (m.controller !== D.me) D.oppEvent = true;
@@ -962,13 +966,20 @@ function playFx() {
   const list = D.fx.splice(0);
   const v = view();
   const now = performance.now();
-  let i = 0, mv = 0;
+  // tutto in fila, nell'ordine in cui è successo: fasce delle fasi, catene, spostamenti, evocazioni…
+  let cur = Math.max(0, fxBusyUntil - now), moved = false;
   for (const fx of list) {
-    const delay = fx.kind === 'chain' ? Math.max(0, fxBusyUntil - now) : fx.kind === 'move' ? 90 * mv++ : 120 * i++;
-    if (fx.kind === 'chain') fxBusyUntil = Math.max(now, fxBusyUntil) + 750;
+    // al cambio di turno una piccola pausa in più, per capire che tocca all'altro giocatore
+    if (fx.kind === 'banner' && fx.turn) cur += 450;
+    let delay = cur;
+    if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
+    else if (fx.kind === 'chain') cur += 750;
+    else if (fx.kind === 'move') { cur += 110; moved = true; }
+    else if (fx.kind !== 'sound') cur += 60;
     setTimeout(() => {
       if (!D) return;
       if (fx.kind === 'sound') return sfx(fx.name);
+      if (fx.kind === 'banner') return showBanner(fx);
       sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
@@ -990,8 +1001,23 @@ function playFx() {
       if (fx.kind === 'chain') showChainCard(fx);
     }, delay);
   }
-  // le finestre di scelta aspettano anche la fine degli spostamenti
-  if (mv && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + 90 * (mv - 1) + 560);
+  // le finestre di scelta (e la CPU) aspettano la fine di tutto
+  if (list.length && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + cur + (moved ? 450 : 0));
+}
+
+/* fascia in sovraimpressione con il nome della fase o del turno */
+const PHASE_BANNER = { 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' };
+function showBanner(fx) {
+  if (reduceMotion()) return;
+  const v = view();
+  v.querySelectorAll('.dbanner').forEach(x => x.remove());
+  const b = document.createElement('div');
+  b.className = `dbanner ${fx.mine ? 'mine' : 'opp'}${fx.turn ? ' turn' : ''}`;
+  b.innerHTML = fx.turn
+    ? `<b>Turno ${fx.turn}</b><small>${fx.mine ? 'Tocca a te' : "Turno dell'avversario"}</small>`
+    : `<b>${PHASE_BANNER[fx.phase]}</b><small>${fx.mine ? 'Il tuo turno' : 'Avversario'}</small>`;
+  v.appendChild(b);
+  setTimeout(() => b.remove(), fx.turn ? 1450 : 950);
 }
 /* elemento del tavolo che corrisponde a un luogo del motore */
 function locEl(lp) {

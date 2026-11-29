@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v38 — Duella: fasi in sovraimpressione e cambio turno più lento
+- A ogni cambio di fase compare una fascia in sovraimpressione (DRAW PHASE, STANDBY PHASE, MAIN PHASE 1,
+  BATTLE PHASE, MAIN PHASE 2, END PHASE): dorata nel tuo turno, rossa in quello dell'avversario.
+- A inizio turno compare "TURNO N · Tocca a te / Turno dell'avversario", con una breve pausa prima.
+- Fasce, attivazioni, spostamenti ed evocazioni vengono mostrati uno dopo l'altro nell'ordine in cui
+  succedono; la CPU aspetta la fine prima della mossa successiva.
+
 ### v37 — Duella: schermata di inizio rinnovata
 - I due deck sono mostrati come riquadri con immagine, uno contro l'altro (**VS**): il tuo bordato d'oro,
   quello dell'avversario di rosso, con il nome e il conteggio **Main-Extra-Side** (es. 40-15-15).
