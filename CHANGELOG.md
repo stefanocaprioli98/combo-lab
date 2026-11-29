@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v35 — Duella: "Guarda il campo" sotto "Conferma"
+- Il pulsante **Guarda il campo** è ora in fondo a ogni finestra di scelta, sotto "Conferma", largo e di colore azzurro.
+
 ### v34 — Duella: carte appena uscite, CPU più lenta
 - Le carte più nuove (es. parte delle Angelechy), che EDOPro tiene in database "pre-release" con un numero
   provvisorio, vengono riconosciute per nome: niente più "carte non trovate nel database del motore".

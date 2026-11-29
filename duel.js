@@ -1212,13 +1212,13 @@ function ask(req) {
   askInner(req);
   const sh = document.getElementById('sheet');
   if (D && D.req === req && D.mode !== 'place' && !sh.hidden && !sh.querySelector('.dmin')) {
-    const head = sh.querySelector('.sheet-head');
-    if (head) {
+    const body = sh.querySelector('.sheet-body');
+    if (body) {
       const b = document.createElement('button');
-      b.className = 'dmin';
+      b.className = 'btn dmin';
       b.innerHTML = '<span>👁</span> Guarda il campo';
       b.onclick = () => closeSheet();     // la chiusura riduce la scelta (onClose) senza rispondere
-      head.appendChild(b);
+      body.appendChild(b);                // in fondo, sotto "Conferma"
     }
   }
 }
