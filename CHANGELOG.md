@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v36 — Duella: trattino per ridurre le finestre
+- Accanto alla X delle finestre di scelta c'è un **–** che riduce la finestra (come "Guarda il campo").
+
 ### v35 — Duella: "Guarda il campo" sotto "Conferma"
 - Il pulsante **Guarda il campo** è ora in fondo a ogni finestra di scelta, sotto "Conferma", largo e di colore azzurro.
 

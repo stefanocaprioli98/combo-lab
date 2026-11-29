@@ -1128,3 +1128,11 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 }
 .dcpu b { color: #ff6b7d; margin-right: 6px; font-size: 11px; letter-spacing: .5px; }
 .dcpu.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* trattino per ridurre la finestra di scelta (accanto alla X) */
+.sheet-min {
+  position: absolute; top: 8px; right: 54px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 0;
+  background: var(--panel2); color: var(--muted); display: grid; place-items: center; cursor: pointer;
+}
+.sheet-min i { display: block; width: 14px; height: 2.6px; border-radius: 2px; background: currentColor; }
+.sheet-min:active, .sheet-min:hover { background: var(--line); color: var(--text); }

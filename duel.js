@@ -1220,6 +1220,17 @@ function ask(req) {
       b.onclick = () => closeSheet();     // la chiusura riduce la scelta (onClose) senza rispondere
       body.appendChild(b);                // in fondo, sotto "Conferma"
     }
+    // trattino accanto alla X: stessa funzione di "Guarda il campo"
+    const head = sh.querySelector('.sheet-head');
+    if (head && !head.querySelector('.sheet-min')) {
+      const m = document.createElement('button');
+      m.className = 'sheet-min';
+      m.setAttribute('aria-label', 'Riduci');
+      m.title = 'Riduci e guarda il campo';
+      m.innerHTML = '<i></i>';
+      m.onclick = () => closeSheet();
+      head.appendChild(m);
+    }
   }
 }
 function askInner(req) {
