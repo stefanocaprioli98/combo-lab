@@ -577,6 +577,8 @@ function playSfx(name) {
 /* ---------- Duella (simulatore, codice in duel.js) ---------- */
 const duelDeckCards = d => DECK_SECTIONS.filter(([s]) => s !== 'side')
   .flatMap(([s]) => (d[s] || []).flatMap(e => Array(e.qty || 1).fill(+e.card.id))).filter(Boolean);
+/* nomi inglesi delle carte: servono al motore per riconoscere le carte appena uscite */
+const duelDeckNames = d => Object.fromEntries(DECK_SECTIONS.flatMap(([s]) => (d[s] || []).map(e => [+e.card.id, [e.card.name, e.card.altName].filter(Boolean)])));
 function renderDuelSetup() {
   const decks = data.decks.filter(d => !isMtg(d) && duelDeckCards(d).length);
   const pane = $('#paneDuel');
@@ -596,6 +598,8 @@ function renderDuelSetup() {
     <label class="lbl">Avversario (CPU)</label>
     <div class="seg" id="duelAi">${[['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale']].map(([k, l]) => `<button data-ai="${k}"${k === (ds.ai || 'normal') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
     <p class="muted small" id="duelAiInfo"></p>
+    <label class="lbl">Velocità della CPU</label>
+    <div class="seg" id="duelSpeed">${[['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']].map(([k, l]) => `<button data-sp="${k}"${k === (ds.speed || 'slow') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
     <label class="lbl">Chi inizia</label>
     <div class="seg" id="duelFirst">${[['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']].map(([k, l]) => `<button data-f="${k}"${k === first ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
@@ -614,6 +618,11 @@ function renderDuelSetup() {
     [...$('#duelAi').children].forEach(x => x.classList.toggle('on', x === b));
     showAiInfo();
   };
+  $('#duelSpeed').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...$('#duelSpeed').children].forEach(x => x.classList.toggle('on', x === b));
+  };
   $('#duelFirst').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -624,14 +633,15 @@ function renderDuelSetup() {
     const opp = decks.find(d => d.id === $('#duelOpp').value) || mine;
     const firstSel = $('#duelFirst .on') ? $('#duelFirst .on').dataset.f : 'me';
     const ai = $('#duelAi .on') ? $('#duelAi .on').dataset.ai : 'normal';
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai };
+    const speed = $('#duelSpeed .on') ? $('#duelSpeed .on').dataset.sp : 'slow';
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     btn.disabled = true;
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp) }, first: firstSel, ai });
+      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp) }, first: firstSel, ai, speed });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');

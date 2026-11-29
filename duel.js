@@ -70,8 +70,55 @@ async function loadData(progress) {
     const m = line.match(/^!system (\d+) (.*)$/);
     if (m) sys.set(+m[1], m[2].trim());
   }
-  E = { core, db, stCard, stSearch, sys };
+  const prep = d => ({
+    db: d,
+    stCard: d.prepare(`SELECT d.id, d.alias, d.type, d.atk, d.def, d.level, d.race, d.attribute,
+      d.setcode & 65535 AS s0, (d.setcode >> 16) & 65535 AS s1, (d.setcode >> 32) & 65535 AS s2, (d.setcode >> 48) & 65535 AS s3,
+      t.name, t.desc, ${strCols} FROM datas d JOIN texts t ON t.id = d.id WHERE d.id = ?`),
+    stName: d.prepare(`SELECT d.id FROM datas d JOIN texts t ON t.id = d.id WHERE lower(t.name) = lower(?) ORDER BY d.alias = 0 DESC LIMIT 1`)
+  });
+  const dbs = [prep(db)];
+  progress('Controllo le carte appena uscite…');
+  const extras = await extraDbNames();
+  const bufs = await Promise.all(extras.map(n => fetchOk(`${RAW}/BabelCDB/master/${n}`, 'buf').catch(() => null)));
+  bufs.forEach(b => { if (b) { try { dbs.push(prep(new SQL.Database(new Uint8Array(b)))); } catch {} } });
+  E = { core, db, stCard, stSearch, sys, dbs };
   return E;
+}
+
+/* elenco dei database delle carte nuove (pre-release e release): li cambia Project Ignis a ogni set */
+const EXTRA_DBS = ['release-betb.cdb', 'release-dbgv.cdb', 'prerelease-27pp.cdb', 'prerelease-betb-en.cdb', 'prerelease-imph-en.cdb',
+  'prerelease-imph.cdb', 'prerelease-mvb1.cdb', 'prerelease-others.cdb', 'prerelease-paso.cdb', 'prerelease-rv02.cdb', 'prerelease-yac1.cdb'];
+async function extraDbNames() {
+  try {
+    const r = await fetch('https://api.github.com/repos/ProjectIgnis/BabelCDB/contents/');
+    if (!r.ok) throw new Error();
+    const list = (await r.json()).map(x => x.name).filter(n => /^(pre)?release-.*\.cdb$/.test(n) && !/rush/.test(n));
+    return list.length ? list : EXTRA_DBS;
+  } catch { return EXTRA_DBS; }
+}
+/* id del motore per una carta cercata per nome (per le carte nuove che hanno un numero provvisorio) */
+function idByName(name) {
+  if (!name) return 0;
+  for (const x of E.dbs) {
+    x.stName.bind([name]);
+    const id = x.stName.step() ? x.stName.get()[0] : 0;
+    x.stName.reset();
+    if (id) return id;
+  }
+  return 0;
+}
+/* converte i codici del deck in quelli del motore; restituisce anche i nomi delle carte non trovate */
+function resolveDeck(deck) {
+  const missing = [];
+  const cards = deck.cards.map(code => {
+    if (info(code)) return code;
+    const names = [].concat((deck.names && deck.names[code]) || []);
+    for (const n of names) { const id = idByName(n); if (id) return id; }
+    missing.push(names[0] || `#${code}`);
+    return code;
+  });
+  return { cards, missing };
 }
 
 /* dati di una carta dal database (con nome, testo e stringhe degli effetti) */
@@ -79,9 +126,10 @@ function info(code) {
   code = +code;
   if (!code) return null;
   if (cardCache.has(code)) return cardCache.get(code);
-  const st = E.stCard;
-  st.bind([code]);
   let v = null;
+  for (const x of E.dbs || [{ stCard: E.stCard }]) {
+  const st = x.stCard;
+  st.bind([code]);
   if (st.step()) {
     const r = st.getAsObject();
     const isLink = (r.type & T.LINK) !== 0;
@@ -97,6 +145,8 @@ function info(code) {
     };
   }
   st.reset();
+  if (v) break;
+  }
   cardCache.set(code, v);
   return v;
 }
@@ -160,8 +210,11 @@ async function fetchScripts(list) {
   const worker = async () => {
     while (i < todo.length) {
       const n = todo[i++];
-      const path = /^c\d+\.lua$/.test(n) ? 'official/' + n : n;
-      try { scripts.set(n, await fetchOk(SCRIPT_URL + path)); } catch { scripts.set(n, null); }
+      const isCard = /^c\d+\.lua$/.test(n);
+      const dirs = !isCard ? [''] : +n.slice(1, -4) >= 100000000 ? ['pre-release/', 'official/'] : ['official/', 'pre-release/'];
+      let txt = null;
+      for (const d of dirs) { try { txt = await fetchOk(SCRIPT_URL + d + n); break; } catch {} }
+      scripts.set(n, txt);
     }
   };
   await Promise.all(Array.from({ length: 8 }, worker));
@@ -252,8 +305,10 @@ function step() {
       // dopo una mossa della CPU che ha prodotto animazioni, si aspetta prima di continuare
       if (isCpu && D.fx.some(f => f.kind !== 'sound')) {
         render();
+        cpuCaption();
         const myD = D;
-        const wait = Math.max(D.cfg.ai === 'off' ? 250 : 550, fxBusyUntil - performance.now() + 150);
+        const pause = { slow: 1500, normal: 900, fast: 450 }[D.cfg.speed || 'slow'] || 1500;
+        const wait = Math.max(D.cfg.ai === 'off' ? 250 : pause, fxBusyUntil - performance.now() + pause * 0.5);
         setTimeout(() => { if (D === myD && !D.over) step(); }, wait);
         return;
       }
@@ -870,6 +925,18 @@ function setPreview(k) {
   D.previewK = k;
   const el = view().querySelector('.dside-l');
   if (el) el.innerHTML = previewHTML();
+}
+
+/* didascalia in alto con l'ultima mossa della CPU, per seguirne le combo */
+function cpuCaption() {
+  const v = view();
+  const last = D.log.slice(-3).filter(l => /Avversario/.test(l.text)).map(l => l.text.replace(/^Avversario: /, '').replace(/ \(Avversario\)$/, ''));
+  if (!last.length) return;
+  let c = v.querySelector('.dcpu');
+  if (!c) { c = document.createElement('div'); c.className = 'dcpu'; v.appendChild(c); }
+  c.innerHTML = `<b>CPU</b> ${esc(last[last.length - 1])}`;
+  c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
+  clearTimeout(c._t); c._t = setTimeout(() => c.classList.remove('show'), 2600);
 }
 
 /* barra delle fasi: DP → SP → M1 → BP → M2 → EP; si toccano quelle a cui si può passare */
@@ -1505,6 +1572,10 @@ async function start(cfg) {
   const progress = t => { steps.push(t); body.innerHTML = `<div class="dload"><i class="spin"></i>${steps.map(s => `<div>${esc(s)}</div>`).join('')}</div>`; };
   try {
     await loadData(progress);
+    const rm = resolveDeck(cfg.mine), ro = resolveDeck(cfg.opp);
+    cfg = Object.assign({}, cfg, { mine: Object.assign({}, cfg.mine, { cards: rm.cards }), opp: Object.assign({}, cfg.opp, { cards: ro.cards }) });
+    const miss = [...new Set([...rm.missing, ...ro.missing])];
+    if (miss.length) toast(`Carte non ancora disponibili nel motore: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}`);
     progress('Preparo gli effetti delle carte…');
     await prepareScripts([...cfg.mine.cards, ...cfg.opp.cards]);
     const first = cfg.first === 'random' ? await rollDice(body, cfg.ai) : cfg.first;

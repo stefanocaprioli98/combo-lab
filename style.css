@@ -1118,3 +1118,13 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
   border-radius: 16px; padding: 5px 10px; font-size: 12px; font-weight: 700; flex: none;
 }
 .chainmode span { font-size: 12px; }
+
+/* didascalia dell'ultima mossa della CPU */
+.dcpu {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translate(-50%, -8px); z-index: 18;
+  max-width: 92%; padding: 7px 14px; border-radius: 18px; pointer-events: none; opacity: 0;
+  background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid #ff6b7d; color: var(--text);
+  font-size: 13px; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); transition: opacity .25s, transform .25s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dcpu b { color: #ff6b7d; margin-right: 6px; font-size: 11px; letter-spacing: .5px; }
+.dcpu.show { opacity: 1; transform: translate(-50%, 0); }

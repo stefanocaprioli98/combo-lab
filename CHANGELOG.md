@@ -5,6 +5,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 30 novembre 2026
+
+### v34 — Duella: carte appena uscite, CPU più lenta
+- Le carte più nuove (es. parte delle Angelechy), che EDOPro tiene in database "pre-release" con un numero
+  provvisorio, vengono riconosciute per nome: niente più "carte non trovate nel database del motore".
+- **Velocità della CPU** scelta prima del duello: **Lenta** (predefinita), Normale, Veloce.
+- In alto compare l'ultima mossa della CPU (es. "CPU · Evocazione Speciale di …") per seguirne le combo.
+
 ## 29 novembre 2026
 
 ### v33 — Duella: scelta dopo il dado, finestre riducibili, catene in Auto
