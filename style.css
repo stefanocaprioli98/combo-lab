@@ -817,3 +817,5 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dlog .dmg { color: #ff8b8b; }
 .dlog .big { font-weight: 800; font-size: 15px; }
 @media (min-width: 700px) { .dhand .dc { flex-basis: 80px; } }
+.dopphand .dc { width: 30px; flex: none; border-radius: 3px; }
+.dopphand .dc img { transform: none; }

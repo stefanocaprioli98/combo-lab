@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 29 novembre 2026
 
+### v26 — Duella: carte dell'avversario rivelate
+- Se un effetto rende pubbliche le carte dell'avversario (es. **Mind Scan**), la sua mano si vede in alto
+  e le sue carte coperte mostrano l'immagine; toccandole si legge l'effetto.
+
 ### v25 — Duella: primo step del simulatore
 - Nuova scheda **Duella** nella home Yu-Gi-Oh!: scegli il tuo deck, quello dell'avversario e chi inizia.
 - Duello con le regole applicate dal motore di EDOPro: Draw, Main, Battle ed End Phase, catene,

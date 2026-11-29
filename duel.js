@@ -24,7 +24,7 @@ const LOC_NAME = { 1: 'Deck', 2: 'Mano', 4: 'Campo', 8: 'Campo', 16: 'Cimitero',
 const PHASE_NAME = { 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 16: 'Battle Phase', 32: 'Battle Phase',
   64: 'Battle Phase', 128: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' };
 const SELECTS = new Set([10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 132, 140, 141, 142, 143]);
-const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 65536 | 8388608; // codice, posizione, tipo, livello, rango, ATK, DEF, materiali, link
+const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 65536 | 8388608 | 1048576; // codice, posizione, tipo, livello, rango, ATK, DEF, materiali, link, carta pubblica
 const T = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, NORMAL: 0x10, EFFECT: 0x20, FUSION: 0x40, RITUAL: 0x80, SYNCHRO: 0x2000,
   TOKEN: 0x4000, XYZ: 0x800000, PENDULUM: 0x1000000, LINK: 0x4000000 };
 const isExtraType = t => (t & (T.FUSION | T.SYNCHRO | T.XYZ | T.LINK)) !== 0;
@@ -393,10 +393,11 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   }
   const onField = loc === L.MZONE || loc === L.SZONE;
   const facedown = onField && (c.position & 0xA);
-  const showFace = c.code && (!facedown || p === D.me);
+  // le carte dell'avversario si vedono se sono scoperte o rese pubbliche da un effetto (es. Mind Scan)
+  const showFace = c.code && (!facedown || p === D.me || c.isPublic);
   if (loc === L.MZONE && (c.position & 0xC)) cls.push('def');
-  if (facedown) cls.push(p === D.me ? 'fd-own' : 'fd');
-  if (p !== D.me) cls.push('opp');
+  if (facedown) cls.push(showFace ? 'fd-own' : 'fd');
+  if (p !== D.me && !opts.upright) cls.push('opp');
   const isMon = loc === L.MZONE && !facedown;
   const stat = isMon ? (c.type & T.LINK ? `${c.attack}` : `${c.attack}/${c.defense}`) : '';
   const mats = c.overlayCards && c.overlayCards.length ? `<i class="mats">${c.overlayCards.length}</i>` : '';
@@ -462,7 +463,9 @@ function render() {
     ${pileHTML('Deck', me, L.DECK, null, S[me].deck)}`;
 
   const hand = S[me].hand.map((c, i) => cardHTML(c, me, L.HAND, i, { act: acts.has(keyOf(me, L.HAND, i)) })).join('');
-  const oppHand = S[op].hand.map(() => '<span class="back mini"></span>').join('');
+  const oppHand = S[op].hand.map((c, i) => c && c.isPublic && c.code
+    ? cardHTML(c, op, L.HAND, i, { upright: true })
+    : '<span class="back mini"></span>').join('');
 
   let bar = '';
   if (D.over) bar = `<button class="btn primary" data-do="again">Rigioca</button><button class="btn" data-do="exit">Esci</button>`;
@@ -531,7 +534,7 @@ function onCard(k) {
   const { p, loc, c } = cardAt(k);
   if (!exists(c)) return;
   const acts = actionMap().get(k) || [];
-  if (p !== D.me && ((c.position & 0xA) || !c.code) && !acts.length)
+  if (p !== D.me && !c.isPublic && ((c.position & 0xA) || loc === L.HAND || !c.code) && !acts.length)
     return openSheet('<h2>Carta coperta</h2><p class="muted">Non puoi vedere le carte coperte dell\'avversario.</p>');
   const where = LOC_NAME[loc] + (p !== D.me ? ' (avversario)' : '');
   openSheet(`${cardInfoHTML(c.code, c)}
@@ -829,4 +832,4 @@ async function start(cfg) {
 export function openDuel(cfg) { return start(cfg); }
 
 // per i test automatici
-export const _test = { get D() { return D; }, answer, step, render, info };
+export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info };
