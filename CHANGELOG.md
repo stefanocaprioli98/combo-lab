@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v37 — Duella: schermata di inizio rinnovata
+- I due deck sono mostrati come riquadri con immagine, uno contro l'altro (**VS**): il tuo bordato d'oro,
+  quello dell'avversario di rosso, con il nome e il conteggio **Main-Extra-Side** (es. 40-15-15).
+- Toccando un riquadro si sceglie il deck da un elenco con miniature, formato e conteggi.
+- L'immagine del deck è il mostro principale (quello con più copie); si può cambiare con "Cambia l'immagine".
+- Su PC la schermata resta centrata invece di occupare tutta la larghezza.
+
 ### v36 — Duella: trattino per ridurre le finestre
 - Accanto alla X delle finestre di scelta c'è un **–** che riduce la finestra (come "Guarda il campo").
 

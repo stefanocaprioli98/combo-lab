@@ -579,6 +579,20 @@ const duelDeckCards = d => DECK_SECTIONS.filter(([s]) => s !== 'side')
   .flatMap(([s]) => (d[s] || []).flatMap(e => Array(e.qty || 1).fill(+e.card.id))).filter(Boolean);
 /* nomi inglesi delle carte: servono al motore per riconoscere le carte appena uscite */
 const duelDeckNames = d => Object.fromEntries(DECK_SECTIONS.flatMap(([s]) => (d[s] || []).map(e => [+e.card.id, [e.card.name, e.card.altName].filter(Boolean)])));
+/* immagine del deck: il mostro del Main con più copie (a parità, il più forte); si può cambiare dal riquadro */
+function duelDeckCover(d) {
+  if (d.duelCover) {
+    const c = DECK_SECTIONS.flatMap(([s]) => d[s] || []).find(e => +e.card.id === +d.duelCover);
+    if (c) return c.card;
+  }
+  const isMon = c => !/spell|trap/i.test(c.frame || '') && !/spell|trap/i.test(c.type || '');
+  const mons = (d.main || []).filter(e => isMon(e.card));
+  const pool = mons.length ? mons : (d.main || []);
+  const best = pool.slice().sort((a, b) => (b.qty || 1) - (a.qty || 1) || (+b.card.atk || 0) - (+a.card.atk || 0))[0];
+  return best ? best.card : null;
+}
+const duelCounts = d => `${deckCount(d, 'main')}-${deckCount(d, 'extra')}-${deckCount(d, 'side')}`;
+
 function renderDuelSetup() {
   const decks = data.decks.filter(d => !isMtg(d) && duelDeckCards(d).length);
   const pane = $('#paneDuel');
@@ -587,24 +601,34 @@ function renderDuelSetup() {
     return;
   }
   const ds = settings.duel || {};
-  const opts = sel => decks.map(d => `<option value="${esc(d.id)}"${d.id === sel ? ' selected' : ''}>${esc(d.name)} (${duelDeckCards(d).length})</option>`).join('');
-  const first = ds.first || 'me';
+  const pick = { mine: decks.find(d => d.id === ds.mine) || decks[0] };
+  pick.opp = decks.find(d => d.id === ds.opp) || pick.mine;
+  const seg = (id, key, list, cur) => `<div class="seg" id="${id}">${list.map(([k, l]) => `<button data-${key}="${k}"${k === cur ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`;
+  const tile = side => {
+    const d = pick[side], c = duelDeckCover(d);
+    return `<button class="deck-pick ${side}" data-side="${side}">
+      <span class="dp-art">${c ? `<img src="${esc(c.crop || c.img || c.small)}" alt="" data-fb="${esc(c.small || '')}">` : ''}</span>
+      <span class="dp-who">${side === 'mine' ? 'Il tuo deck' : 'Avversario'}</span>
+      <span class="dp-info"><b>${esc(d.name)}</b><span class="dp-counts">${duelCounts(d)}<i>Main-Extra-Side</i></span></span>
+      <span class="dp-change">Cambia</span>
+    </button>`;
+  };
   pane.innerHTML = `<div class="duel-setup">
     <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro, contro la CPU.</p>
-    <label class="lbl">Il tuo deck</label>
-    <select class="field" id="duelMine">${opts(ds.mine)}</select>
-    <label class="lbl">Deck dell'avversario</label>
-    <select class="field" id="duelOpp">${opts(ds.opp || ds.mine)}</select>
-    <label class="lbl">Avversario (CPU)</label>
-    <div class="seg" id="duelAi">${[['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale']].map(([k, l]) => `<button data-ai="${k}"${k === (ds.ai || 'normal') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
-    <p class="muted small" id="duelAiInfo"></p>
-    <label class="lbl">Velocità della CPU</label>
-    <div class="seg" id="duelSpeed">${[['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']].map(([k, l]) => `<button data-sp="${k}"${k === (ds.speed || 'slow') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
-    <label class="lbl">Chi inizia</label>
-    <div class="seg" id="duelFirst">${[['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']].map(([k, l]) => `<button data-f="${k}"${k === first ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+    <div class="vs-wrap">${tile('mine')}<div class="vs">VS</div>${tile('opp')}</div>
+    <div class="duel-opts">
+      <label class="lbl">Avversario (CPU)</label>
+      ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale']], ds.ai || 'normal')}
+      <p class="muted small" id="duelAiInfo"></p>
+      <label class="lbl">Velocità della CPU</label>
+      ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
+      <label class="lbl">Chi inizia</label>
+      ${seg('duelFirst', 'f', [['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']], ds.first || 'me')}
+    </div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
     <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
   </div>`;
+
   const AI_INFO = {
     off: 'Pesca e passa il turno: ideale per provare le combo con calma.',
     easy: "Evoca, attiva gli effetti e attacca, ma con scelte semplici e un po' a caso.",
@@ -612,25 +636,45 @@ function renderDuelSetup() {
   };
   const showAiInfo = () => { const b = $('#duelAi .on'); $('#duelAiInfo').textContent = AI_INFO[b ? b.dataset.ai : 'normal']; };
   showAiInfo();
-  $('#duelAi').onclick = e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    [...$('#duelAi').children].forEach(x => x.classList.toggle('on', x === b));
-    showAiInfo();
+  ['#duelAi', '#duelSpeed', '#duelFirst'].forEach(sel => {
+    $(sel).onclick = e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      [...$(sel).children].forEach(x => x.classList.toggle('on', x === b));
+      if (sel === '#duelAi') showAiInfo();
+    };
+  });
+  const saveChoice = () => {
+    settings.duel = Object.assign({}, settings.duel, { mine: pick.mine.id, opp: pick.opp.id });
+    saveJSON(KEY_SETTINGS, settings);
   };
-  $('#duelSpeed').onclick = e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    [...$('#duelSpeed').children].forEach(x => x.classList.toggle('on', x === b));
-  };
-  $('#duelFirst').onclick = e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    [...$('#duelFirst').children].forEach(x => x.classList.toggle('on', x === b));
-  };
+  // scelta del deck: elenco con miniature
+  pane.querySelectorAll('.deck-pick').forEach(btn => {
+    btn.onclick = () => {
+      const side = btn.dataset.side;
+      openSheet(`<h2>${side === 'mine' ? 'Il tuo deck' : "Deck dell'avversario"}</h2>
+        <div class="deck-choose">${decks.map(d => {
+          const c = duelDeckCover(d);
+          return `<button class="dc-row${d.id === pick[side].id ? ' on' : ''}" data-id="${esc(d.id)}">
+            <span class="dc-thumb">${c ? `<img src="${esc(c.crop || c.small)}" alt="" loading="lazy">` : ''}</span>
+            <span class="dc-txt"><b>${esc(d.name)}</b><small>${duelCounts(d)} <i>Main-Extra-Side</i> · ${FORMATS[fmtOf(d)] ? FORMATS[fmtOf(d)].label : ''}</small></span>
+          </button>`;
+        }).join('')}</div>
+        <button class="btn" id="coverBtn" style="width:100%;margin-top:12px">🖼 Cambia l'immagine di "${esc(pick[side].name)}"</button>`, { tall: true });
+      document.querySelectorAll('#sheet .dc-row').forEach(r => {
+        r.onclick = () => {
+          pick[side] = decks.find(d => d.id === r.dataset.id);
+          saveChoice();
+          dismissSheet();
+          renderDuelSetup();
+        };
+      });
+      $('#coverBtn').onclick = () => chooseDuelCover(pick[side]);
+    };
+  });
+
   $('#duelStart').onclick = async () => {
-    const mine = decks.find(d => d.id === $('#duelMine').value);
-    const opp = decks.find(d => d.id === $('#duelOpp').value) || mine;
+    const mine = pick.mine, opp = pick.opp;
     const firstSel = $('#duelFirst .on') ? $('#duelFirst .on').dataset.f : 'me';
     const ai = $('#duelAi .on') ? $('#duelAi .on').dataset.ai : 'normal';
     const speed = $('#duelSpeed .on') ? $('#duelSpeed .on').dataset.sp : 'slow';
@@ -646,6 +690,23 @@ function renderDuelSetup() {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');
     } finally { btn.disabled = false; }
+  };
+}
+
+/* scelta dell'immagine del deck tra i suoi mostri */
+function chooseDuelCover(d) {
+  const cards = uniqueDeckCards(d).filter(c => c.crop || c.small);
+  openSheet(`<h2>Immagine di "${esc(d.name)}"</h2>
+    <div class="cover-grid">${cards.map(c => `<button data-id="${c.id}"${+d.duelCover === +c.id ? ' class="on"' : ''}><img src="${esc(c.crop || c.small)}" alt="" loading="lazy"><span>${esc(c.name)}</span></button>`).join('')}</div>`, { tall: true });
+  $('#sheet .cover-grid').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    d.duelCover = +b.dataset.id;
+    d.updated = Date.now();
+    saveData();
+    dismissSheet();
+    renderDuelSetup();
+    toast('Immagine del deck aggiornata');
   };
 }
 
