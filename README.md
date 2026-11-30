@@ -53,6 +53,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Annulla** per tornare a prima dell'ultima mossa.
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario.
 - **Campi di battaglia** animati: Vulcano, Abisso, Foresta, Ghiacciaio, Tempesta, Cosmo, Deserto.
+- Opzione per far diventare lo sfondo l'illustrazione della **Magia Terreno** attiva (due metà se ce ne sono due).
 - Chi inizia: tu, l'avversario o **Roll the Dice**; animazioni e suoni (regolabili nelle impostazioni).
 - Avversario controllato dalla CPU: **Fermo**, **Facile**, **Normale** o **Difficile** (prova le mosse sul motore prima di sceglierle).
 

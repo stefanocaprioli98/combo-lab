@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v53 — Duella: lo sfondo cambia con la Magia Terreno
+- Nuova opzione sotto i campi di battaglia: **Campo scelto** (sfondo fisso) oppure **🏞 Cambia con la Magia Terreno**.
+- Con la seconda, quando una Magia Terreno è attiva lo sfondo diventa la sua **illustrazione** (sfocata e scurita),
+  con particelle scelte in base alla carta: sabbia (es. Necrovalley), bolle (Umi), braci, neve, pioggia,
+  foglie, nebbia oscura o scintille di luce. Il cerchio sotto il tavolo prende il colore della carta.
+- Regole **Edison**: una sola Magia Terreno, quindi un solo sfondo. Regole **moderne**: se ce ne sono due,
+  lo schermo si divide (in alto quella dell'avversario, in basso la tua); se ce n'è una sola, occupa tutto.
+- Quando le Magie Terreno lasciano il campo si torna al campo di battaglia scelto.
+
 ### v52 — Duella: campi di battaglia illustrati
 - I campi di battaglia sono ora scene a strati disegnate in tempo reale (nuovo file `arena.js`):
   - 🌋 **Vulcano**: vulcano con cratere che pulsa e colate di lava, fiume di lava, braci, cenere ed eruzioni;

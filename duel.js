@@ -6,7 +6,7 @@
    ($, esc, openSheet, closeSheet, dismissSheet, toast, icon).
    ============================================================ */
 import createCore, { OcgDuelMode, OcgProcessResult, cardMatchesOpcode } from './engine/index.js';
-import { startArena as arenaStart, stopArena as arenaStop } from './arena.js';
+import { startArena as arenaStart, stopArena as arenaStop, showFieldArt } from './arena.js';
 
 const RAW = 'https://raw.githubusercontent.com/ProjectIgnis';
 const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;
@@ -34,6 +34,7 @@ const isExtraType = t => (t & (T.FUSION | T.SYNCHRO | T.XYZ | T.LINK)) !== 0;
 const imgId = new Map();
 const imgS = code => `https://images.ygoprodeck.com/images/cards_small/${imgId.get(+code) || code}.jpg`;
 const imgL = code => `https://images.ygoprodeck.com/images/cards/${imgId.get(+code) || code}.jpg`;
+const imgArt = code => `https://images.ygoprodeck.com/images/cards_cropped/${imgId.get(+code) || code}.jpg`;
 
 /* ---------- dati (caricati una volta) ---------- */
 let E = null;            // { core, db, stCard, stSearch, sys }
@@ -1081,6 +1082,7 @@ function render() {
   const lg = v.querySelector('.dlog.live');
   if (lg) lg.scrollTop = lg.scrollHeight;
   D.prev = nextPrev;
+  updateFieldArena();
   // variazioni dei Life Points dall'ultimo disegno
   if (D.shownLp) for (const p of [0, 1]) {
     const d = D.lp[p] - D.shownLp[p];
@@ -1782,6 +1784,48 @@ function rollDice(body, ai) {
 }
 
 /* Campo di battaglia: scene illustrate disegnate in arena.js */
+
+/* sfondo dalla Magia Terreno attiva (se scelto nelle impostazioni del duello) */
+function fieldArtKind(code) {
+  const ci = info(code);
+  const txt = ci ? `${ci.name} ${ci.desc}`.toLowerCase() : '';
+  const rules = [
+    ['sand', /necrovalley|desert|sand|pyramid|egypt|pharaoh|tomb|ruins?|wasteland|canyon|valley/],
+    ['bubbles', /ocean|\bsea\b|\bumi\b|aqua|water monster|atlantis|abyss|deep sea|fish|lake/],
+    ['embers', /volcan|fire monster|flame|lava|inferno|blaze|burning|magma|pyro/],
+    ['snow', /\bice\b|snow|frozen|winter|glacier|polar|frost/],
+    ['rain', /storm|thunder|lightning|tempest|wind monster|hurricane/],
+    ['leaves', /forest|wood|plant|jungle|garden|flower|tree|insect|sylvan|grove|earth monster/],
+    ['mist', /dark monster|shadow|zombie|\bgrave|night|fiend|necro|hell|curse|demon|vampire/],
+    ['sparkles', /light monster|heaven|holy|sanctuary|\bstar|space|galax|cosmo|celestial|angel|fairy/]
+  ];
+  for (const [k, re] of rules) if (re.test(txt)) return k;
+  return 'sparkles';
+}
+function updateFieldArena() {
+  if (!D || !D.cfg.fieldArena || !D.state) return;
+  const S = D.state;
+  D.fieldSeen = D.fieldSeen || {};
+  for (const p of [0, 1]) {
+    const c = S[p].s[5];
+    const code = exists(c) && c.code && (c.position & 0x5) ? c.code : 0;
+    if (code && D.fieldSeen[p] !== code) D.lastFieldP = p;   // l'ultima giocata ha la precedenza
+    D.fieldSeen[p] = code;
+  }
+  const mine = D.fieldSeen[D.me], theirs = D.fieldSeen[1 - D.me];
+  // Edison: una sola Magia Terreno per i due campi; moderne: una per parte (schermo diviso)
+  let layers = [];
+  if (mine && theirs && D.cfg.rules !== 'edison') layers = [{ code: theirs, region: 'top' }, { code: mine, region: 'bottom' }];
+  else if (mine || theirs) {
+    const p = D.fieldSeen[D.lastFieldP] ? D.lastFieldP : mine ? D.me : 1 - D.me;
+    layers = [{ code: D.fieldSeen[p], region: 'full' }];
+  }
+  const key = layers.map(l => l.region + l.code).join('|');
+  if (key === (D.curFieldArt || '')) return;
+  D.curFieldArt = key;
+  if (layers.length) showFieldArt(view(), layers.map(l => ({ url: imgArt(l.code), kind: fieldArtKind(l.code), region: l.region })), reduceMotion());
+  else startArena(D.cfg.arena || 'classic');
+}
 function stopArena() { const v = view(); if (v) arenaStop(v); }
 function startArena(id) {
   const v = view();

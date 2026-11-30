@@ -707,6 +707,8 @@ function renderDuelSetup() {
     <div class="arena-row" id="duelArena">${[...Object.entries(ARENAS), ['random', { name: 'Casuale', icon: '🎲', bg: '' }]].map(([k, a]) => `
       <button class="arena-pick${k === (ds.arena || 'classic') ? ' on' : ''}" data-arena="${k}" style="${a.bg ? `background:${a.bg}` : ''}">
         <span class="ap-icon">${a.icon}</span><span class="ap-name">${a.name}</span></button>`).join('')}</div>
+    <div class="seg" id="duelBg" style="margin-top:6px">${[['fixed', 'Campo scelto'], ['field', '🏞 Cambia con la Magia Terreno']].map(([k, l]) => `<button data-bg="${k}"${k === (ds.fieldBg || 'fixed') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+    <p class="muted small" style="margin-top:4px">Con "Cambia con la Magia Terreno", quando una Magia Terreno è attiva lo sfondo diventa la sua illustrazione; senza Magia Terreno resta il campo scelto qui sopra.</p>
     <div class="duel-opts">
       <label class="lbl">Avversario (CPU)</label>
       ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficile']], ds.ai || 'normal')}
@@ -735,6 +737,13 @@ function renderDuelSetup() {
   };
   const showAiInfo = () => { const b = $('#duelAi .on'); $('#duelAiInfo').textContent = AI_INFO[b ? b.dataset.ai : 'normal']; };
   showAiInfo();
+  $('#duelBg').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...$('#duelBg').children].forEach(x => x.classList.toggle('on', x === b));
+    settings.duel = Object.assign({}, settings.duel, { fieldBg: b.dataset.bg });
+    saveJSON(KEY_SETTINGS, settings);
+  };
   $('#duelArena').onclick = e => {
     const b = e.target.closest('.arena-pick');
     if (!b) return;
@@ -815,7 +824,8 @@ function renderDuelSetup() {
     const speed = $('#duelSpeed .on') ? $('#duelSpeed .on').dataset.sp : 'slow';
     const arenaSel = $('#duelArena .on') ? $('#duelArena .on').dataset.arena : 'classic';
     const arena = arenaSel === 'random' ? Object.keys(ARENAS).filter(k => k !== 'classic')[Math.floor(Math.random() * (Object.keys(ARENAS).length - 1))] : arenaSel;
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel };
+    const fieldBg = $('#duelBg .on') ? $('#duelBg .on').dataset.bg : 'fixed';
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
@@ -830,7 +840,7 @@ function renderDuelSetup() {
     btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ test: testMode, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp }, first: firstSel, ai, speed, arena, rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ test: testMode, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp }, first: firstSel, ai, speed, arena, fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');

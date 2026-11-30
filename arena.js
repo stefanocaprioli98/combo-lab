@@ -508,3 +508,141 @@ export function startArena(view, id, meta, still) {
   document.addEventListener('visibilitychange', onVis);
   cleanup = () => document.removeEventListener('visibilitychange', onVis);
 }
+
+/* ============================================================
+   Sfondo dalle Magie Terreno attive: illustrazione della carta (sfocata e scurita)
+   + particelle adatte. Una sola Magia Terreno: tutto lo sfondo. Due (regole moderne):
+   metà in alto quella dell'avversario, metà in basso la tua, sfumate al centro.
+   layers: [{ url, kind, region: 'full' | 'top' | 'bottom' }]
+   ============================================================ */
+const FIELD_FX = {
+  sand: { color: 'rgba(255, 220, 160, .55)', ring: 'rgba(255, 200, 120, A)' },
+  bubbles: { color: 'rgba(190, 235, 255, .45)', ring: 'rgba(110, 220, 255, A)' },
+  embers: { color: '', ring: 'rgba(255, 120, 40, A)' },
+  snow: { color: 'rgba(255, 255, 255, .8)', ring: 'rgba(170, 235, 255, A)' },
+  rain: { color: 'rgba(170, 190, 255, .33)', ring: 'rgba(170, 190, 255, A)' },
+  leaves: { color: '', ring: 'rgba(150, 240, 150, A)' },
+  mist: { color: '', ring: 'rgba(190, 120, 255, A)' },
+  sparkles: { color: '', ring: 'rgba(255, 230, 150, A)' }
+};
+export function showFieldArt(view, layers, still) {
+  stopArena(view);
+  view.classList.add('arena', 'arena-field');
+  view.style.background = '#05060a';
+  view.style.setProperty('--arena-line', 'rgba(255, 255, 255, .3)');
+  const arts = layers.map(L => {
+    const art = document.createElement('div');
+    art.className = `darena dfieldart ${L.region}`;
+    art.style.backgroundImage = `url("${L.url}")`;
+    view.insertBefore(art, view.firstChild);
+    return art;
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => arts.forEach(a => a.classList.add('on'))));
+  const cv = document.createElement('canvas');
+  cv.className = 'darena';
+  arts[arts.length - 1].after(cv);
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0;
+  const sets = layers.map(L => ({ kind: L.kind, region: L.region, fx: FIELD_FX[L.kind] || FIELD_FX.sparkles, P: [], y0: 0, y1: 0 }));
+  const spawn = (p, initial, S) => {
+    const { y0, y1 } = S, Hh = y1 - y0;
+    switch (S.kind) {
+      case 'embers': return Object.assign(p, { x: R(0, W), y: initial ? R(y0, y1) : y1 + 10, vy: R(-55, -20), vx: R(-8, 8), r: R(0.8, 2.6), ph: R(0, 6), hue: R(12, 42) });
+      case 'bubbles': return Object.assign(p, { x: R(0, W), y: initial ? R(y0, y1) : y1 + 10, vy: R(-35, -12), r: R(1.5, 6), ph: R(0, 6) });
+      case 'snow': return Object.assign(p, { x: R(0, W), y: initial ? R(y0, y1) : y0 - 10, vy: R(18, 55), r: R(0.8, 2.8), ph: R(0, 6) });
+      case 'rain': return Object.assign(p, { x: R(-50, W), y: initial ? R(y0, y1) : y0 - R(10, 40), vy: R(520, 760), len: R(10, 22) });
+      case 'sand': return Object.assign(p, { x: initial ? R(0, W) : -10, y: R(y0 + Hh * 0.1, y1), vx: R(40, 110), vy: R(-6, 6), r: R(0.6, 1.8), ph: R(0, 6) });
+      case 'leaves': return Object.assign(p, { x: R(0, W), y: initial ? R(y0, y1) : y0 - 10, vy: R(20, 45), rot: R(0, 6), vr: R(-2, 2), ph: R(0, 6), c: Math.random() });
+      case 'mist': return Object.assign(p, { x: R(-W * 0.3, W), y: R(y0 + Hh * 0.1, y1), w: R(W * 0.3, W * 0.7), sp: R(5, 15), ph: R(0, 6) });
+      default: return Object.assign(p, { x: R(0, W), y: initial ? R(y0, y1) : y1 + 5, vy: R(-25, -8), r: R(0.6, 1.8), ph: R(0, 6), sp: R(1, 3) });
+    }
+  };
+  const resize = () => {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = view.clientWidth; H = view.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const S of sets) {
+      S.y0 = S.region === 'bottom' ? H * 0.47 : 0;
+      S.y1 = S.region === 'top' ? H * 0.53 : H;
+      const share = S.region === 'full' ? 1 : 0.55;
+      const n = Math.round((S.kind === 'mist' ? 9 : S.kind === 'rain' ? 120 : 60) * share);
+      S.P = Array.from({ length: n }, () => spawn({}, true, S));
+    }
+  };
+  resize();
+  let last = performance.now();
+  const frame = now => {
+    if (!view.isConnected) return;
+    if (view.hidden) { raf = requestAnimationFrame(frame); last = now; return; }
+    if (view.clientWidth !== W || view.clientHeight !== H) resize();
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+    for (const S of sets) {
+      const { fx, y0, y1 } = S;
+      for (const p of S.P) {
+        switch (S.kind) {
+          case 'embers': {
+            p.y += p.vy * dt; p.x += (p.vx + Math.sin(t * 1.5 + p.ph) * 12) * dt; if (p.y < y0 - 10) spawn(p, false, S);
+            const a = 0.45 + 0.45 * Math.sin(t * 6 + p.ph);
+            ctx.fillStyle = `hsla(${p.hue}, 100%, 60%, ${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+            ctx.fillStyle = `hsla(${p.hue}, 100%, 55%, ${a * 0.16})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3.4, 0, 7); ctx.fill();
+            break;
+          }
+          case 'bubbles':
+            p.y += p.vy * dt; p.x += Math.sin(t * 2 + p.ph) * 10 * dt; if (p.y < y0 - 10) spawn(p, false, S);
+            ctx.strokeStyle = fx.color; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.stroke();
+            break;
+          case 'snow':
+            p.y += p.vy * dt; p.x += Math.sin(t + p.ph) * 14 * dt; if (p.y > y1 + 10) spawn(p, false, S);
+            ctx.fillStyle = fx.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+            break;
+          case 'rain':
+            p.y += p.vy * dt; p.x += p.vy * 0.18 * dt; if (p.y > y1 + 20) spawn(p, false, S);
+            ctx.strokeStyle = fx.color; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.len * 0.18, p.y - p.len); ctx.stroke();
+            break;
+          case 'sand':
+            p.x += p.vx * dt; p.y += (p.vy + Math.sin(t * 2 + p.ph) * 8) * dt; if (p.x > W + 10) spawn(p, false, S);
+            ctx.fillStyle = fx.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+            break;
+          case 'leaves':
+            p.y += p.vy * dt; p.x += Math.sin(t + p.ph) * 25 * dt; p.rot += p.vr * dt; if (p.y > y1 + 10) spawn(p, false, S);
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+            ctx.fillStyle = p.c > 0.5 ? 'rgba(160, 130, 50, .7)' : 'rgba(90, 160, 60, .7)'; ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.2, 0, 0, 7); ctx.fill(); ctx.restore();
+            break;
+          case 'mist': {
+            p.x += p.sp * dt; if (p.x - p.w > W) p.x = -p.w;
+            const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.w * 0.5);
+            g.addColorStop(0, `rgba(150, 90, 200, ${0.1 + 0.05 * Math.sin(t + p.ph)})`); g.addColorStop(1, 'rgba(150, 90, 200, 0)');
+            ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.x, p.y, p.w * 0.5, 50, 0, 0, 7); ctx.fill();
+            break;
+          }
+          default: {
+            p.y += p.vy * dt; if (p.y < y0 - 5) spawn(p, false, S);
+            const a = Math.abs(Math.sin(t * p.sp + p.ph));
+            ctx.fillStyle = `rgba(255, 240, 190, ${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+            if (a > 0.85) glow(ctx, p.x, p.y, p.r * 6, 'rgba(255, 230, 150, .25)');
+          }
+        }
+      }
+    }
+    const sh = ctx.createLinearGradient(0, H * 0.6, 0, H);
+    sh.addColorStop(0, 'rgba(0, 0, 0, 0)'); sh.addColorStop(1, 'rgba(0, 0, 0, .5)');
+    ctx.fillStyle = sh; ctx.fillRect(0, H * 0.6, W, H * 0.4);
+    const f = view.querySelector('.dfield');
+    if (f) {
+      const a = f.getBoundingClientRect(), b = view.getBoundingClientRect();
+      const x = a.left - b.left + a.width / 2, y = a.top - b.top + a.height / 2, r = Math.min(a.width, a.height) * 0.36;
+      const al = 0.18 + 0.06 * Math.sin(t * 1.2);
+      // con due Magie Terreno il cerchio è metà di un colore e metà dell'altro
+      sets.forEach(S => {
+        const from = S.region === 'top' ? Math.PI : S.region === 'bottom' ? 0 : 0;
+        const to = S.region === 'full' ? Math.PI * 2 : from + Math.PI;
+        ctx.strokeStyle = S.fx.ring.replace('A', al); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, from, to); ctx.stroke();
+        ctx.setLineDash([4, 10]); ctx.lineDashOffset = -t * 12; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(x, y, r * 1.1, from, to); ctx.stroke(); ctx.setLineDash([]);
+      });
+    }
+    if (!still) raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+}

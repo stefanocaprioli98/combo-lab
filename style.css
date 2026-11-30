@@ -1382,3 +1382,10 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dfield .dpile.rem { aspect-ratio: 86 / 59; width: 145.76%; align-self: center; justify-self: start; z-index: 1; }
 .dfield .dpile.rem.mine { justify-self: end; }
 .dpile.rem img, .dpile.rem .back { inset: auto; left: 50%; top: 50%; width: 69%; height: auto; aspect-ratio: 59 / 86; transform: translate(-50%, -50%) rotate(90deg); }
+
+/* sfondo dall'illustrazione della Magia Terreno */
+.dfieldart { position: absolute; inset: -20px; z-index: 0; pointer-events: none; background-size: cover; background-position: center;
+  filter: blur(3px) brightness(.55) saturate(1.2); transform: scale(1.08); opacity: 0; transition: opacity .9s ease, transform 6s ease; }
+.dfieldart.on { opacity: 1; transform: scale(1.12); }
+.dfieldart.top { -webkit-mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); }
+.dfieldart.bottom { -webkit-mask-image: linear-gradient(to top, #000 38%, transparent 58%); mask-image: linear-gradient(to top, #000 38%, transparent 58%); }
