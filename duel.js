@@ -1459,7 +1459,7 @@ function playFx() {
   const v = view();
   const now = performance.now();
   // tutto in fila, nell'ordine in cui è successo: fasce delle fasi, catene, spostamenti, evocazioni…
-  // battaglia: il danno arriva 0,5 s dopo l'impatto; l'attacco successivo 1,5 s dopo il danno
+  // battaglia: il danno arriva all'impatto; l'attacco successivo 1,5 s dopo il danno
   let cur = Math.max(0, fxBusyUntil - now), moved = false, battle = false, battleMark = 0;
   for (const fx of list) {
     // al cambio di turno una piccola pausa in più, per capire che tocca all'altro giocatore
@@ -1475,7 +1475,7 @@ function playFx() {
     else if (fx.kind === 'summon' && gfxHigh()) cur += isBoss(fx.code) ? 1500 : 380;   // grafica Alta: c'è l'effetto da vedere
     else if (fx.kind === 'attack') {
       fx.lethal = fx.lethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
-      cur += (fx.lethal ? LETHAL_T.hit + 700 : ATK_T.hit + 500); battle = true; battleMark = cur;
+      cur += (fx.lethal ? LETHAL_T.hit + 80 : ATK_T.hit + 40); battle = true; battleMark = cur;   // il danno arriva all'impatto
     }   // distruzione e danni arrivano dopo l'impatto
     // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
     else if (fx.kind === 'hit' || fx.kind === 'heal') { if (battle) battleMark = cur; else cur += 700; }
@@ -1488,8 +1488,13 @@ function playFx() {
       sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
-        if (D.lpPend) D.lpPend[fx.player] = Math.max(0, D.lpPend[fx.player] - 1);
-        if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to);
+        // prima compare il numero grande (es. −2000), subito dopo i Life Points scendono
+        const myD = D;
+        setTimeout(() => {
+          if (D !== myD) return;
+          if (D.lpPend) D.lpPend[fx.player] = Math.max(0, D.lpPend[fx.player] - 1);
+          if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to);
+        }, 280);
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
         if (el) {
           pulse(el, 'fx-' + fx.kind, 700);

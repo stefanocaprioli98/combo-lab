@@ -7,6 +7,11 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v76 — Duella: danno all'impatto
+- Quando un mostro colpisce, il danno compare **subito, all'impatto** (il numero grande in rosso, per esempio
+  −2000) e un attimo dopo (0,3 s) i Life Points iniziano a scendere.
+- Poi una pausa di 1,5 secondi e attacca il mostro successivo, e così via.
+
 ### v75 — Duella: portale dimensionale per le carte bandite
 - Quando una carta viene bandita, sotto di lei si apre un **portale dimensionale** viola e azzurro (a terra, in
   prospettiva, con un vortice che gira e scintille risucchiate): la carta trema, viene risucchiata ruotando e
