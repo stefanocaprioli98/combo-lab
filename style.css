@@ -1385,7 +1385,28 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 
 /* sfondo dall'illustrazione della Magia Terreno */
 .dfieldart { position: absolute; inset: -20px; z-index: 0; pointer-events: none; background-size: cover; background-position: center;
-  filter: blur(3px) brightness(.55) saturate(1.2); transform: scale(1.08); opacity: 0; transition: opacity .9s ease, transform 6s ease; }
-.dfieldart.on { opacity: 1; transform: scale(1.12); }
+  filter: blur(1px) brightness(.55) saturate(1.2); transform: scale(1.12); opacity: 0; transition: opacity .9s ease; }
+/* entrata con una scossa, poi un lento ondeggiare */
+.dfieldart.on { opacity: 1; animation: dFieldIn .8s cubic-bezier(.3, .7, .3, 1), dFieldSway 14s ease-in-out .8s infinite; }
+@keyframes dFieldIn {
+  0% { transform: scale(1.22); } 25% { transform: scale(1.14) translate(-7px, 4px) rotate(-.4deg); }
+  45% { transform: scale(1.13) translate(6px, -4px) rotate(.35deg); } 65% { transform: scale(1.12) translate(-3px, 2px); } 100% { transform: scale(1.12); }
+}
+@keyframes dFieldSway {
+  0%, 100% { transform: scale(1.12) translate(0, 0) rotate(0); }
+  25% { transform: scale(1.14) translate(-6px, 3px) rotate(-.25deg); }
+  50% { transform: scale(1.13) translate(4px, -4px) rotate(.2deg); }
+  75% { transform: scale(1.15) translate(5px, 4px) rotate(-.15deg); }
+}
+/* effetto vetro: riflesso fisso e un lampo di luce che passa ogni tanto */
+.dglass { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  background: linear-gradient(118deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, .02) 22%, transparent 40%, transparent 62%, rgba(255, 255, 255, .05) 78%, transparent 100%);
+  box-shadow: inset 0 0 80px rgba(255, 255, 255, .05), inset 0 0 2px rgba(255, 255, 255, .25); animation: dGlassShake 9s ease-in-out infinite; }
+.dglass::after { content: ""; position: absolute; top: -20%; bottom: -20%; width: 40%; left: -60%;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, .16) 45%, rgba(255, 255, 255, .28) 50%, rgba(255, 255, 255, .16) 55%, transparent 100%);
+  transform: skewX(-12deg); animation: dGlassSweep 7s ease-in-out 1.2s infinite; }
+@keyframes dGlassSweep { 0% { left: -60%; } 35%, 100% { left: 130%; } }
+@keyframes dGlassShake { 0%, 92%, 100% { transform: none; } 94% { transform: translate(-2px, 1px); } 96% { transform: translate(2px, -1px); } 98% { transform: translate(-1px, 0); } }
+@media (prefers-reduced-motion: reduce) { .dfieldart.on, .dglass, .dglass::after { animation: none; } }
 .dfieldart.top { -webkit-mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); }
 .dfieldart.bottom { -webkit-mask-image: linear-gradient(to top, #000 38%, transparent 58%); mask-image: linear-gradient(to top, #000 38%, transparent 58%); }

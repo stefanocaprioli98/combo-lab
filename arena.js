@@ -538,9 +538,13 @@ export function showFieldArt(view, layers, still) {
     return art;
   });
   requestAnimationFrame(() => requestAnimationFrame(() => arts.forEach(a => a.classList.add('on'))));
+  // vetro sopra l'illustrazione (riflessi), sotto le particelle
+  const glass = document.createElement('div');
+  glass.className = 'darena dglass';
+  arts[arts.length - 1].after(glass);
   const cv = document.createElement('canvas');
   cv.className = 'darena';
-  arts[arts.length - 1].after(cv);
+  glass.after(cv);
   const ctx = cv.getContext('2d');
   let W = 0, H = 0;
   const sets = layers.map(L => ({ kind: L.kind, region: L.region, fx: FIELD_FX[L.kind] || FIELD_FX.sparkles, P: [], y0: 0, y1: 0 }));

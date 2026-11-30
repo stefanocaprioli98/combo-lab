@@ -7,6 +7,11 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v54 — Duella: sfondo della Magia Terreno più nitido e dinamico
+- Meno sfocatura sull'illustrazione della Magia Terreno.
+- Entrata con una piccola scossa, poi l'illustrazione ondeggia lentamente.
+- Effetto vetro: riflesso fisso, un lampo di luce che attraversa lo schermo ogni tanto e un leggero tremolio periodico.
+
 ### v53 — Duella: lo sfondo cambia con la Magia Terreno
 - Nuova opzione sotto i campi di battaglia: **Campo scelto** (sfondo fisso) oppure **🏞 Cambia con la Magia Terreno**.
 - Con la seconda, quando una Magia Terreno è attiva lo sfondo diventa la sua **illustrazione** (sfocata e scurita),
