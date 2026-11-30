@@ -1932,20 +1932,37 @@ function makePortal(cx, cy, w, cls = '') {
   pt.className = 'dportal' + (cls ? ' ' + cls : '');
   Object.assign(pt.style, { left: cx + 'px', top: cy + 'px' });
   pt.style.setProperty('--w', Math.max(48, w) + 'px');
-  pt.innerHTML = '<i class="pt-glow"></i><i class="pt-swirl"></i><i class="pt-swirl s2"></i><i class="pt-core"></i><i class="pt-ring"></i>'
-    + Array.from({ length: 8 }, (_, k) => `<b style="--a:${k * 45 + Math.random() * 20}deg;--dl:${(Math.random() * 0.5).toFixed(2)}s"></b>`).join('');
+  // bagliore, colonna di energia, cerchio di rune, vortice a due strati, nucleo nero, anello, fulmini e scintille a spirale
+  pt.innerHTML = '<i class="pt-beam"></i><i class="pt-glow"></i><i class="pt-runes"></i><i class="pt-swirl"></i><i class="pt-swirl s2"></i><i class="pt-core"></i><i class="pt-ring"></i>'
+    + Array.from({ length: 6 }, (_, k) => `<i class="pt-bolt" style="--a:${k * 60 + Math.random() * 30}deg;--dl:${(Math.random() * 0.6).toFixed(2)}s"></i>`).join('')
+    + Array.from({ length: 18 }, (_, k) => `<b style="--a:${k * 20 + Math.random() * 15}deg;--dl:${(Math.random() * 0.7).toFixed(2)}s;--r:${(0.45 + Math.random() * 0.25).toFixed(2)}"></b>`).join('');
   document.body.appendChild(pt);
   return pt;
 }
 function closePortal(pt, after = 0) {
-  setTimeout(() => { pt.classList.add('closing'); setTimeout(() => pt.remove(), 380); }, after);
+  setTimeout(() => {
+    pt.classList.add('closing');
+    // onda d'urto quando il portale si richiude
+    const sw = document.createElement('div');
+    sw.className = 'dportal-shock';
+    Object.assign(sw.style, { left: pt.style.left, top: pt.style.top });
+    sw.style.setProperty('--w', pt.style.getPropertyValue('--w'));
+    document.body.appendChild(sw);
+    setTimeout(() => sw.remove(), 600);
+    setTimeout(() => pt.remove(), 380);
+  }, after);
 }
 function portalBanish(fx, a, b, show, toEl) {
   sfx('portal');
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   const bx = b.left + b.width / 2, by = b.top + b.height / 2;
   // 1) si apre il portale sotto la carta
-  const p1 = makePortal(ax, ay + a.height * 0.28, a.width * 1.9);
+  const p1 = makePortal(ax, ay + a.height * 0.28, a.width * 3.1);
+  // lampo viola su tutto lo schermo mentre la carta viene risucchiata
+  const vf = document.createElement('div');
+  vf.className = 'dportal-flash';
+  document.body.appendChild(vf);
+  setTimeout(() => vf.remove(), 1300);
   const card = document.createElement('div');
   card.className = 'dfly dportal-card';
   card.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
@@ -1956,8 +1973,9 @@ function portalBanish(fx, a, b, show, toEl) {
     { transform: 'translate(0, 0) rotate(0) scale(1)', filter: 'brightness(1)', opacity: 1 },
     { transform: 'translate(0, -10px) rotate(-4deg) scale(1.04)', filter: 'brightness(1.3) hue-rotate(0deg)', opacity: 1, offset: 0.22 },
     { transform: 'translate(2px, -6px) rotate(5deg) scale(1.02)', filter: 'brightness(1.4) hue-rotate(40deg)', opacity: 1, offset: 0.34 },
-    { transform: `translate(0, ${a.height * 0.22}px) rotate(260deg) scale(.45)`, filter: 'brightness(1.8) hue-rotate(120deg)', opacity: .9, offset: 0.75 },
-    { transform: `translate(0, ${a.height * 0.3}px) rotate(540deg) scale(0)`, filter: 'brightness(2.5) hue-rotate(180deg)', opacity: 0 }
+    { transform: `translate(0, ${a.height * 0.12}px) rotate(160deg) scale(.75, 1.25)`, filter: 'brightness(1.7) hue-rotate(90deg) blur(.5px)', opacity: 1, offset: 0.6 },
+    { transform: `translate(0, ${a.height * 0.24}px) rotate(330deg) scale(.3, .9)`, filter: 'brightness(2.2) hue-rotate(140deg) blur(1px)', opacity: .9, offset: 0.82 },
+    { transform: `translate(0, ${a.height * 0.3}px) rotate(540deg) scale(0, .2)`, filter: 'brightness(3) hue-rotate(180deg) blur(2px)', opacity: 0 }
   ], { duration: 900, delay: 120, easing: 'cubic-bezier(.5, 0, .75, .4)', fill: 'both' });
   closePortal(p1, 1000);
   // 2) la zona delle carte bandite resta vuota finché la carta non esce dal secondo portale
@@ -1965,7 +1983,7 @@ function portalBanish(fx, a, b, show, toEl) {
   if (pile) pile.style.visibility = 'hidden';
   setTimeout(() => {
     card.remove();
-    const p2 = makePortal(bx, by, Math.max(b.width, b.height) * 1.3, 'out');
+    const p2 = makePortal(bx, by, Math.max(b.width, b.height) * 2.3, 'out');
     const c2 = document.createElement('div');
     c2.className = 'dfly dportal-card';
     c2.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';

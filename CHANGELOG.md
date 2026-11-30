@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v80 — Duella: portale delle carte bandite più grande e più effettato
+- Il portale è circa il **60% più grande** (anche quello d'uscita sulla zona delle carte bandite) e ha molti più
+  effetti: una **colonna di energia** viola che sale, un **cerchio di rune** che gira al contrario, **fulmini**
+  che scattano dal bordo, il doppio delle **scintille** risucchiate a spirale, un **lampo viola** che scurisce lo
+  schermo mentre la carta viene inghiottita e un'**onda d'urto** quando il portale si richiude.
+- La carta, mentre viene risucchiata, **si allunga e si deforma** girando, poi sparisce in un lampo.
+
 ### v79 — Duella: congelamento della negazione senza righe
 - Tolte le righe (il reticolo di cristalli e le crepe) sia dalla carta grande del NEGATE sia dalla carta
   congelata sul tavolo: ora è solo **brina granulosa**, come ghiaccio vero.

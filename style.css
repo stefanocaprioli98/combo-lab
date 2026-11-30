@@ -1749,3 +1749,27 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 /* tasto arancione ("No, continua" nelle catene) */
 .btn.btn-orange { background: #ff8a1f; border-color: #ff8a1f; color: #2a1300; font-weight: 800; }
 .btn.btn-orange:active, .btn.btn-orange:hover { background: #ff9d40; border-color: #ff9d40; }
+
+/* ---------- portale più grande e più effettato ---------- */
+.dportal .pt-beam { width: calc(var(--w) * .55); height: calc(var(--w) * 1.6); margin: calc(var(--w) * -1.55) 0 0 calc(var(--w) * -.275);
+  background: linear-gradient(to top, rgba(190, 120, 255, .85), rgba(120, 190, 255, .45) 45%, rgba(150, 90, 255, 0));
+  filter: blur(5px); mix-blend-mode: screen; transform-origin: 50% 100%; animation: ptBeam .9s ease-out both; }
+@keyframes ptBeam { 0% { transform: scaleY(0) scaleX(.3); opacity: 0; } 30% { transform: scaleY(1) scaleX(1); opacity: 1; } 100% { transform: scaleY(1.15) scaleX(.5); opacity: .25; } }
+.dportal .pt-runes { width: calc(var(--w) * 1.35); height: calc(var(--w) * .57); margin: calc(var(--w) * -.285) 0 0 calc(var(--w) * -.675); border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(220, 190, 255, .95) 0 3deg, transparent 3deg 15deg);
+  -webkit-mask-image: radial-gradient(ellipse, transparent 60%, #000 63%, #000 70%, transparent 73%); mask-image: radial-gradient(ellipse, transparent 60%, #000 63%, #000 70%, transparent 73%);
+  filter: drop-shadow(0 0 6px #b77bff); animation: ptOpen .4s ease-out both, ptSpin 2.6s linear infinite reverse; }
+.dportal .pt-glow { transform: scale(1.9); }
+.dportal .pt-bolt { left: 0; top: 0; width: 3px; height: calc(var(--w) * .34); margin-left: -1.5px; transform-origin: 50% 0; opacity: 0;
+  background: linear-gradient(#fff, #c9a4ff 40%, rgba(120, 190, 255, 0)); filter: drop-shadow(0 0 5px #b77bff);
+  transform: rotate(var(--a)) scaleY(.42) translateY(calc(var(--w) * .2)); animation: ptBolt .28s steps(2) var(--dl) 3; }
+@keyframes ptBolt { 0% { opacity: 0; } 30% { opacity: 1; } 60% { opacity: .2; } 100% { opacity: 0; } }
+.dportal b { width: 6px; height: 6px; margin: -3px; transform: rotate(var(--a)) translateX(calc(var(--w) * var(--r))) scaleY(.42); animation-duration: 1.1s; }
+@keyframes ptMote { 0% { opacity: 0; } 25% { opacity: 1; } 100% { transform: rotate(calc(var(--a) + 200deg)) translateX(0) scaleY(.42); opacity: 0; } }
+.dportal-shock { position: fixed; width: 0; height: 0; z-index: 36; pointer-events: none; }
+.dportal-shock::before { content: ""; position: absolute; width: var(--w); height: calc(var(--w) * .42); margin: calc(var(--w) * -.21) 0 0 calc(var(--w) * -.5); border-radius: 50%;
+  border: 3px solid rgba(210, 170, 255, .95); box-shadow: 0 0 18px rgba(170, 100, 255, .9); animation: ptShock .55s ease-out forwards; }
+@keyframes ptShock { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
+.dportal-flash { position: fixed; inset: 0; z-index: 35; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(120, 60, 220, .0) 30%, rgba(70, 20, 140, .45) 100%); animation: ptFlash 1.2s ease-in-out forwards; }
+@keyframes ptFlash { 0% { opacity: 0; } 30% { opacity: 1; } 70% { opacity: .8; } 100% { opacity: 0; } }
