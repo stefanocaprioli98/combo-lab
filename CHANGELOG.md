@@ -7,6 +7,17 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v52 — Duella: campi di battaglia illustrati
+- I campi di battaglia sono ora scene a strati disegnate in tempo reale (nuovo file `arena.js`):
+  - 🌋 **Vulcano**: vulcano con cratere che pulsa e colate di lava, fiume di lava, braci, cenere ed eruzioni;
+  - 🌊 **Abisso**: raggi di luce e riflessi, alghe che ondeggiano, banchi di pesci, bolle, fondale con rocce;
+  - 🌲 **Foresta**: luna, abeti su tre livelli di profondità, raggi di luna, nebbia, lucciole e foglie che cadono;
+  - ❄️ **Ghiacciaio**: cielo stellato, montagne innevate, lago ghiacciato e aurora boreale, neve su due livelli;
+  - ⛈️ **Tempesta**: città in rovina e scogliere, nuvole che scorrono e si illuminano, pioggia, fulmini ramificati;
+  - 🌌 **Cosmo**: nebulose, galassia a spirale, pianeta con anelli, stelle che brillano e stelle cadenti;
+  - 🏜️ **Deserto**: tramonto con sole, piramidi, dune su tre livelli, folate di sabbia e aria tremolante.
+- Cerchio luminoso sotto il tavolo, come sui tappetini da gioco, e ombra in basso per leggere bene la mano.
+
 ### v51 — Duella: zona bandite grande come una carta
 - La zona delle carte bandite ha la stessa grandezza di una carta girata di lato (come un mostro in difesa),
   e sporge nello spazio vuoto verso il centro.

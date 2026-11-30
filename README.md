@@ -97,7 +97,7 @@ Tocca la nuvola in alto nella home e accedi con lo stesso account su ogni dispos
 | Dati delle carte e banlist TCG | API pubblica di YGOPRODeck |
 | Carte Magic e legalità | API pubblica di Scryfall |
 | Account e sincronizzazione | Firebase Authentication + Cloud Firestore (piano gratuito) |
-| Simulatore di duello | `duel.js` + motore ocgcore di EDOPro in WebAssembly (`engine/`, da [ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm)); database, script e testi delle carte di [Project Ignis](https://github.com/ProjectIgnis), letti con sql.js |
+| Simulatore di duello | `duel.js` (+ `arena.js` per i campi di battaglia) + motore ocgcore di EDOPro in WebAssembly (`engine/`, da [ocgcore-wasm](https://github.com/n1xx1/ocgcore-wasm)); database, script e testi delle carte di [Project Ignis](https://github.com/ProjectIgnis), letti con sql.js |
 
 I dati di ogni utente sono salvati in Firestore sotto `users/<id utente>/` e le regole
 di sicurezza permettono a ogni account di leggere e scrivere solo i propri dati.
