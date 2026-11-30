@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v85 — Duella: catene numerate che si risolvono con calma
+- Mentre si forma una catena, ogni carta attivata riceve un **numero** (1, 2, 3…) sopra di sé: blu le tue, rosse
+  quelle dell'avversario, e restano lì finché quell'anello non si risolve.
+- Quando la catena ha 2 o più anelli, si risolve **lentamente, dall'ultimo al primo**: per circa 2 secondi a
+  anello compaiono al centro il numero grande "**Catena 5**", "**Catena 4**"… con la carta, chi l'ha attivata e
+  "Si risolve · 1 di 5"; il numero sulla carta pulsa e la carta si illumina; poi il numero sparisce e si passa
+  all'anello precedente.
+
 ### v84 — Duella: luce che corre sul bordo dell'Extra Deck
 - Quando puoi evocare dall'Extra Deck, sul bordo della pila **corrono due luci** (una viola-blu con la scia e una
   bianco-lilla a metà giro), come le lucine di un'insegna, al posto del bagliore che pulsava. Restano le scintille.

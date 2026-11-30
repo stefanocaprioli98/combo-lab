@@ -506,7 +506,13 @@ function onMsg(m) {
       else if (m.hint_type === 2 && !D.sim) { const t = descText(m.hint); if (t) toast(t); }
       break;
     case 5: D.over = { winner: m.player, reason: m.reason }; log(m.player === D.me ? 'Hai vinto!' : 'Hai perso', 'big'); break;
-    case 74: D.chainBy = null; break;
+    case 72: { // CHAIN_SOLVING: si risolve l'anello n (dall'ultimo al primo)
+      const link = D.chainLinks[m.chain_size];
+      if ((D.chainMax || 0) >= 2 && link) D.fx.push({ kind: 'resolve', n: m.chain_size, code: link.code, key: link.key, mine: link.mine, total: D.chainMax });
+      break;
+    }
+    case 73: D.fx.push({ kind: 'resolved', n: m.chain_size }); break;
+    case 74: D.chainBy = null; D.chainMax = 0; D.fx.push({ kind: 'chainend' }); break;
     case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); D.fx.push({ kind: 'banner', turn: D.turn, mine: m.player === D.me }); break;
     case 41:
       if (D.atkPose || D.fx.some(f => f.kind === 'attack')) D.fx.push({ kind: 'atkcancel' });   // fase finita: niente colpo in sospeso
@@ -527,6 +533,7 @@ function onMsg(m) {
       D.chainBy = m.controller;
       D.chainLinks[m.chain_size] = { code: m.code, key: keyOf(m.controller, m.location, m.sequence), mine: m.controller === D.me };
       D.lastLink = D.chainLinks[m.chain_size];
+      D.chainMax = Math.max(D.chainMax || 0, m.chain_size);
       if (m.controller !== D.me) D.oppEvent = true;
       log(`Catena ${m.chain_size}: ${nameOf(m.code)} (${who(m.controller)})`, 'chain');
       D.fx.push({ kind: 'chain', key: keyOf(m.controller, m.location, m.sequence), code: m.code, n: m.chain_size, mine: m.controller === D.me });
@@ -1473,6 +1480,8 @@ function playFx() {
     let delay = cur;
     if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
     else if (fx.kind === 'chain') cur += 1150;
+    else if (fx.kind === 'resolve') cur += 1900;     // ogni anello della catena si risolve con calma
+    else if (fx.kind === 'resolved') cur += 250;
     else if (fx.kind === 'negate') cur += 1250;
     else if (fx.kind === 'move') {
       const ban = GFX !== 'low' && (fx.to.location & 0x3ff) === L.REMOVED && (fx.from.location & 0x3ff) !== L.REMOVED;
@@ -1499,6 +1508,9 @@ function playFx() {
       if (fx.kind === 'sound') return sfx(fx.name);
       if (fx.kind === 'banner') return showBanner(fx);
       if (fx.kind === 'negate') return showNegate(fx);
+      if (fx.kind === 'resolve') return showResolve(fx);
+      if (fx.kind === 'resolved') return dropChainBadge(fx.n);
+      if (fx.kind === 'chainend') return clearChainBadges();
       if (fx.kind !== 'strike' && fx.kind !== 'atkcancel') sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
@@ -1527,7 +1539,7 @@ function playFx() {
       if (fx.kind === 'atkcancel') return cancelAttack(true);
       if (el) pulse(el, 'fx-' + fx.kind, fx.kind === 'chain' ? 1500 : 900);
       if (el && fx.kind === 'summon' && gfxHigh()) { summonFx(el, fx); if (isBoss(fx.code)) cutIn(fx); }
-      if (fx.kind === 'chain') showChainCard(fx);
+      if (fx.kind === 'chain') { showChainCard(fx); addChainBadge(fx); }
     }, delay);
   }
   // dopo una battaglia, una piccola pausa prima dell'attacco successivo
@@ -1631,7 +1643,7 @@ function undo() {
   D.checkpoints = old.checkpoints.filter(c => c <= target);
   D.replay = old.history.slice(0, target);
   view().querySelectorAll('.dfx-card, .dneg, .dbanner, .dlpbig, .dcpu, .dfly').forEach(x => x.remove());
-  document.querySelectorAll('.dfly').forEach(x => x.remove());
+  document.querySelectorAll('.dfly, .dchain-n').forEach(x => x.remove());
   fxBusyUntil = 0;
   step();
   toast('Mossa annullata');
@@ -2133,6 +2145,45 @@ function pulse(el, cls, ms) {
   setTimeout(() => el.classList.remove(cls), ms);
 }
 /* la carta attivata si ingrandisce al centro dello schermo con un bagliore */
+/* numeri della catena sulle carte del tavolo (1, 2, 3…) finché non si risolvono */
+function addChainBadge(fx) {
+  const v = view(), el = fx.key && v.querySelector(`[data-k="${fx.key}"]`);
+  D.chainBadges = D.chainBadges || {};
+  if (D.chainBadges[fx.n]) D.chainBadges[fx.n].remove();
+  const b = document.createElement('div');
+  b.className = 'dchain-n' + (fx.mine ? ' mine' : ' opp');
+  b.textContent = fx.n;
+  if (el) { const r = el.getBoundingClientRect(); Object.assign(b.style, { left: r.left + r.width / 2 + 'px', top: r.top + r.height / 2 + 'px' }); }
+  else { b.classList.add('nopos'); b.style.top = (12 + fx.n * 3) + '%'; }
+  document.body.appendChild(b);
+  D.chainBadges[fx.n] = b;
+}
+function dropChainBadge(n) {
+  const b = D.chainBadges && D.chainBadges[n];
+  if (!b) return;
+  b.classList.add('done'); setTimeout(() => b.remove(), 450);
+  delete D.chainBadges[n];
+}
+function clearChainBadges() {
+  for (const n of Object.keys(D.chainBadges || {})) dropChainBadge(n);
+  document.querySelectorAll('.dresolve').forEach(x => x.remove());
+}
+/* risoluzione di un anello: numero grande "Catena N", la carta e "si risolve" (dall'ultima alla prima) */
+function showResolve(fx) {
+  const v = view();
+  v.querySelectorAll('.dresolve').forEach(x => x.remove());
+  const b = D.chainBadges && D.chainBadges[fx.n];
+  if (b) b.classList.add('now');
+  const el = fx.key && v.querySelector(`[data-k="${fx.key}"]`);
+  if (el) pulse(el, 'fx-resolve', 1700);
+  sfx('chain');
+  const d = document.createElement('div');
+  d.className = 'dresolve' + (fx.mine ? '' : ' opp');
+  d.innerHTML = `<div class="rs-num"><small>Catena</small><b>${fx.n}</b></div>
+    <div class="rs-card"><img src="${imgS(fx.code)}" alt=""><span><small>Si risolve${fx.total ? ` · ${fx.total - fx.n + 1} di ${fx.total}` : ''}</small><b>${esc(nameOf(fx.code))}</b><em>${fx.mine ? 'Tu' : 'Avversario'}</em></span></div>`;
+  v.appendChild(d);
+  setTimeout(() => d.remove(), 1800);
+}
 function showChainCard(fx) {
   const v = view();
   const d = document.createElement('div');

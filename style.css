@@ -1883,3 +1883,35 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 #duelView.gfx-low .dpile.extra.x-ready::before, #duelView.gfx-low .dpile.extra.x-ready::after { animation: none; }
 .dpile.extra.x-ready::before { inset: -4px; padding: 4px; filter: drop-shadow(0 0 6px #9d6bff) drop-shadow(0 0 12px #6aa8ff) brightness(1.25); }
 .dpile.extra.x-ready::after { inset: -4px; padding: 4px; }
+
+/* ---------- catena: numeri sulle carte e risoluzione lenta ---------- */
+.dchain-n { position: fixed; z-index: 26; width: 30px; height: 30px; margin: -15px; border-radius: 50%; display: grid; place-items: center;
+  font: 900 16px/1 var(--font-display, inherit); color: #fff; pointer-events: none;
+  background: radial-gradient(circle at 35% 30%, #7fd0ff, #1f6fd6 70%); border: 2px solid #e6f5ff;
+  box-shadow: 0 0 12px rgba(80, 170, 255, .9), 0 2px 6px rgba(0, 0, 0, .6); animation: dcnIn .35s cubic-bezier(.2, 1.6, .4, 1) both; }
+.dchain-n.opp { background: radial-gradient(circle at 35% 30%, #ff9aa8, #c8203c 70%); box-shadow: 0 0 12px rgba(255, 70, 100, .9), 0 2px 6px rgba(0, 0, 0, .6); }
+.dchain-n.nopos { left: 14px; margin: 0; }
+.dchain-n.now { animation: dcnNow .5s ease-in-out infinite alternate; }
+.dchain-n.done { animation: dcnOut .45s ease-in forwards; }
+@keyframes dcnIn { from { transform: scale(0) rotate(-90deg); } to { transform: none; } }
+@keyframes dcnNow { from { transform: scale(1.15); } to { transform: scale(1.45); box-shadow: 0 0 22px 6px rgba(255, 230, 120, .9); } }
+@keyframes dcnOut { to { transform: scale(0); opacity: 0; } }
+.dc.fx-resolve, .dpile.fx-resolve { animation: dResolve 1.7s ease-in-out; z-index: 6; }
+@keyframes dResolve { 0%, 100% { box-shadow: none; } 20%, 80% { box-shadow: 0 0 0 3px #ffe17a, 0 0 26px 8px rgba(255, 210, 90, .8); transform: scale(1.08); } }
+.dresolve { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); z-index: 22; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; animation: dRsIn 1.8s ease both; }
+.rs-num { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.rs-num small { font-size: 13px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; color: #cfe8ff; text-shadow: 0 2px 6px #000; }
+.rs-num b { font: 900 84px/1 var(--font-display, inherit); color: #fff; -webkit-text-stroke: 2px #3a8dff;
+  text-shadow: 0 0 22px rgba(90, 170, 255, .95), 0 4px 10px #000; animation: dRsNum .5s cubic-bezier(.2, 1.6, .4, 1) both; }
+.dresolve.opp .rs-num b { -webkit-text-stroke-color: #ff4f6b; text-shadow: 0 0 22px rgba(255, 80, 110, .95), 0 4px 10px #000; }
+.rs-card { display: flex; align-items: center; gap: 10px; padding: 7px 14px 7px 7px; border-radius: 14px; max-width: 86vw;
+  background: rgba(8, 14, 28, .88); border: 1px solid rgba(140, 200, 255, .5); box-shadow: 0 8px 24px rgba(0, 0, 0, .6); }
+.dresolve.opp .rs-card { border-color: rgba(255, 120, 140, .55); }
+.rs-card img { width: 42px; border-radius: 4px; }
+.rs-card span { display: flex; flex-direction: column; min-width: 0; }
+.rs-card small { font-size: 11px; color: #ffd27a; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; }
+.rs-card b { font-size: 15px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rs-card em { font-style: normal; font-size: 11px; color: var(--muted); }
+@keyframes dRsIn { 0% { opacity: 0; transform: translate(-50%, -40%) scale(.9); } 12%, 85% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -56%); } }
+@keyframes dRsNum { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
