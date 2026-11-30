@@ -1031,8 +1031,8 @@ function render() {
     ${rev.map(i => cell(op, L.MZONE, i)).join('')}
     ${cell(op, L.SZONE, 5)}
     ${pileHTML('Bandite', op, L.REMOVED, S[op].rem, S[op].rem.length, { act: hasAct(op, L.REMOVED, S[op].rem), glow: glowOf(pileActs(op, L.REMOVED, S[op].rem)) })}
-    ${D.cfg.rules === 'edison' ? '<div class="dgap"></div><div class="dgap"></div><div class="dgap"></div>'
-      : `${emz(0)}<div class="dgap"></div>${emz(1)}`}
+    ${D.cfg.rules === 'edison' ? '<div class="dgap"></div><div class="dgap"></div><div class="dgap"></div><div class="dgap"></div><div class="dgap"></div>'
+      : `<div class="dgap"></div>${emz(0)}<div class="dgap"></div>${emz(1)}<div class="dgap"></div>`}
     ${pileHTML('Bandite', me, L.REMOVED, S[me].rem, S[me].rem.length, { act: hasAct(me, L.REMOVED, S[me].rem), glow: glowOf(pileActs(me, L.REMOVED, S[me].rem)) })}
     ${cell(me, L.SZONE, 5)}
     ${fwd.map(i => cell(me, L.MZONE, i)).join('')}

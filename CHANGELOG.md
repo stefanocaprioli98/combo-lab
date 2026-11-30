@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v50 — Duella: carte bandite orizzontali, stessa larghezza delle altre zone
+- La zona delle carte bandite ha la stessa larghezza delle altre zone ma è orizzontale (l'ultima carta bandita
+  è girata di lato); al posto della versione su due colonne della v49, troppo grande.
+
 ### v49 — Duella: carte bandite in orizzontale
 - La zona delle carte bandite è ora orizzontale: occupa due colonne ai lati della riga delle Extra Monster Zone,
   con l'ultima carta bandita girata di lato.
