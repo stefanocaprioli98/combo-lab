@@ -1826,7 +1826,7 @@ function updateFieldArena() {
   // le Magie Terreno che hanno lasciato il campo si frantumano come vetro
   const keep = new Set(layers.map(l => l.code));
   const gone = [...view().querySelectorAll('.dfieldart')].filter(a => !keep.has(+a.dataset.code));
-  if (gone.length) { shatterFieldArt(view(), gone, reduceMotion()); sfx('shatter'); }
+  if (gone.length) shatterFieldArt(view(), gone, reduceMotion(), n => sfx(n));
   if (layers.length) showFieldArt(view(), layers.map(l => ({ code: l.code, url: imgArt(l.code), kind: fieldArtKind(l.code), region: l.region })), reduceMotion());
   else startArena(D.cfg.arena || 'classic');
 }

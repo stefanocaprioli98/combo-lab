@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v56 — Duella: rottura della Magia Terreno rifatta e giunzione tra due Magie Terreno
+- La rottura ora avviene in due tempi: il vetro **si crepa** (primo colpo, poi un secondo colpo che allarga
+  le crepe, con scossa e suono di incrinatura) e poi **si spacca lungo le crepe**; i pezzi cadono ruotando
+  anche in profondità, con riflessi di luce.
+- Disegnata su un solo canvas invece di oltre cento livelli sfocati: animazione molto più fluida, anche su iPhone.
+- Regole moderne con due Magie Terreno: nella zona centrale dove le due illustrazioni si fondono ora c'è una
+  **linea di energia ondulata a due colori** con scintille, avvolta da una nebbiolina che unisce le due artwork.
+
 ### v55 — Duella: la Magia Terreno si frantuma
 - Quando una Magia Terreno lascia il campo, dal punto d'impatto partono crepe con un lampo bianco, poi
   l'illustrazione si spacca in frammenti di vetro che volano via e cadono girando; sotto ricompare il

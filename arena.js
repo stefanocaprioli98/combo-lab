@@ -575,6 +575,46 @@ export function showFieldArt(view, layers, still) {
     }
   };
   resize();
+  // due Magie Terreno: nebbiolina e linea di energia dove le illustrazioni si fondono
+  const seamTop = sets.find(S => S.region === 'top'), seamBot = sets.find(S => S.region === 'bottom');
+  const seam = seamTop && seamBot ? {
+    puffs: Array.from({ length: 18 }, (_, i) => ({ x: R(-0.2, 1.2), dy: R(-0.045, 0.045), r: R(0.12, 0.24), sp: R(0.006, 0.02) * (Math.random() < 0.5 ? -1 : 1), ph: R(0, 6), top: i % 2 === 0 })),
+    sparks: Array.from({ length: 10 }, () => ({ x: R(0, 1), sp: R(0.08, 0.22) * (Math.random() < 0.5 ? -1 : 1), ph: R(0, 6) }))
+  } : null;
+  const drawSeam = (t, dt) => {
+    const yc = H * 0.5, cTop = seamTop.fx.ring, cBot = seamBot.fx.ring;
+    for (const p of seam.puffs) {                      // nuvolette che scorrono lungo la giunzione
+      p.x += p.sp * dt;
+      if (p.x > 1.3) p.x = -0.3; else if (p.x < -0.3) p.x = 1.3;
+      const x = p.x * W, y = yc + (p.dy + Math.sin(t * 0.6 + p.ph) * 0.012) * H, r = p.r * Math.min(W, H) * 0.9;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const c = p.top ? cTop : cBot, a = 0.16 + 0.06 * Math.sin(t * 0.8 + p.ph);
+      g.addColorStop(0, c.replace('A', a.toFixed(3))); g.addColorStop(0.5, c.replace('A', (a * 0.4).toFixed(3))); g.addColorStop(1, c.replace('A', '0'));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.38, 0, 0, 7); ctx.fill();
+    }
+    // linea ondulata a due colori: sopra il colore della Magia avversaria, sotto la tua
+    const wave = (off, amp) => {
+      ctx.beginPath();
+      for (let x = -10; x <= W + 10; x += 12) {
+        const y = yc + off + Math.sin(x * 0.018 + t * 1.4) * amp + Math.sin(x * 0.041 - t * 0.9) * amp * 0.5;
+        x < 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+    };
+    const pulse = 0.55 + 0.25 * Math.sin(t * 2.1);
+    ctx.lineCap = 'round';
+    wave(-1.5, 4); ctx.strokeStyle = cTop.replace('A', (0.22 * pulse).toFixed(3)); ctx.lineWidth = 9; ctx.stroke();
+    ctx.strokeStyle = cTop.replace('A', (0.85 * pulse).toFixed(3)); ctx.lineWidth = 1.4; ctx.stroke();
+    wave(1.5, -4); ctx.strokeStyle = cBot.replace('A', (0.22 * pulse).toFixed(3)); ctx.lineWidth = 9; ctx.stroke();
+    ctx.strokeStyle = cBot.replace('A', (0.85 * pulse).toFixed(3)); ctx.lineWidth = 1.4; ctx.stroke();
+    // scintille che corrono lungo la linea
+    for (const s of seam.sparks) {
+      s.x += s.sp * dt; if (s.x > 1.05) s.x = -0.05; else if (s.x < -0.05) s.x = 1.05;
+      const x = s.x * W, y = yc + Math.sin(x * 0.018 + t * 1.4) * 2;
+      const a = 0.5 + 0.5 * Math.sin(t * 5 + s.ph);
+      glow(ctx, x, y, 10, `rgba(255, 255, 255, ${(0.35 * a).toFixed(3)})`);
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, 1.3, 0, 7); ctx.fill();
+    }
+  };
   let last = performance.now();
   const frame = now => {
     if (!view.isConnected) return;
@@ -630,6 +670,7 @@ export function showFieldArt(view, layers, still) {
         }
       }
     }
+    if (seam) drawSeam(t, dt);
     const sh = ctx.createLinearGradient(0, H * 0.6, 0, H);
     sh.addColorStop(0, 'rgba(0, 0, 0, 0)'); sh.addColorStop(1, 'rgba(0, 0, 0, .5)');
     ctx.fillStyle = sh; ctx.fillRect(0, H * 0.6, W, H * 0.4);
@@ -653,92 +694,215 @@ export function showFieldArt(view, layers, still) {
 }
 
 /* ============================================================
-   La Magia Terreno lascia il campo: crepe dal centro, poi l'illustrazione
-   si spacca in frammenti di vetro che volano via e cadono
+   La Magia Terreno lascia il campo: il vetro si crepa in due colpi
+   (crepe che si allargano dal punto d'impatto), poi si spacca lungo
+   le crepe e i frammenti cadono. Tutto su un solo canvas: fluido anche su iPhone.
    ============================================================ */
-export function shatterFieldArt(view, arts, still) {
-  if (!arts || !arts.length) return;
+const easeOut = x => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
+export function shatterFieldArt(view, arts, still, sound) {
+  if (!arts || !arts.length || still) return;
   const vb = view.getBoundingClientRect();
-  for (const art of arts) {
-    const url = art.style.backgroundImage;
-    const region = ['top', 'bottom', 'full'].find(r => art.classList.contains(r)) || 'full';
-    if (still) continue;
-    const box = document.createElement('div');
-    box.className = `dshatter ${region}`;
-    // il contenitore sta sopra lo sfondo nuovo ma sotto il tavolo
-    view.insertBefore(box, view.querySelector('.duel-body'));
-    const W = vb.width, H = vb.height;
-    const ix = W * 0.5 + R(-W * 0.1, W * 0.1);
-    const iy = (region === 'top' ? H * 0.28 : region === 'bottom' ? H * 0.72 : H * 0.45) + R(-H * 0.05, H * 0.05);
-    // 1) crepe che partono dal punto d'impatto
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('class', 'dcracks'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const lines = [];
-    const rays = 11;
-    for (let i = 0; i < rays; i++) {
-      const ang = (i / rays) * Math.PI * 2 + R(-0.15, 0.15);
-      let x = ix, y = iy, d = `M${x.toFixed(1)},${y.toFixed(1)}`;
-      const len = Math.max(W, H) * R(0.45, 0.8);
-      for (let k = 0; k < 6; k++) { x += Math.cos(ang + R(-0.3, 0.3)) * len / 6; y += Math.sin(ang + R(-0.3, 0.3)) * len / 6; d += ` L${x.toFixed(1)},${y.toFixed(1)}`; }
-      lines.push(d);
-    }
-    for (let ring = 1; ring <= 3; ring++) {              // crepe trasversali ad anello
-      const rr = Math.min(W, H) * 0.12 * ring;
-      let d = '';
-      for (let i = 0; i <= rays; i++) {
-        const ang = (i / rays) * Math.PI * 2, r2 = rr * R(0.85, 1.15);
-        d += `${i ? ' L' : 'M'}${(ix + Math.cos(ang) * r2).toFixed(1)},${(iy + Math.sin(ang) * r2).toFixed(1)}`;
-      }
-      lines.push(d);
-    }
-    svg.innerHTML = lines.map((d, i) => `<path d="${d}" style="animation-delay:${i < rays ? 0 : 0.08 * (i - rays + 1)}s"/>`).join('') +
-      `<circle cx="${ix}" cy="${iy}" r="10" class="dimpact"/>`;
-    // 2) frammenti: griglia triangolare con vertici spostati a caso
-    const cols = 6, rows = 9, pts = [];
-    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
-      const edgeX = c === 0 || c === cols, edgeY = r === 0 || r === rows;
-      pts.push([(c / cols) * 100 + (edgeX ? 0 : R(-5, 5)), (r / rows) * 100 + (edgeY ? 0 : R(-3.5, 3.5))]);
-    }
-    const P = (c, r) => pts[r * (cols + 1) + c];
-    const shards = [];
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const a = P(c, r), b = P(c + 1, r), d = P(c, r + 1), e = P(c + 1, r + 1);
-      shards.push([a, b, e], [a, e, d]);
-    }
-    const frag = document.createDocumentFragment();
-    const els = shards.map(tri => {
-      const el = document.createElement('div');
-      el.className = 'dshard';
-      el.style.backgroundImage = url;
-      el.style.clipPath = `polygon(${tri.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(',')})`;
-      const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cy = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
-      el._c = [cx / 100 * W, cy / 100 * H];
-      frag.appendChild(el);
-      return el;
-    });
-    box.appendChild(frag);
-    box.appendChild(svg);
-    const flash = document.createElement('div');
-    flash.className = 'dshatter-flash';
-    flash.style.background = `radial-gradient(circle at ${ix}px ${iy}px, rgba(255,255,255,.55), rgba(255,255,255,0) 45%)`;
-    box.appendChild(flash);
-    // 3) dopo le crepe, i frammenti esplodono e cadono
-    setTimeout(() => {
-      svg.classList.add('go');
-      els.forEach(el => {
-        const [cx, cy] = el._c;
-        const dx = cx - ix, dy = cy - iy, dist = Math.hypot(dx, dy) || 1;
-        const push = 60 + 220 * Math.max(0, 1 - dist / Math.max(W, H));
-        const vx = (dx / dist) * push + R(-30, 30), vy = (dy / dist) * push * 0.6 + R(-40, 10);
-        const rot = R(-120, 120), delay = Math.min(220, dist / 4);
-        el.animate([
-          { transform: 'translate(0, 0) rotate(0)', opacity: 1 },
-          { transform: `translate(${vx * 0.5}px, ${vy * 0.5}px) rotate(${rot * 0.4}deg)`, opacity: 1, offset: 0.3 },
-          { transform: `translate(${vx}px, ${vy + H * 0.9}px) rotate(${rot}deg)`, opacity: 0 }
-        ], { duration: 1300 + R(0, 500), delay, easing: 'cubic-bezier(.4, 0, .9, .6)', fill: 'forwards' });
-      });
-    }, 320);
-    setTimeout(() => box.remove(), 2400);
+  const W = vb.width, H = vb.height;
+  if (!W || !H) return;
+  const play = n => { try { if (sound) sound(n); } catch (e) { /* niente suono */ } };
+  play('crack');
+  arts.forEach((art, n) => crackOne(view, art, W, H, vb, n === 0 ? play : () => {}));
+}
+
+function crackOne(view, art, W, H, vb, play) {
+  const region = ['top', 'bottom', 'full'].find(r => art.classList.contains(r)) || 'full';
+  const box = document.createElement('div');
+  box.className = `dshatter ${region}`;
+  // il contenitore sta sopra lo sfondo nuovo ma sotto il tavolo
+  view.insertBefore(box, view.querySelector('.duel-body'));
+  // l'illustrazione vecchia resta ferma dov'è dentro il contenitore finché non si spacca
+  const ar = art.getBoundingClientRect();
+  const tf = getComputedStyle(art).transform;
+  art.classList.remove('darena', 'on');
+  art.style.animation = 'none';
+  art.style.transition = 'none';
+  art.style.opacity = '1';
+  art.style.transform = tf && tf !== 'none' ? tf : 'scale(1.12)';
+  box.appendChild(art);
+
+  const cv = document.createElement('canvas');
+  cv.className = 'dshatter-cv';
+  box.appendChild(cv);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // immagine per i frammenti: stessa inquadratura e luminosità dello sfondo
+  let base = null;
+  const m = /url\(["']?(.*?)["']?\)/.exec(art.style.backgroundImage || '');
+  if (m) {
+    const img = new Image();
+    img.onload = () => {
+      const b = document.createElement('canvas');
+      b.width = cv.width; b.height = cv.height;
+      const bx = b.getContext('2d');
+      bx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const x = ar.left - vb.left, y = ar.top - vb.top, w = ar.width, h = ar.height;
+      const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+      const iw = img.naturalWidth * s, ih = img.naturalHeight * s;
+      bx.drawImage(img, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+      bx.fillStyle = 'rgba(0, 0, 0, .45)';
+      bx.fillRect(0, 0, W, H);
+      base = b;
+    };
+    img.src = m[1];
   }
+
+  // punto d'impatto e geometria delle crepe: raggi + anelli concentrici
+  const ix = W * 0.5 + R(-W * 0.12, W * 0.12);
+  const iy = (region === 'top' ? H * 0.27 : region === 'bottom' ? H * 0.73 : H * 0.44) + R(-H * 0.05, H * 0.05);
+  const Rmax = Math.max(...[[0, 0], [W, 0], [0, H], [W, H]].map(([x, y]) => Math.hypot(x - ix, y - iy))) * 1.05;
+  const RINGS = [0, 0.06, 0.14, 0.26, 0.42, 0.66, 1];
+  const NR = 13;
+  const a0 = R(0, Math.PI * 2);
+  const angs = Array.from({ length: NR }, (_, i) => a0 + (i / NR) * Math.PI * 2 + R(-0.16, 0.16));
+  // V[i][k]: punto del raggio i sull'anello k
+  const V = angs.map(a => RINGS.map((f, k) => {
+    if (!k) return [ix, iy];
+    const aa = a + (k < RINGS.length - 1 ? R(-0.1, 0.1) : 0), rr = Rmax * f * (k < RINGS.length - 1 ? R(0.9, 1.1) : 1);
+    return [ix + Math.cos(aa) * rr, iy + Math.sin(aa) * rr];
+  }));
+  // crepe da disegnare: raggi (crescono dal centro) e tratti ad anello (compaiono più tardi)
+  const rays = V.map(pts => {
+    const len = [0];
+    for (let k = 1; k < pts.length; k++) len.push(len[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+    return { pts, len, reach: R(0.55, 1) };          // non tutti i raggi arrivano al bordo
+  });
+  const rings = [];
+  const ringP = [0, 1, 0.9, 0.7, 0.5];
+  for (let k = 1; k <= 4; k++) for (let i = 0; i < NR; i++) {
+    if (Math.random() > ringP[k]) continue;
+    const t0 = (k <= 2 ? 200 : 560) + k * 50 + R(0, 160);
+    rings.push({ a: V[i][k], b: V[(i + 1) % NR][k], t0, dur: R(90, 170), flip: Math.random() < 0.5 });
+  }
+  // frammenti = celle tra due raggi e due anelli (si spaccano lungo le crepe)
+  const shards = [];
+  for (let i = 0; i < NR; i++) for (let k = 0; k < RINGS.length - 1; k++) {
+    const j = (i + 1) % NR;
+    const poly = k === 0 ? [V[i][0], V[i][1], V[j][1]] : [V[i][k], V[i][k + 1], V[j][k + 1], V[j][k]];
+    // le celle grandi esterne si dividono in due pezzi
+    const parts = k >= 4 ? [[poly[0], poly[1], poly[2]], [poly[0], poly[2], poly[3]]] : [poly];
+    for (const p of parts) {
+      const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cy = p.reduce((s, q) => s + q[1], 0) / p.length;
+      if (cx < -W * 0.3 || cx > W * 1.3 || cy < -H * 0.3 || cy > H * 1.3) continue;
+      const dx = cx - ix, dy = cy - iy, d = Math.hypot(dx, dy) || 1, near = Math.max(0, 1 - d / Rmax);
+      const sp = 70 + 380 * near * near + R(0, 50);
+      shards.push({
+        p, cx, cy,
+        vx: (dx / d) * sp + R(-25, 25), vy: (dy / d) * sp * 0.7 - R(40, 140) * near,
+        vr: R(-2.6, 2.6) * (0.4 + near), vt: R(2, 6), t0: (d / Rmax) * 200 + R(0, 50),
+        tint: R(0, 0.09), life: R(1100, 1500)
+      });
+    }
+  }
+
+  const T_HIT2 = 560, T_BREAK = 980, T_END = T_BREAK + 1800;
+  const path = p => { ctx.beginPath(); ctx.moveTo(p[0][0], p[0][1]); for (let q = 1; q < p.length; q++) ctx.lineTo(p[q][0], p[q][1]); ctx.closePath(); };
+  // crepa a tre passate: alone tenue, ombra scura, filo luminoso
+  const strokeCrack = draw => {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(190, 225, 255, .18)'; ctx.lineWidth = 5; draw();
+    ctx.save(); ctx.translate(0.8, 0.8); ctx.strokeStyle = 'rgba(0, 0, 0, .55)'; ctx.lineWidth = 2; draw(); ctx.restore();
+    ctx.strokeStyle = 'rgba(240, 248, 255, .95)'; ctx.lineWidth = 1.1; draw();
+  };
+  const drawCracks = t => {
+    // fino a dove arrivano i raggi: primo colpo fino al 35%, secondo colpo oltre
+    const r1 = Rmax * 0.35 * easeOut(t / 260), r2 = Rmax * 0.65 * easeOut((t - T_HIT2) / 380);
+    const reachR = Math.max(r1, r1 + r2);
+    strokeCrack(() => {
+      ctx.beginPath();
+      for (const ray of rays) {
+        const lim = Math.min(reachR, ray.len[ray.len.length - 1] * ray.reach);
+        ctx.moveTo(ray.pts[0][0], ray.pts[0][1]);
+        for (let k = 1; k < ray.pts.length; k++) {
+          const [x0, y0] = ray.pts[k - 1], [x1, y1] = ray.pts[k];
+          if (ray.len[k] <= lim) { ctx.lineTo(x1, y1); continue; }
+          const f = (lim - ray.len[k - 1]) / (ray.len[k] - ray.len[k - 1]);
+          if (f > 0) ctx.lineTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f);
+          break;
+        }
+      }
+      for (const s of rings) {
+        const f = easeOut((t - s.t0) / s.dur);
+        if (f <= 0) continue;
+        const [a, b] = s.flip ? [s.b, s.a] : [s.a, s.b];
+        ctx.moveTo(a[0], a[1]); ctx.lineTo(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
+      }
+      ctx.stroke();
+    });
+  };
+  // riflessi sulle schegge del vetro incrinato
+  const drawFacets = t => {
+    const f = Math.min(1, Math.max(0, (t - 150) / 600));
+    if (!f) return;
+    for (const s of shards) {
+      if (!s.tint) continue;
+      path(s.p); ctx.fillStyle = `rgba(220, 240, 255, ${s.tint * f})`; ctx.fill();
+    }
+  };
+  const drawFlash = (t, t0, size) => {
+    const f = (t - t0) / 260;
+    if (f < 0 || f > 1) return;
+    const g = ctx.createRadialGradient(ix, iy, 0, ix, iy, size * (0.4 + f));
+    g.addColorStop(0, `rgba(255, 255, 255, ${0.8 * (1 - f)})`); g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  };
+
+  let broke = false, hit2 = false;
+  const start = performance.now();
+  const frame = now => {
+    if (!box.isConnected) return;
+    const t = now - start;
+    ctx.clearRect(0, 0, W, H);
+    // scossa: forte al primo colpo, più leggera al secondo
+    const shake = t < 300 ? 6 * (1 - t / 300) : t > T_HIT2 && t < T_HIT2 + 220 ? 3.5 * (1 - (t - T_HIT2) / 220) : 0;
+    box.style.transform = shake ? `translate(${R(-shake, shake).toFixed(1)}px, ${R(-shake, shake).toFixed(1)}px)` : '';
+    if (!hit2 && t >= T_HIT2) { hit2 = true; play('crack'); }
+    if (t < T_BREAK || (!base && t < T_BREAK + 600)) {
+      drawFacets(t);
+      drawCracks(t);
+      drawFlash(t, 0, Math.min(W, H) * 0.35);
+      drawFlash(t, T_HIT2, Math.min(W, H) * 0.25);
+      if (!base && t >= T_BREAK) {            // immagine non pronta: il vetro incrinato svanisce
+        const f = (t - T_BREAK) / 600;
+        art.style.opacity = String(1 - f); cv.style.opacity = String(1 - f);
+      }
+    } else if (base) {
+      if (!broke) { broke = true; art.style.visibility = 'hidden'; play('shatter'); }
+      const tb = t - T_BREAK;
+      for (const s of shards) {
+        const u = Math.max(0, tb - s.t0) / 1000;           // secondi da quando il pezzo si stacca
+        const life = Math.max(0, tb - s.t0) / s.life;
+        if (life >= 1) continue;
+        const x = s.vx * u, y = s.vy * u + 0.5 * 1500 * u * u;
+        const rot = s.vr * u, sx = Math.cos(s.vt * u);           // il pezzo ruota anche "in profondità"
+        const sc = 1 - 0.15 * Math.min(1, u * 1.5);
+        ctx.save();
+        ctx.globalAlpha = life < 0.6 ? 1 : 1 - (life - 0.6) / 0.4;
+        ctx.translate(s.cx + x, s.cy + y); ctx.rotate(rot); ctx.scale(sx * sc, sc); ctx.translate(-s.cx, -s.cy);
+        path(s.p);
+        ctx.save(); ctx.clip(); ctx.drawImage(base, 0, 0, W, H); ctx.restore();
+        // luce che scorre sul vetro mentre gira + bordo tagliente
+        const ramp = Math.min(1, u * 5);
+        const sheen = (0.03 + 0.18 * Math.abs(Math.sin(s.vt * u + s.tint * 30))) * ramp;
+        ctx.fillStyle = `rgba(225, 240, 255, ${sheen.toFixed(3)})`; ctx.fill();
+        ctx.lineWidth = 1 / Math.max(0.2, Math.abs(sx * sc)); ctx.strokeStyle = `rgba(255, 255, 255, ${(0.5 * ramp).toFixed(3)})`; ctx.stroke();
+        ctx.restore();
+      }
+      if (tb < 200) {                         // le crepe si dissolvono mentre i pezzi si staccano
+        ctx.globalAlpha = 1 - tb / 200; drawCracks(t); ctx.globalAlpha = 1;
+      }
+      drawFlash(t, T_BREAK, Math.min(W, H) * 0.45);
+    }
+    if (t < T_END) requestAnimationFrame(frame);
+    else box.remove();
+  };
+  requestAnimationFrame(frame);
+  setTimeout(() => box.remove(), T_END + 1500);   // sicurezza se la scheda resta in background
 }

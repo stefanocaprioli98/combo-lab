@@ -1415,13 +1415,4 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dshatter { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 .dshatter.top { -webkit-mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); }
 .dshatter.bottom { -webkit-mask-image: linear-gradient(to top, #000 38%, transparent 58%); mask-image: linear-gradient(to top, #000 38%, transparent 58%); }
-.dshard { position: absolute; inset: 0; background-size: cover; background-position: center; filter: blur(1px) brightness(.6) saturate(1.2); will-change: transform, opacity; }
-.dcracks { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity .35s ease; }
-.dcracks path { fill: none; stroke: rgba(255, 255, 255, .9); stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 3000; stroke-dashoffset: 3000;
-  animation: dCrackDraw .3s ease-out forwards; filter: drop-shadow(0 0 3px rgba(255, 255, 255, .9)); }
-.dcracks.go { opacity: 0; }
-@keyframes dCrackDraw { to { stroke-dashoffset: 0; } }
-.dimpact { fill: #fff; animation: dImpactPop .35s ease-out forwards; }
-@keyframes dImpactPop { from { r: 2; opacity: 1; } to { r: 40; opacity: 0; } }
-.dshatter-flash { position: absolute; inset: 0; animation: dShFlash .55s ease-out forwards; }
-@keyframes dShFlash { from { opacity: 1; } to { opacity: 0; } }
+.dshatter-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
