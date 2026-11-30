@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v90 — Duella: vignette più nitide e iper raggio bianco e nero
+- Colpo Finale: le tre vignette manga stanno ora in un **riquadro al centro** (più piccolo, con bordo blu
+  luminoso e il campo scurito intorno), così l'illustrazione resta **nitida** invece che ingrandita e sfocata.
+- Nuovo **iper raggio stile anime**: allo scatto parte dal mostro un enorme fascio bianco con i bordi neri e
+  righe che scorrono fino al bersaglio; all'impatto si allarga. Allo scatto e all'impatto lo schermo diventa per
+  un istante un **negativo in bianco e nero** ad alto contrasto con linee di velocità (gli "impact frame" degli
+  anime).
+
 ### v89 — Duella: Colpo Finale in stile anime, blu elettrico
 - Nuovo Colpo Finale (circa 5 secondi, senza scritte):
   1. **tre vignette manga** inclinate entrano da lati opposti con i dettagli dell'illustrazione del mostro

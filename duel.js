@@ -1888,6 +1888,8 @@ function strikeAttack(fx) {
       { duration: lethal ? 800 : 380, easing: 'ease-out' });
     sfx(lethal ? 'lethal' : 'hit');
   }, T.wind + T.dash + SL);
+  // iper raggio in bianco e nero stile anime: parte con lo scatto, si allarga al colpo, poi svanisce
+  if (lethal && GFX !== 'low') hyperBeam(v, g, T.wind, T.wind + T.dash + SL);
   // rallentatore: colori spenti, tinta blu e vignetta per un attimo prima del boom
   if (SL && GFX !== 'low') {
     const body = v.querySelector('.duel-body');
@@ -1920,20 +1922,44 @@ function mangaCutIn(v, code, mine) {
   const d = document.createElement('div');
   d.className = 'dmanga' + (mine ? '' : ' opp');
   const panels = [
-    { cls: 'p1', pos: '50% 22%', size: '260%' },
-    { cls: 'p2', pos: '30% 55%', size: '190%' },
+    { cls: 'p1', pos: '50% 24%', size: '150%' },
+    { cls: 'p2', pos: '35% 58%', size: '125%' },
     { cls: 'p3', pos: '50% 50%', size: 'cover' }
   ];
-  d.innerHTML = '<div class="mg-gutter"></div>' + panels.map((pn, i) =>
+  d.innerHTML = '<div class="mg-frame"><div class="mg-gutter"></div>' + panels.map((pn, i) =>
     `<div class="mg-panel ${pn.cls}" style="--dl:${i * 0.18}s"><div class="mg-art" style="background-image:url('${url}');background-position:${pn.pos};background-size:${pn.size}"></div><i class="mg-speed"></i></div>`).join('')
     + `<svg class="mg-bolts" viewBox="0 0 100 100" preserveAspectRatio="none">
         <polyline points="0,41 14,38 22,42 36,35 47,39 60,33 72,36 86,30 100,29"/>
         <polyline points="0,71 12,69 25,73 38,66 50,70 63,64 77,67 88,62 100,63"/></svg>
-      <i class="mg-flash"></i>`;
+      <i class="mg-flash"></i></div>`;
   v.appendChild(d);
   sfx('cutin');
   setTimeout(() => d.classList.add('out'), 1350);
   setTimeout(() => d.remove(), 1750);
+}
+/* iper raggio stile anime: fascio bianco con bordi neri dall'attaccante al bersaglio e "impact frame"
+   (lo schermo diventa per un istante un negativo in bianco e nero) allo scatto e all'impatto */
+function hyperBeam(v, g, startAt, impactAt) {
+  const body = v.querySelector('.duel-body');
+  const frame = ms => {
+    if (!body) return;
+    const f = document.createElement('div'); f.className = 'dl-bwframe'; document.body.appendChild(f);
+    body.classList.add('dl-negative');
+    setTimeout(() => { body.classList.remove('dl-negative'); f.remove(); }, ms);
+  };
+  setTimeout(() => {
+    const len = Math.hypot(g.dx, g.dy) * 1.25 + 60;
+    const beam = document.createElement('div');
+    beam.className = 'dl-beam';
+    Object.assign(beam.style, { left: g.ax + 'px', top: g.ay + 'px', width: len + 'px', transform: `rotate(${Math.atan2(g.dy, g.dx)}rad)` });
+    beam.style.setProperty('--bw', Math.max(90, g.a.width * 1.9) + 'px');
+    beam.innerHTML = '<i class="bm-out"></i><i class="bm-core"></i><i class="bm-lines"></i>';
+    document.body.appendChild(beam);
+    frame(110);
+    setTimeout(() => frame(90), 200);
+    setTimeout(() => { beam.classList.add('hit'); frame(170); setTimeout(() => frame(110), 260); }, impactAt - startAt);
+    setTimeout(() => { beam.classList.add('out'); setTimeout(() => beam.remove(), 450); }, impactAt - startAt + 420);
+  }, startAt);
 }
 /* colpo finale: lo schermo si scurisce (bande da cinema) e il mostro si carica di energia;
    restano così finché l'attacco non parte, poi le linee di velocità convergono sul bersaglio */

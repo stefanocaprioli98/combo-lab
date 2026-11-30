@@ -1985,3 +1985,45 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .datk-burst.lethal .r { border-color: rgba(200, 235, 255, .95); box-shadow: 0 0 14px rgba(60, 150, 255, .9), inset 0 0 10px rgba(120, 190, 255, .7); }
 .datk-burst.lethal b { background: linear-gradient(#fff, #7cc4ff); box-shadow: 0 0 6px #3c9bff; }
 #duelView.gfx-low .dmanga { display: none; }
+
+/* vignette manga più piccole (riquadro al centro), così l'illustrazione resta nitida */
+.dmanga { background: rgba(0, 6, 24, .62); animation: mgBg .25s ease-out both; }
+.mg-frame { position: absolute; left: 50%; top: 47%; width: min(88%, 420px); aspect-ratio: 4 / 5; transform: translate(-50%, -50%);
+  border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 2px #cfeaff, 0 0 30px 6px rgba(60, 150, 255, .7); }
+.dmanga.out { animation: none; }
+.dmanga.out .mg-frame { animation: mgOutF .4s cubic-bezier(.6, 0, .9, .4) forwards; }
+.dmanga.out { opacity: 1; transition: background .4s; background: rgba(0, 6, 24, 0); }
+@keyframes mgOutF { 0% { transform: translate(-50%, -50%); opacity: 1; filter: brightness(1); } 40% { filter: brightness(2.2); }
+  100% { transform: translate(-50%, -50%) scale(1.3); opacity: 0; filter: brightness(3) blur(3px); } }
+.mg-art { filter: contrast(1.12) saturate(1.1); }
+.dmanga { z-index: 40; }
+
+/* ---------- iper raggio bianco e nero (stile anime) ---------- */
+.dl-beam { position: fixed; height: 0; z-index: 36; pointer-events: none; transform-origin: 0 50%; }
+.dl-beam i { position: absolute; left: 0; right: 0; top: 0; display: block; }
+.dl-beam .bm-out { height: calc(var(--bw) * 1.5); margin-top: calc(var(--bw) * -.75); background: #000;
+  clip-path: polygon(0 35%, 100% 0, 100% 100%, 0 65%); animation: bmGrow .18s cubic-bezier(.2, .9, .3, 1) both; }
+.dl-beam .bm-core { height: calc(var(--bw) * 1.2); margin-top: calc(var(--bw) * -.6); background: linear-gradient(#fff, #f4f4f4 50%, #fff);
+  clip-path: polygon(0 40%, 100% 6%, 100% 94%, 0 60%); animation: bmGrow .18s cubic-bezier(.2, .9, .3, 1) both, bmFlick .07s steps(2) .2s infinite; }
+.dl-beam .bm-lines { height: calc(var(--bw) * 1.2); margin-top: calc(var(--bw) * -.6); clip-path: polygon(0 40%, 100% 6%, 100% 94%, 0 60%);
+  background: repeating-linear-gradient(0deg, transparent 0 7px, rgba(0, 0, 0, .55) 7px 9px, transparent 9px 16px, rgba(0, 0, 0, .3) 16px 17px);
+  animation: bmGrow .18s both, bmScroll .12s linear infinite; }
+.dl-beam.hit .bm-out { transform: scaleY(1.7); transition: transform .12s ease-out; }
+.dl-beam.hit .bm-core, .dl-beam.hit .bm-lines { transform: scaleY(1.5); transition: transform .12s ease-out; }
+.dl-beam.out { animation: bmOut .45s ease-in forwards; }
+@keyframes bmGrow { from { transform: scaleX(0) scaleY(.2); } to { transform: none; } }
+@keyframes bmFlick { 50% { filter: brightness(.85); } }
+@keyframes bmScroll { to { background-position: 0 17px; } }
+@keyframes bmOut { 0% { opacity: 1; transform-origin: 100% 50%; } 100% { opacity: 0; filter: blur(2px); } }
+.dl-beam.out { transform-origin: 0 50%; }
+.dl-beam.out i { transition: transform .45s ease-in; transform: scaleY(0); }
+/* impact frame: negativo in bianco e nero per un istante */
+.duel-body.dl-negative { filter: grayscale(1) invert(1) contrast(3.5) !important; }
+.dl-bwframe { position: fixed; inset: 0; z-index: 35; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg at 50% 45%, rgba(0, 0, 0, .9) 0 2deg, transparent 2deg 9deg);
+  -webkit-mask-image: radial-gradient(circle at 50% 45%, transparent 25%, #000 70%); mask-image: radial-gradient(circle at 50% 45%, transparent 25%, #000 70%); }
+#duelView.gfx-low ~ .dl-beam { display: none; }
+/* raggio più pieno: largo già dalla partenza */
+.dl-beam .bm-out { clip-path: polygon(0 22%, 100% 0, 100% 100%, 0 78%); }
+.dl-beam .bm-core { clip-path: polygon(0 28%, 100% 5%, 100% 95%, 0 72%); }
+.dl-beam .bm-lines { clip-path: polygon(0 28%, 100% 5%, 100% 95%, 0 72%); }
