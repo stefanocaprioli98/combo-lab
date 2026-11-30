@@ -51,9 +51,10 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
   attivarla o attaccare; il motore chiede le scelte quando servono (bersagli, catene, zone, posizione).
 - Regole automatiche in base al formato del tuo deck: **Moderne** (Master Rule 5) o **Edison** (2010).
 - **Annulla** per tornare a prima dell'ultima mossa.
+- **Pausa** (⏸) per fermare la CPU durante le sue combo e guardare il campo con calma.
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario.
 - **Campi di battaglia** animati: Vulcano, Abisso, Foresta, Ghiacciaio, Tempesta, Cosmo, Deserto.
-- Opzione per far diventare lo sfondo l'illustrazione della **Magia Terreno** attiva (due metà unite da una linea di energia se ce ne sono due); quando lascia il campo si crepa e si frantuma come vetro.
+- Opzione per far diventare lo sfondo l'illustrazione della **Magia Terreno** attiva (due metà unite da una fascia di nuvole se ce ne sono due); quando lascia il campo si crepa e si frantuma come vetro.
 - Chi inizia: tu, l'avversario o **Roll the Dice**; animazioni e suoni (regolabili nelle impostazioni).
 - Avversario controllato dalla CPU: **Fermo**, **Facile**, **Normale** o **Difficile** (prova le mosse sul motore prima di sceglierle).
 

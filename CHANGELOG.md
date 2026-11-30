@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v57 — Duella: tasto Pausa e nuvole tra le due Magie Terreno
+- Nuovo tasto **Pausa** (⏸) in alto: ferma la CPU prima della sua mossa successiva, così puoi prenderti tutto
+  il tempo per guardare il campo e leggere le carte durante le sue combo. Al centro compare l'avviso
+  "In pausa"; toccandolo (o toccando ▶) la CPU riprende da dove si era fermata.
+- Regole moderne con due Magie Terreno: la linea di energia al centro è stata tolta; ora le due illustrazioni
+  sono unite da una fascia di **nuvole** dei due colori che scorrono in versi opposti, con un velo di colore che
+  sfuma una metà nell'altra.
+
 ### v56 — Duella: rottura della Magia Terreno rifatta e giunzione tra due Magie Terreno
 - La rottura ora avviene in due tempi: il vetro **si crepa** (primo colpo, poi un secondo colpo che allarga
   le crepe, con scossa e suono di incrinatura) e poi **si spacca lungo le crepe**; i pezzi cadono ruotando

@@ -1416,3 +1416,18 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dshatter.top { -webkit-mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); mask-image: linear-gradient(to bottom, #000 38%, transparent 58%); }
 .dshatter.bottom { -webkit-mask-image: linear-gradient(to top, #000 38%, transparent 58%); mask-image: linear-gradient(to top, #000 38%, transparent 58%); }
 .dshatter-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* tasto pausa (in alto) e avviso "In pausa" */
+.pause-btn { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel2); color: var(--text);
+  display: grid; place-items: center; padding: 0; cursor: pointer; }
+.pause-btn svg { width: 16px; height: 16px; fill: currentColor; }
+.pause-btn.on { background: var(--accent); color: var(--on-accent); border-color: transparent; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 60%, transparent); }
+.dpaused { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 19;
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px 8px 12px; border-radius: 20px; cursor: pointer;
+  background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid var(--accent); color: var(--text);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .55); animation: dPausePulse 2s ease-in-out infinite; }
+.dpaused svg { width: 22px; height: 22px; fill: var(--accent); flex: none; }
+.dpaused span { display: flex; flex-direction: column; text-align: left; line-height: 1.2; }
+.dpaused b { font-size: 14px; letter-spacing: .5px; text-transform: uppercase; }
+.dpaused small { font-size: 11px; color: var(--muted); }
+@keyframes dPausePulse { 50% { box-shadow: 0 6px 20px rgba(0, 0, 0, .55), 0 0 16px color-mix(in srgb, var(--accent) 45%, transparent); } }

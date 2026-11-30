@@ -349,6 +349,13 @@ function step(resumeSt) {
     if (D.replay && D.replay.length) { send(D.replay.shift()); continue; }
     if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.prevHand = new Map(); D.silent = true; }
     const isCpu = req.player !== D.me;
+    // pausa: la CPU si ferma prima della prossima mossa e riparte quando togli la pausa
+    if (isCpu && D.paused && !D.sim) {
+      const s2 = st, myD = D;
+      render();
+      D.onResume = () => { if (D === myD && !D.over) step(s2); };
+      return;
+    }
     if (isCpu && D.cfg.ai === 'hard' && !D.sim) {
       const cands = hardCandidates(req);
       if (cands && cands.length > 1) {
@@ -395,6 +402,36 @@ function afterCpuMove() {
   const pause = { slow: 2600, normal: 1500, fast: 700 }[D.cfg.speed || 'slow'] || 2600;
   const wait = Math.max(D.cfg.ai === 'off' ? 400 : pause, fxBusyUntil - performance.now() + pause * 0.6);
   setTimeout(() => { if (D === myD && !D.over) step(); }, wait);
+}
+/* tasto pausa: ferma la CPU per prendersi il tempo di guardare il campo */
+const PAUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
+const PLAY_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.2-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
+function pauseUI() {
+  const v = view();
+  if (!v) return;
+  const on = !!(D && D.paused && !D.over);
+  const b = v.querySelector('.pause-btn');
+  if (b) {
+    b.innerHTML = on ? PLAY_SVG : PAUSE_SVG;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-label', on ? 'Riprendi' : 'Pausa');
+    b.title = on ? 'Riprendi' : 'Pausa: ferma la CPU';
+  }
+  let p = v.querySelector('.dpaused');
+  if (!on) { if (p) p.remove(); return; }
+  if (!p) {
+    p = document.createElement('button');
+    p.className = 'dpaused'; p.dataset.do = 'pause';
+    p.innerHTML = `${PAUSE_SVG}<span><b>In pausa</b><small>La CPU è ferma · tocca qui per riprendere</small></span>`;
+    v.appendChild(p);
+  }
+}
+function togglePause() {
+  if (!D || D.over) return;
+  D.paused = !D.paused;
+  sfx('tap');
+  pauseUI();
+  if (!D.paused && D.onResume) { const f = D.onResume; D.onResume = null; f(); }
 }
 /* "la CPU sta pensando" (livello Difficile) */
 function cpuThinking(on) {
@@ -1090,6 +1127,7 @@ function render() {
   }
   D.shownLp = [...D.lp];
   playFx();
+  pauseUI();
 }
 
 /* ---------- versione per schermi larghi (PC) ---------- */
@@ -1906,6 +1944,7 @@ function ensureView() {
   v.innerHTML = `<header class="topbar">
       <button class="icon-btn" data-do="quit" aria-label="Esci dal duello">${icon('close')}</button>
       <div class="duel-status"></div>
+      <button class="pause-btn" data-do="pause" aria-label="Pausa" title="Pausa: ferma la CPU">${PAUSE_SVG}</button>
       <button class="undo-btn" data-do="undo" aria-label="Annulla l'ultima mossa" title="Annulla l'ultima mossa">↶</button>
       <button class="chainmode" data-do="chainmode" aria-label="Quando chiedere le catene">${chainBtnHTML()}</button>
       <button class="icon-btn" data-do="log" aria-label="Cronologia">${icon('more')}</button>
@@ -1928,6 +1967,7 @@ function ensureView() {
       if (b.dataset.do === 'quit') return confirmQuit();
       if (b.dataset.do === 'log') return showLog();
       if (b.dataset.do === 'undo') return undo();
+      if (b.dataset.do === 'pause') return togglePause();
       if (b.dataset.do === 'chainmode') {
         const order = ['auto', 'always', 'never'];
         settings.chainMode = order[(order.indexOf(chainMode()) + 1) % 3];

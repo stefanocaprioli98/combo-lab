@@ -577,43 +577,49 @@ export function showFieldArt(view, layers, still) {
   resize();
   // due Magie Terreno: nebbiolina e linea di energia dove le illustrazioni si fondono
   const seamTop = sets.find(S => S.region === 'top'), seamBot = sets.find(S => S.region === 'bottom');
-  const seam = seamTop && seamBot ? {
-    puffs: Array.from({ length: 18 }, (_, i) => ({ x: R(-0.2, 1.2), dy: R(-0.045, 0.045), r: R(0.12, 0.24), sp: R(0.006, 0.02) * (Math.random() < 0.5 ? -1 : 1), ph: R(0, 6), top: i % 2 === 0 })),
-    sparks: Array.from({ length: 10 }, () => ({ x: R(0, 1), sp: R(0.08, 0.22) * (Math.random() < 0.5 ? -1 : 1), ph: R(0, 6) }))
-  } : null;
+  // nuvole pre-disegnate una volta sola (poi si spostano soltanto: leggero anche su iPhone)
+  const cloudSprite = color => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 130;
+    const x = c.getContext('2d');
+    const n = 6 + Math.floor(R(0, 3));
+    for (let k = 0; k < n; k++) {
+      const bx = 50 + (k / (n - 1)) * 220 + R(-15, 15), by = 70 + R(-14, 10) - Math.sin((k / (n - 1)) * Math.PI) * 14, br = R(30, 52);
+      const g = x.createRadialGradient(bx, by, 0, bx, by, br);
+      g.addColorStop(0, color.replace('A', '.75')); g.addColorStop(0.55, color.replace('A', '.35')); g.addColorStop(1, color.replace('A', '0'));
+      x.fillStyle = g; x.beginPath(); x.arc(bx, by, br, 0, 7); x.fill();
+      const h = x.createRadialGradient(bx - br * 0.2, by - br * 0.25, 0, bx - br * 0.2, by - br * 0.25, br * 0.6);
+      h.addColorStop(0, 'rgba(255, 255, 255, .3)'); h.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      x.fillStyle = h; x.beginPath(); x.arc(bx - br * 0.2, by - br * 0.25, br * 0.6, 0, 7); x.fill();
+    }
+    return c;
+  };
+  const seam = seamTop && seamBot ? (() => {
+    const sp = [0, 1, 2].map(() => cloudSprite(seamTop.fx.ring)).concat([0, 1, 2].map(() => cloudSprite(seamBot.fx.ring)));
+    return {
+      clouds: Array.from({ length: 12 }, (_, k) => {
+        const top = k % 2 === 0;
+        return { img: sp[(top ? 0 : 3) + (k % 3)], top, x: R(-0.3, 1.1), dy: top ? R(-0.06, 0.005) : R(-0.005, 0.06),
+          w: R(0.45, 0.8), sp: R(0.008, 0.022) * (top ? 1 : -1), ph: R(0, 6) };
+      })
+    };
+  })() : null;
   const drawSeam = (t, dt) => {
     const yc = H * 0.5, cTop = seamTop.fx.ring, cBot = seamBot.fx.ring;
-    for (const p of seam.puffs) {                      // nuvolette che scorrono lungo la giunzione
-      p.x += p.sp * dt;
-      if (p.x > 1.3) p.x = -0.3; else if (p.x < -0.3) p.x = 1.3;
-      const x = p.x * W, y = yc + (p.dy + Math.sin(t * 0.6 + p.ph) * 0.012) * H, r = p.r * Math.min(W, H) * 0.9;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      const c = p.top ? cTop : cBot, a = 0.16 + 0.06 * Math.sin(t * 0.8 + p.ph);
-      g.addColorStop(0, c.replace('A', a.toFixed(3))); g.addColorStop(0.5, c.replace('A', (a * 0.4).toFixed(3))); g.addColorStop(1, c.replace('A', '0'));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.38, 0, 0, 7); ctx.fill();
+    // velo di colore che sfuma una metà nell'altra
+    const band = ctx.createLinearGradient(0, yc - H * 0.1, 0, yc + H * 0.1);
+    band.addColorStop(0, cTop.replace('A', '0')); band.addColorStop(0.4, cTop.replace('A', '.1'));
+    band.addColorStop(0.6, cBot.replace('A', '.1')); band.addColorStop(1, cBot.replace('A', '0'));
+    ctx.fillStyle = band; ctx.fillRect(0, yc - H * 0.1, W, H * 0.2);
+    // nuvole che scorrono in versi opposti (quelle della tua metà verso sinistra, le altre verso destra)
+    for (const c of seam.clouds) {
+      c.x += c.sp * dt;
+      if (c.x > 1.15) c.x = -0.3 - c.w; else if (c.x < -0.3 - c.w) c.x = 1.15;
+      const w = c.w * W, h = w * 0.4;
+      const y = yc + (c.dy + Math.sin(t * 0.5 + c.ph) * 0.008) * H - h / 2;
+      ctx.globalAlpha = 0.8 + 0.2 * Math.sin(t * 0.7 + c.ph);
+      ctx.drawImage(c.img, c.x * W, y, w, h);
     }
-    // linea ondulata a due colori: sopra il colore della Magia avversaria, sotto la tua
-    const wave = (off, amp) => {
-      ctx.beginPath();
-      for (let x = -10; x <= W + 10; x += 12) {
-        const y = yc + off + Math.sin(x * 0.018 + t * 1.4) * amp + Math.sin(x * 0.041 - t * 0.9) * amp * 0.5;
-        x < 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
-    };
-    const pulse = 0.55 + 0.25 * Math.sin(t * 2.1);
-    ctx.lineCap = 'round';
-    wave(-1.5, 4); ctx.strokeStyle = cTop.replace('A', (0.22 * pulse).toFixed(3)); ctx.lineWidth = 9; ctx.stroke();
-    ctx.strokeStyle = cTop.replace('A', (0.85 * pulse).toFixed(3)); ctx.lineWidth = 1.4; ctx.stroke();
-    wave(1.5, -4); ctx.strokeStyle = cBot.replace('A', (0.22 * pulse).toFixed(3)); ctx.lineWidth = 9; ctx.stroke();
-    ctx.strokeStyle = cBot.replace('A', (0.85 * pulse).toFixed(3)); ctx.lineWidth = 1.4; ctx.stroke();
-    // scintille che corrono lungo la linea
-    for (const s of seam.sparks) {
-      s.x += s.sp * dt; if (s.x > 1.05) s.x = -0.05; else if (s.x < -0.05) s.x = 1.05;
-      const x = s.x * W, y = yc + Math.sin(x * 0.018 + t * 1.4) * 2;
-      const a = 0.5 + 0.5 * Math.sin(t * 5 + s.ph);
-      glow(ctx, x, y, 10, `rgba(255, 255, 255, ${(0.35 * a).toFixed(3)})`);
-      ctx.fillStyle = `rgba(255, 255, 255, ${(0.9 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(x, y, 1.3, 0, 7); ctx.fill();
-    }
+    ctx.globalAlpha = 1;
   };
   let last = performance.now();
   const frame = now => {
