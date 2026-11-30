@@ -113,15 +113,22 @@ function idByName(name) {
 }
 /* converte i codici del deck in quelli del motore; restituisce anche i nomi delle carte non trovate */
 function resolveDeck(deck) {
-  const missing = [];
-  const cards = deck.cards.map(code => {
-    if (info(code)) return code;
-    const names = [].concat((deck.names && deck.names[code]) || []);
-    for (const n of names) { const id = idByName(n); if (id) { imgId.set(+id, +code); return id; } }
-    missing.push(names[0] || `#${code}`);
-    return code;
-  });
-  return { cards, missing };
+  const missing = [], map = new Map();
+  const conv = code => {
+    if (map.has(code)) return map.get(code);
+    let out = code;
+    if (!info(code)) {
+      const names = [].concat((deck.names && deck.names[code]) || []);
+      out = 0;
+      for (const n of names) { const id = idByName(n); if (id) { imgId.set(+id, +code); out = id; break; } }
+      if (!out) { missing.push(names[0] || `#${code}`); out = code; }
+    }
+    map.set(code, out);
+    return out;
+  };
+  const cards = deck.cards.map(conv);
+  const hand = (deck.hand || []).map(conv);
+  return { cards, missing: [...new Set(missing)], hand };
 }
 
 /* dati di una carta dal database (con nome, testo e stringhe degli effetti) */
@@ -286,6 +293,16 @@ function createDuel(cfg, first, setup) {
         (isExtraType(c.data.type) ? extra : main).push(c.data.code);
       }
       shuffle(main);
+      const wanted = (p === me ? cfg.mine.hand : cfg.opp.hand) || [];
+      if (wanted.length) {
+        const top = [];
+        for (const code of wanted.slice(0, 5)) {
+          const i = main.indexOf(+code);
+          if (i >= 0) top.push(main.splice(i, 1)[0]);
+        }
+        // l'ultima carta aggiunta è quella in cima al Deck: le scelte vanno in fondo all'elenco
+        main.push(...top.reverse());
+      }
       orders[p] = { main, extra };
     }
     for (const code of main) core.duelNewCard(h, { team: p, duelist: 0, code, controller: p, location: L.DECK, sequence: 0, position: 8 });
@@ -2053,7 +2070,7 @@ async function start(cfg) {
   try {
     await loadData(progress);
     const rm = resolveDeck(cfg.mine), ro = resolveDeck(cfg.opp);
-    cfg = Object.assign({}, cfg, { mine: Object.assign({}, cfg.mine, { cards: rm.cards }), opp: Object.assign({}, cfg.opp, { cards: ro.cards }) });
+    cfg = Object.assign({}, cfg, { mine: Object.assign({}, cfg.mine, { cards: rm.cards, hand: rm.hand }), opp: Object.assign({}, cfg.opp, { cards: ro.cards, hand: ro.hand }) });
     const miss = [...new Set([...rm.missing, ...ro.missing])];
     if (miss.length) toast(`Carte non ancora disponibili nel motore: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}`);
     progress('Preparo gli effetti delle carte…');

@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v48 — Duella: Modalità Test (scegli le mani)
+- Nella schermata di inizio, **Modalità: Normale / 🧪 Test**. In Test, prima del duello si scelgono fino a 5
+  carte della **tua mano iniziale** e fino a 5 di quella **dell'avversario**, prese dai rispettivi Main Deck
+  (con le copie rimaste); quelle non scelte vengono pescate a caso.
+- Le carte scelte vengono messe in cima al Deck, quindi il resto della partita (pescate, Annulla) funziona normalmente.
+
 ### v47 — Duella: immagini delle carte nuove
 - Le carte appena uscite (es. Angelechy Endgame Problem), che il motore conosce con un numero provvisorio
   "pre-release", ora mostrano l'artwork: per l'immagine si usa il numero ufficiale della carta del deck.

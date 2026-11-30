@@ -618,6 +618,55 @@ const ARENAS = {
     bg: 'radial-gradient(circle at 82% 7%, rgba(255, 225, 150, .55), transparent 16%), radial-gradient(ellipse 120% 50% at 50% 110%, rgba(200, 120, 40, .45), transparent 60%), linear-gradient(180deg, #2a1a0a, #4a2e12 55%, #6b4518)' }
 };
 
+/* Modalità Test: scelta delle carte della mano iniziale (tua e dell'avversario) */
+function pickTestHands(mine, opp) {
+  return new Promise(resolve => {
+    const pools = { mine: (mine.main || []).filter(e => e.qty > 0), opp: (opp.main || []).filter(e => e.qty > 0) };
+    const chosen = { mine: [], opp: [] };
+    let side = 'mine';
+    const cardOf = (s, id) => pools[s].find(e => +e.card.id === +id).card;
+    openSheet(`<h2>🧪 Modalità Test</h2>
+      <p class="muted small" style="margin-top:0">Scegli le carte della mano iniziale (fino a 5). Quelle che non scegli vengono pescate a caso.</p>
+      <div class="seg" id="thSide"><button data-s="mine" class="on"></button><button data-s="opp"></button></div>
+      <div class="th-hand" id="thHand"></div>
+      <div class="th-grid" id="thGrid"></div>
+      <div class="row-btns"><button class="btn" id="thClear">Svuota</button><button class="btn primary" id="thGo">Inizia il duello</button></div>`,
+      { tall: true, onClose: () => resolve(null) });
+    const draw = () => {
+      const [b1, b2] = $('#thSide').children;
+      b1.textContent = `La tua mano (${chosen.mine.length}/5)`;
+      b2.textContent = `Avversario (${chosen.opp.length}/5)`;
+      [b1, b2].forEach(b => b.classList.toggle('on', b.dataset.s === side));
+      const list = chosen[side];
+      $('#thHand').innerHTML = Array.from({ length: 5 }, (_, i) => list[i]
+        ? `<button class="th-slot full" data-i="${i}"><img src="${esc(cardOf(side, list[i]).small)}" alt=""><span>✕</span></button>`
+        : `<div class="th-slot">${i + 1}</div>`).join('');
+      $('#thGrid').innerHTML = pools[side].map(e => {
+        const used = list.filter(id => +id === +e.card.id).length;
+        const left = e.qty - used;
+        return `<button class="th-card${left ? '' : ' none'}" data-id="${e.card.id}"${left && list.length < 5 ? '' : ' disabled'}>
+          <img src="${esc(e.card.small)}" alt="" loading="lazy"><em>${left}/${e.qty}</em><span>${esc(e.card.name)}</span></button>`;
+      }).join('');
+    };
+    $('#thSide').onclick = e => { const b = e.target.closest('button'); if (b) { side = b.dataset.s; draw(); } };
+    $('#thGrid').onclick = e => {
+      const b = e.target.closest('.th-card');
+      if (!b || b.disabled || chosen[side].length >= 5) return;
+      chosen[side].push(+b.dataset.id);
+      draw();
+    };
+    $('#thHand').onclick = e => {
+      const b = e.target.closest('.th-slot.full');
+      if (!b) return;
+      chosen[side].splice(+b.dataset.i, 1);
+      draw();
+    };
+    $('#thClear').onclick = () => { chosen[side] = []; draw(); };
+    $('#thGo').onclick = () => { dismissSheet(); resolve(chosen); };
+    draw();
+  });
+}
+
 /* le regole del duello seguono il formato del tuo deck */
 function rulesNote(mine, opp) {
   const ed = fmtOf(mine) === 'edison';
@@ -666,6 +715,8 @@ function renderDuelSetup() {
       ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
       <label class="lbl">Chi inizia</label>
       ${seg('duelFirst', 'f', [['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']], ds.first || 'me')}
+      <label class="lbl">Modalità</label>
+      ${seg('duelMode', 'md', [['normal', 'Normale'], ['test', '🧪 Test: scegli le mani']], ds.mode || 'normal')}
       <label class="lbl">Pescata nella Draw Phase</label>
       ${seg('duelDraw', 'dr', [['manual', '👆 Tocca per pescare'], ['auto', 'Automatica']], settings.manualDraw === false ? 'auto' : 'manual')}
       <label class="lbl">Risposte in catena</label>
@@ -698,6 +749,13 @@ function renderDuelSetup() {
   };
   const showChainInfo = () => { $('#duelChainInfo').textContent = CHAIN_INFO[$('#duelChain .on') ? $('#duelChain .on').dataset.cm : 'auto']; };
   showChainInfo();
+  $('#duelMode').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...$('#duelMode').children].forEach(x => x.classList.toggle('on', x === b));
+    settings.duel = Object.assign({}, settings.duel, { mode: b.dataset.md });
+    saveJSON(KEY_SETTINGS, settings);
+  };
   $('#duelDraw').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -760,11 +818,19 @@ function renderDuelSetup() {
     settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
-    btn.disabled = true;
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
+    const testMode = $('#duelMode .on') && $('#duelMode .on').dataset.md === 'test';
+    settings.duel.mode = testMode ? 'test' : 'normal';
+    saveJSON(KEY_SETTINGS, settings);
+    let hands = { mine: [], opp: [] };
+    if (testMode) {
+      hands = await pickTestHands(mine, opp);
+      if (!hands) return;
+    }
+    btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp) }, first: firstSel, ai, speed, arena, rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ test: testMode, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp }, first: firstSel, ai, speed, arena, rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');
