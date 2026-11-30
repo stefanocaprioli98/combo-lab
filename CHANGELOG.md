@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v63 — Deck: tieni premuto su una carta per leggerla
+- Nella ricerca delle carte, **tenendo premuto** su una carta (su computer: tasto destro) si apre sopra la ricerca
+  con immagine grande, tipo, statistiche, limitazioni della banlist ed effetto completo.
+- Da lì puoi premere **Aggiungi** (mostra quante copie hai già nel deck e resta aperta, così puoi aggiungerne
+  altre) oppure **Chiudi** per tornare ai risultati. Il tocco normale aggiunge la carta come prima.
+- Il tocco lungo non apre più il menu di sistema dell'immagine (salva/condividi) su iPhone.
+
 ### v62 — Deck: ricerca carte con i filtri
 - Nella ricerca delle carte (Yu-Gi-Oh!) c'è il nuovo tasto **Filtri**: Tutte / Mostri / Magie / Trappole e poi,
   per i mostri, tipo di mostro (Normale, Effetto, Rituale, Fusione, Synchro, Xyz, Link, Pendulum), Attributo,

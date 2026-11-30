@@ -445,7 +445,40 @@ function openSearch(title, onPick, opts = {}) {
   if (ygo && filtersActive(F)) runSearch();
   q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });
   if (opts.initialQuery) { q.value = opts.initialQuery; q.dispatchEvent(new Event('input')); }
+  // tenendo premuto su una carta si apre per leggerne l'effetto (su computer: tasto destro)
+  let lpTimer = null, lpFired = false, lpXY = null;
+  const peekAt = b => {
+    const c = shown[+b.dataset.i];
+    if (!c) return;
+    lpFired = true;
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch { /* niente vibrazione */ } }
+    openCardPeek(c, {
+      countFn: opts.badge ? () => opts.badge(c) : null,
+      addLabel: opts.keepOpen ? 'Aggiungi' : 'Scegli',
+      onAdd: () => { onPick(c); if (opts.keepOpen) draw(); }
+    });
+  };
+  out.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.result');
+    if (!b || e.button > 0) return;
+    lpFired = false; lpXY = [e.clientX, e.clientY];
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(() => peekAt(b), 450);
+  });
+  out.addEventListener('pointermove', e => {
+    if (lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) { clearTimeout(lpTimer); lpXY = null; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => out.addEventListener(ev, () => { clearTimeout(lpTimer); lpXY = null; }));
+  out.addEventListener('scroll', () => clearTimeout(lpTimer), { passive: true });
+  out.addEventListener('contextmenu', e => {
+    const b = e.target.closest('.result');
+    if (!b) return;
+    e.preventDefault();
+    clearTimeout(lpTimer);
+    if (!lpFired) peekAt(b);
+  });
   out.addEventListener('click', async e => {
+    if (lpFired) { lpFired = false; e.preventDefault(); return; }   // il tocco lungo non aggiunge la carta
     if (e.target.closest('#sfMore')) {
       const my = token, btn = e.target.closest('#sfMore');
       btn.disabled = true; btn.textContent = 'Carico…';
@@ -1712,6 +1745,37 @@ function cardHeadHTML(c) {
         ${stats ? `<p class="meta">${esc(stats)}</p>` : ''}
       </div>
     </div>`;
+}
+
+/* carta aperta sopra la ricerca (tocco lungo): immagine grande ed effetto, poi Aggiungi o Chiudi */
+function openCardPeek(c, o = {}) {
+  document.querySelectorAll('.cpeek').forEach(x => x.remove());
+  const el = document.createElement('div');
+  el.className = 'cpeek';
+  const ban = c.game === 'mtg' ? '' : banLineHTML(c.id, c);
+  el.innerHTML = `<div class="cpeek-box" role="dialog" aria-label="${esc(c.name)}">
+      <button class="cpeek-x" aria-label="Chiudi">${icon('close')}</button>
+      ${cardHeadHTML(c)}${ban}
+      ${c.desc ? `<div class="desc">${esc(c.desc)}</div>` : ''}
+      <div class="row-btns">
+        <button class="btn" data-pk="close">Chiudi</button>
+        ${o.onAdd ? `<button class="btn primary" data-pk="add">${icon('plus')} ${esc(o.addLabel || 'Aggiungi')}<small class="pk-n"></small></button>` : ''}
+      </div>
+    </div>`;
+  document.body.appendChild(el);
+  const showN = () => { const n = o.countFn ? o.countFn() : 0; const sm = el.querySelector('.pk-n'); if (sm) sm.textContent = n ? ` (nel deck: ${n})` : ''; };
+  showN();
+  requestAnimationFrame(() => el.classList.add('open'));
+  const close = () => { el.classList.remove('open'); setTimeout(() => el.remove(), 180); };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-pk], .cpeek-x');
+    if (b && b.dataset.pk === 'add') {
+      o.onAdd();
+      showN();                               // aggiorna il numero di copie senza chiudere
+      return;
+    }
+    if (b || e.target === el) close();
+  });
 }
 
 /* ---------- Anteprima al passaggio del mouse (solo computer) ---------- */
