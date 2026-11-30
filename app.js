@@ -712,6 +712,18 @@ function playSfx(name) {
     case 'hit':
       tone(140, 0, 0.42, { type: 'square', to: 45, gain: 0.16 }); noise(0, 0.3, { filter: 'lowpass', freq: 900, to: 200, gain: 0.32 });
       break;
+    case 'charge':   // energia che si accumula prima del colpo finale
+      tone(110, 0, 1.6, { type: 'sawtooth', to: 440, gain: 0.08, attack: 0.4 });
+      tone(220, 0.1, 1.5, { type: 'triangle', to: 880, gain: 0.07, attack: 0.5 });
+      noise(0, 1.7, { freq: 300, to: 5000, q: 1.2, gain: 0.12, attack: 0.9 });
+      break;
+    case 'lethal':   // colpo finale: botto profondo, esplosione e un'eco che squilla
+      tone(70, 0, 1.1, { type: 'sine', to: 30, gain: 0.45, attack: 0.004 });
+      tone(140, 0, 0.6, { type: 'square', to: 40, gain: 0.18 });
+      noise(0, 1.2, { filter: 'lowpass', freq: 2400, to: 120, gain: 0.5, attack: 0.004 });
+      noise(0.05, 0.9, { filter: 'highpass', freq: 3000, to: 8000, gain: 0.12 });
+      tone(1320, 0.1, 1.2, { type: 'sine', gain: 0.06 }); tone(1980, 0.12, 1.1, { type: 'sine', gain: 0.04 });
+      break;
     case 'tick':     // scatto del contatore dei Life Points
       tone(1900, 0, 0.025, { type: 'square', gain: 0.025, attack: 0.001 });
       break;

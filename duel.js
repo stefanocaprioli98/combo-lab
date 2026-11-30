@@ -498,7 +498,8 @@ function onMsg(m) {
       if (m.card.controller !== D.me) D.oppEvent = true;
       log(m.target ? 'Attacco a un mostro' : 'Attacco diretto');
       D.fx.push({ kind: 'attack', key: keyOf(m.card.controller, m.card.location, m.card.sequence),
-        tkey: m.target ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null, attacker: m.card.controller });
+        tkey: m.target ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null, attacker: m.card.controller,
+        lethal: predictLethal(m) });
       break;
     case 31: // CONFIRM_CARDS: carte rivelate
       if (m.player === D.me && m.cards.some(c => c.controller !== D.me)) {
@@ -1267,7 +1268,10 @@ function playFx() {
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'negate') cur += 1900;
     else if (fx.kind === 'move') { cur += 110; moved = true; }
-    else if (fx.kind === 'attack') { cur += ATK_T.hit + 550; battle = true; }   // distruzione e danni arrivano dopo l'impatto
+    else if (fx.kind === 'attack') {
+      fx.lethal = fx.lethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
+      cur += (fx.lethal ? LETHAL_T.hit + 700 : ATK_T.hit + 550); battle = true;
+    }   // distruzione e danni arrivano dopo l'impatto
     // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
     else if (fx.kind === 'hit' || fx.kind === 'heal') cur += battle ? 1500 : 700;
     else if (fx.kind !== 'sound') cur += 60;
@@ -1424,6 +1428,8 @@ function hiddenFor(lp) {
    2) carica all'indietro; 3) scatta in avanti lasciando una scia; 4) impatto: lampo, onda d'urto,
    scintille, il bersaglio trema e il campo sobbalza; 5) torna lentamente al suo posto */
 const ATK_T = { lift: 420, wind: 700, hit: 900, total: 1900 };
+// colpo finale (l'attacco porta i Life Points a 0): tutto più lento e più grande
+const LETHAL_T = { lift: 1100, wind: 1900, hit: 2150, total: 3600 };
 function attackAnim(el, fx) {
   const v = view();
   let tgt = fx.tkey && v.querySelector(`.dc[data-k="${fx.tkey}"]`);
@@ -1446,15 +1452,16 @@ function attackAnim(el, fx) {
   ang = ((ang + 540) % 360) - 180;
   ang = Math.max(-60, Math.min(60, ang));
   const reach = direct ? 0.78 : 0.74;   // contro un mostro arriva quasi a toccarlo
-  const T = ATK_T, at = ms => ms / T.total;
+  const lethal = !!fx.lethal;
+  const T = lethal ? LETHAL_T : ATK_T, at = ms => ms / T.total;
   const glowA = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
-  const glowB = '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
+  const glowB = lethal ? '0 0 0 3px #ffd27a, 0 0 50px 20px rgba(255, 120, 40, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
   const pose = (k, sc) => `translate(${dx * k}px, ${dy * k}px) rotate(${ang}deg) scale(${sc})`;
   el.style.zIndex = 8;
   const anim = el.animate([
     { transform: 'none', boxShadow: 'none', easing: 'cubic-bezier(.2, .8, .3, 1)' },
-    { transform: pose(0, 1.24), boxShadow: glowA, offset: at(T.lift), easing: 'ease-in-out' },
-    { transform: pose(-0.09, 1.28), boxShadow: glowB, offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
+    { transform: pose(0, lethal ? 1.36 : 1.24), boxShadow: glowA, offset: at(T.lift), easing: 'ease-in-out' },
+    { transform: pose(lethal ? -0.14 : -0.09, lethal ? 1.42 : 1.28), boxShadow: glowB, offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
     { transform: pose(reach, 1.16), boxShadow: glowB, offset: at(T.hit), easing: 'ease-out' },
     { transform: pose(reach - 0.12, 1.2), boxShadow: glowA, offset: at(T.hit + 160), easing: 'ease-in-out' },
     { transform: pose(reach - 0.1, 1.2), boxShadow: glowA, offset: at(T.hit + 380), easing: 'cubic-bezier(.4, 0, .2, 1)' },
@@ -1462,6 +1469,8 @@ function attackAnim(el, fx) {
   ], { duration: T.total });
   const done = () => { el.style.zIndex = ''; };
   anim.onfinish = done; anim.oncancel = done;
+
+  if (lethal) lethalIntro(v, el, a, b, T);
 
   // traccia che punta il bersaglio
   const aim = document.createElement('div');
@@ -1476,14 +1485,15 @@ function attackAnim(el, fx) {
   // scia durante lo scatto: copie sbiadite che seguono il mostro
   setTimeout(() => {
     if (!el.isConnected) return;
-    for (let g = 1; g <= 4; g++) {
+    const NG = lethal ? 8 : 4;
+    for (let g = 1; g <= NG; g++) {
       const ghost = el.cloneNode(true);
       ghost.classList.add('datk-ghost');
       ghost.removeAttribute('data-k');
       Object.assign(ghost.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', margin: 0 });
       document.body.appendChild(ghost);
       const dly = g * 28;
-      ghost.animate([{ transform: pose(-0.09, 1.28), opacity: 0 }, { transform: pose(reach * 0.5, 1.22), opacity: 0.45 - g * 0.08, offset: 0.4 }, { transform: pose(reach, 1.16), opacity: 0 }],
+      ghost.animate([{ transform: pose(-0.09, 1.28), opacity: 0 }, { transform: pose(reach * 0.5, 1.22), opacity: Math.max(0.08, 0.5 - g * (lethal ? 0.05 : 0.08)), offset: 0.4 }, { transform: pose(reach, 1.16), opacity: 0 }],
         { duration: T.hit - T.wind + 60, delay: dly, easing: 'cubic-bezier(.55, 0, 1, .6)', fill: 'both' });
       setTimeout(() => ghost.remove(), T.hit - T.wind + 140 + dly);
     }
@@ -1494,23 +1504,75 @@ function attackAnim(el, fx) {
     if (!direct && !tgt.isConnected) return;
     const ix = direct ? bx : ax + dx * (reach + 0.12), iy = direct ? by : ay + dy * (reach + 0.12);
     const burst = document.createElement('div');
-    burst.className = 'datk-burst' + (direct ? ' direct' : '');
+    burst.className = 'datk-burst' + (direct ? ' direct' : '') + (lethal ? ' lethal' : '');
     burst.style.left = ix + 'px'; burst.style.top = iy + 'px';
-    burst.innerHTML = '<i class="f"></i><i class="r"></i><i class="r r2"></i>' +
-      Array.from({ length: 12 }, (_, k) => `<b style="--a:${(k / 12) * 360 + Math.random() * 20}deg;--d:${60 + Math.random() * 60}px"></b>`).join('');
+    const NS = lethal ? 28 : 12;
+    burst.innerHTML = '<i class="f"></i><i class="r"></i><i class="r r2"></i>' + (lethal ? '<i class="r r3"></i>' : '') +
+      Array.from({ length: NS }, (_, k) => `<b style="--a:${(k / NS) * 360 + Math.random() * 20}deg;--d:${(lethal ? 120 : 60) + Math.random() * (lethal ? 160 : 60)}px"></b>`).join('');
     document.body.appendChild(burst);
-    setTimeout(() => burst.remove(), 900);
+    setTimeout(() => burst.remove(), lethal ? 1500 : 900);
+    if (lethal) lethalImpact(v);
     if (!direct) {
       tgt.animate([{ transform: 'none', filter: 'none' }, { transform: `translate(${dx > 0 ? 7 : -7}px, ${dy > 0 ? 6 : -6}px) rotate(${dx > 0 ? 4 : -4}deg)`, filter: 'brightness(2.2) saturate(.6)', offset: 0.12 },
         { transform: 'translate(-4px, 2px) rotate(-2deg)', filter: 'brightness(1.4)', offset: 0.3 }, { transform: 'translate(3px, -1px)', offset: 0.5 }, { transform: 'translate(-1px, 0)', offset: 0.7 }, { transform: 'none', filter: 'none' }],
         { duration: 560, easing: 'ease-out' });
     } else if (lpEl) pulse(lpEl, 'fx-hit', 700);
     const body = v.querySelector('.duel-body');
-    const amp = direct ? 9 : 6;
+    const amp = lethal ? 18 : direct ? 9 : 6;
     if (body) body.animate([{ transform: 'none' }, { transform: `translate(${amp}px, ${-amp * 0.6}px)` }, { transform: `translate(${-amp * 0.8}px, ${amp * 0.5}px)` },
-      { transform: `translate(${amp * 0.5}px, ${amp * 0.3}px)` }, { transform: `translate(${-amp * 0.2}px, 0)` }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
-    sfx('hit');
+      { transform: `translate(${amp * 0.6}px, ${amp * 0.4}px)` }, { transform: `translate(${-amp * 0.4}px, ${-amp * 0.2}px)` }, { transform: `translate(${amp * 0.2}px, 0)` }, { transform: 'none' }],
+      { duration: lethal ? 800 : 380, easing: 'ease-out' });
+    sfx(lethal ? 'lethal' : 'hit');
   }, T.hit);
+}
+
+/* l'attacco appena dichiarato porterà i Life Points a 0? (ATK attuali sul tavolo; se poi
+   un effetto cambia le cose, la conferma arriva comunque dal danno a 0 nella stessa sequenza) */
+function predictLethal(m) {
+  try {
+    const S = D.state, ap = m.card.controller, dp = 1 - ap;
+    const a = S && S[ap] && S[ap].m[m.card.sequence];
+    if (!a || a.attack == null || !(D.lp[dp] > 0)) return false;
+    if (!m.target) return a.attack >= D.lp[dp];
+    const t = S[m.target.controller] && S[m.target.controller].m[m.target.sequence];
+    if (!t || !(t.position & 0x1) || t.attack == null) return false;   // solo mostri in Attacco scoperti
+    return a.attack > t.attack && a.attack - t.attack >= D.lp[dp];
+  } catch { return false; }
+}
+/* colpo finale: lo schermo si scurisce, compare la scritta, il mostro si carica di energia
+   e durante lo scatto partono le linee di velocità verso il bersaglio */
+function lethalIntro(v, el, a, b, T) {
+  const ov = document.createElement('div');
+  ov.className = 'dlethal';
+  ov.innerHTML = '<div class="dl-vig"></div><div class="dl-bars"><i></i><i></i></div><div class="dl-word"><b>COLPO FINALE</b><small>FINAL ATTACK</small></div>';
+  v.appendChild(ov);
+  sfx('charge');
+  setTimeout(() => ov.classList.add('go'), T.wind - 150);           // la scritta esce prima dello scatto
+  setTimeout(() => ov.remove(), T.hit + 900);
+  // aura di energia intorno all'attaccante
+  const aura = document.createElement('div');
+  aura.className = 'dl-aura';
+  Object.assign(aura.style, { left: a.left + a.width / 2 + 'px', top: a.top + a.height / 2 + 'px', width: a.width * 2.4 + 'px', height: a.width * 2.4 + 'px' });
+  aura.innerHTML = '<i></i><i></i><i></i>';
+  document.body.appendChild(aura);
+  setTimeout(() => aura.classList.add('out'), T.wind);
+  setTimeout(() => aura.remove(), T.wind + 400);
+  // linee di velocità che convergono sul bersaglio
+  setTimeout(() => {
+    const sp = document.createElement('div');
+    sp.className = 'dl-speed';
+    sp.style.setProperty('--x', b.left + b.width / 2 + 'px');
+    sp.style.setProperty('--y', b.top + b.height / 2 + 'px');
+    document.body.appendChild(sp);
+    setTimeout(() => sp.remove(), T.hit - T.wind + 450);
+  }, T.wind - 60);
+}
+/* all'impatto del colpo finale: lampo bianco che vira al rosso su tutto lo schermo */
+function lethalImpact(v) {
+  const f = document.createElement('div');
+  f.className = 'dl-flash';
+  document.body.appendChild(f);
+  setTimeout(() => f.remove(), 1300);
 }
 
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1869,8 +1931,13 @@ function askAnnounce(req, onClose) {
 function finish() {
   if (!D.over) D.over = { winner: -1 };
   const won = D.over.winner === D.me;
-  setTimeout(() => sfx(D && D.over && D.over.winner < 0 ? 'phase' : won ? 'win' : 'lose'), 300);
   render();
+  const myD = D;
+  const wait = Math.max(0, fxBusyUntil - performance.now()) + (fxBusyUntil > performance.now() ? 900 : 0);
+  setTimeout(() => { if (D === myD) showEnd(won); }, wait);
+}
+function showEnd(won) {
+  setTimeout(() => sfx(D && D.over && D.over.winner < 0 ? 'phase' : won ? 'win' : 'lose'), 300);
   openSheet(`<div class="dend ${won ? 'won' : 'lost'}"><b>${D.over.winner < 0 ? 'Duello terminato' : won ? 'Hai vinto!' : 'Hai perso'}</b>
     <span>Turno ${D.turn} · LP ${D.lp[D.me]} contro ${D.lp[1 - D.me]}</span></div>
     <div class="row-btns"><button class="btn" data-do="exit">Esci</button><button class="btn primary" data-do="again">Rigioca</button></div>`);

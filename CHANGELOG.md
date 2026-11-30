@@ -7,6 +7,17 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v69 — Duella: animazione del Colpo Finale
+- Quando un attacco porta a 0 i Life Points di un giocatore (per esempio l'avversario ha 2000 LP e attacchi
+  direttamente con 2100 ATK) parte una sequenza speciale di circa 3,5 secondi:
+  bande nere da cinema e bordi rossi, scritta **COLPO FINALE** che entra con un lampo, il mostro si solleva
+  avvolto da anelli di energia (con un suono che sale), scatto con una lunga scia e linee di velocità che
+  convergono sul bersaglio, poi impatto enorme: lampo bianco che vira al rosso su tutto lo schermo, tre onde
+  d'urto, pioggia di scintille, scossone forte e un botto profondo.
+- Vale per gli attacchi diretti e per quelli contro un mostro in Attacco quando la differenza basta a chiudere
+  il duello; il Colpo Finale viene riconosciuto anche quando il danno a 0 arriva nella stessa sequenza.
+- La schermata "Hai vinto / Hai perso" aspetta la fine dell'animazione e del contatore dei Life Points.
+
 ### v68 — Duella: i Life Points scorrono come un contatore
 - Quando un giocatore perde o guadagna Life Points, il numero accanto al nome non cambia più di colpo:
   scorre fino al nuovo valore (da 0,7 a 1,5 secondi in base a quanto è grande la variazione), rallentando
