@@ -633,21 +633,41 @@ const ARENAS = {
 function pickTestHands(mine, opp) {
   return new Promise(resolve => {
     const pools = { mine: (mine.main || []).filter(e => e.qty > 0), opp: (opp.main || []).filter(e => e.qty > 0) };
-    const chosen = { mine: [], opp: [] };
+    // ultima mano scelta per ciascun deck: viene riproposta (solo carte ancora presenti nel deck)
+    const saved = settings.testHands || {};
+    const deckOf = { mine: 'mine:' + mine.id, opp: 'opp:' + opp.id };
+    const restore = s => {
+      const out = [];
+      for (const id of saved[deckOf[s]] || []) {
+        const e = pools[s].find(x => +x.card.id === +id);
+        if (e && out.filter(x => x === +id).length < e.qty && out.length < 5) out.push(+id);
+      }
+      return out;
+    };
+    const chosen = { mine: restore('mine'), opp: restore('opp') };
+    const remember = () => {
+      const th = Object.assign({}, settings.testHands || {});
+      th[deckOf.mine] = chosen.mine.slice();
+      th[deckOf.opp] = chosen.opp.slice();
+      settings.testHands = th;
+      saveJSON(KEY_SETTINGS, settings);
+    };
     let side = 'mine';
     const cardOf = (s, id) => pools[s].find(e => +e.card.id === +id).card;
     openSheet(`<h2>🧪 Modalità Test</h2>
-      <p class="muted small" style="margin-top:0">Scegli le carte della mano iniziale (fino a 5). Quelle che non scegli vengono pescate a caso.</p>
+      <p class="muted small" style="margin-top:0">Scegli le carte della mano iniziale (fino a 5). Quelle che non scegli vengono pescate a caso. Le mani restano salvate per ogni deck.</p>
       <div class="seg" id="thSide"><button data-s="mine" class="on"></button><button data-s="opp"></button></div>
       <div class="th-hand" id="thHand"></div>
       <div class="th-grid" id="thGrid"></div>
-      <div class="row-btns"><button class="btn" id="thClear">Svuota</button><button class="btn primary" id="thGo">Inizia il duello</button></div>`,
+      <div class="row-btns"><button class="btn" id="thClear">🧹 Pulisci</button><button class="btn primary" id="thGo">Inizia il duello</button></div>`,
       { tall: true, onClose: () => resolve(null) });
     const draw = () => {
       const [b1, b2] = $('#thSide').children;
       b1.textContent = `La tua mano (${chosen.mine.length}/5)`;
       b2.textContent = `Avversario (${chosen.opp.length}/5)`;
       [b1, b2].forEach(b => b.classList.toggle('on', b.dataset.s === side));
+      $('#thClear').textContent = side === 'mine' ? '🧹 Pulisci la tua mano' : '🧹 Pulisci mano avversario';
+      $('#thClear').disabled = !chosen[side].length;
       const list = chosen[side];
       $('#thHand').innerHTML = Array.from({ length: 5 }, (_, i) => list[i]
         ? `<button class="th-slot full" data-i="${i}"><img src="${esc(cardOf(side, list[i]).small)}" alt=""><span>✕</span></button>`
@@ -664,15 +684,17 @@ function pickTestHands(mine, opp) {
       const b = e.target.closest('.th-card');
       if (!b || b.disabled || chosen[side].length >= 5) return;
       chosen[side].push(+b.dataset.id);
+      remember();
       draw();
     };
     $('#thHand').onclick = e => {
       const b = e.target.closest('.th-slot.full');
       if (!b) return;
       chosen[side].splice(+b.dataset.i, 1);
+      remember();
       draw();
     };
-    $('#thClear').onclick = () => { chosen[side] = []; draw(); };
+    $('#thClear').onclick = () => { chosen[side] = []; remember(); draw(); };
     $('#thGo').onclick = () => { dismissSheet(); resolve(chosen); };
     draw();
   });

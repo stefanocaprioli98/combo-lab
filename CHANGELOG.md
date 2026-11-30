@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v58 — Duella: le mani della Modalità Test restano salvate
+- Le carte scelte in "Scegli le mani" vengono ricordate per ogni deck (la tua mano e quella dell'avversario
+  separatamente): alla volta successiva le ritrovi già pronte. Se nel frattempo hai tolto una carta dal deck,
+  quella non viene riproposta.
+- Il tasto "Svuota" diventa **🧹 Pulisci**: toglie in un colpo tutte le carte della mano che stai guardando
+  (la tua o quella dell'avversario).
+
 ### v57 — Duella: tasto Pausa e nuvole tra le due Magie Terreno
 - Nuovo tasto **Pausa** (⏸) in alto: ferma la CPU prima della sua mossa successiva, così puoi prenderti tutto
   il tempo per guardare il campo e leggere le carte durante le sue combo. Al centro compare l'avviso
