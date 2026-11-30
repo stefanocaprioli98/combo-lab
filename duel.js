@@ -475,7 +475,7 @@ function onMsg(m) {
     case 60: case 62: case 64:
       if (m.controller !== D.me) D.oppEvent = true;
       log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
-      D.fx.push({ kind: 'summon', key: keyOf(m.controller, m.location, m.sequence) });
+      D.fx.push({ kind: 'summon', key: keyOf(m.controller, m.location, m.sequence), code: m.code, how: m.type, mine: m.controller === D.me });
       break;
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
@@ -1425,6 +1425,7 @@ function playFx() {
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'negate') cur += 1900;
     else if (fx.kind === 'move') { cur += 110; moved = true; }
+    else if (fx.kind === 'summon' && gfxHigh()) cur += isBoss(fx.code) ? 1500 : 380;   // grafica Alta: c'è l'effetto da vedere
     else if (fx.kind === 'attack') {
       fx.lethal = fx.lethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
       cur += (fx.lethal ? LETHAL_T.hit + 700 : ATK_T.hit + 500); battle = true; battleMark = cur;
@@ -1457,6 +1458,7 @@ function playFx() {
       const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
       if (el && fx.kind === 'attack') return attackAnim(el, fx);
       if (el) pulse(el, 'fx-' + fx.kind, fx.kind === 'chain' ? 1500 : 900);
+      if (el && fx.kind === 'summon' && gfxHigh()) { summonFx(el, fx); if (isBoss(fx.code)) cutIn(fx); }
       if (fx.kind === 'chain') showChainCard(fx);
     }, delay);
   }
@@ -1628,7 +1630,7 @@ function attackAnim(el, fx) {
   const done = () => { el.style.zIndex = ''; };
   anim.onfinish = done; anim.oncancel = done;
 
-  if (lethal) lethalIntro(v, el, a, b, T);
+  if (lethal && GFX !== 'low') lethalIntro(v, el, a, b, T);
 
   // traccia che punta il bersaglio
   const aim = document.createElement('div');
@@ -1643,7 +1645,7 @@ function attackAnim(el, fx) {
   // scia durante lo scatto: copie sbiadite che seguono il mostro
   setTimeout(() => {
     if (!el.isConnected) return;
-    const NG = lethal ? 8 : 4;
+    const NG = GFX === 'low' ? 0 : lethal ? (GFX === 'high' ? 10 : 8) : (GFX === 'high' ? 5 : 4);
     for (let g = 1; g <= NG; g++) {
       const ghost = el.cloneNode(true);
       ghost.classList.add('datk-ghost');
@@ -1734,6 +1736,10 @@ function lethalImpact(v) {
 }
 
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* qualità grafica scelta prima del duello: 'high' | 'medium' | 'low' */
+let GFX = 'high';
+const gfxStill = () => reduceMotion() || GFX === 'low';   // sfondi fermi, niente effetti continui
+const gfxHigh = () => GFX === 'high' && !reduceMotion();
 /* la carta "vola" dal luogo di partenza a quello di arrivo */
 function fly(fx) {
   if (reduceMotion()) return;
@@ -1742,6 +1748,11 @@ function fly(fx) {
   const a = fx.rect, b = cardRect(toEl);
   if (!a.width || !b.width) return;
   const show = fx.code && !(hiddenFor(fx.from) && hiddenFor(fx.to));
+  const fromLoc = fx.from.location & 0x3ff, toLoc = fx.to.location & 0x3ff;
+  if (gfxHigh() && show && (fromLoc === L.MZONE || fromLoc === L.SZONE) && (toLoc === L.GRAVE || toLoc === L.REMOVED)) {
+    debris(fx, a, b, toLoc === L.REMOVED);
+    return;
+  }
   const el = document.createElement('div');
   el.className = 'dfly';
   el.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
@@ -1759,6 +1770,82 @@ function fly(fx) {
   ], { duration: 520, easing: 'cubic-bezier(.35, .1, .25, 1)' });
   const done = () => { el.remove(); if (isCell) toEl.style.visibility = ''; };
   anim.onfinish = done; anim.oncancel = done;
+}
+
+/* ---------- effetti della grafica Alta ---------- */
+const isBoss = code => {
+  const ci = info(code);
+  if (!ci) return false;
+  const t = ci.data.type;
+  return !!(t & T.MONSTER) && (isExtraType(t) || (t & T.RITUAL) !== 0 || ci.data.attack >= 2800);
+};
+/* effetto dell'evocazione in base al tipo di mostro */
+function summonFx(el, fx) {
+  const ci = info(fx.code);
+  const t = ci ? ci.data.type : 0;
+  const kind = t & T.SYNCHRO ? 'synchro' : t & T.XYZ ? 'xyz' : t & T.LINK ? 'link' : t & T.FUSION ? 'fusion' : t & T.RITUAL ? 'ritual'
+    : t & T.PENDULUM ? 'pendulum' : 'light';
+  const r = el.getBoundingClientRect();
+  const w = Math.max(40, r.width);
+  const box = document.createElement('div');
+  box.className = `sfx sfx-${kind}`;
+  Object.assign(box.style, { left: r.left + r.width / 2 + 'px', top: r.top + r.height / 2 + 'px' });
+  box.style.setProperty('--w', w + 'px');
+  let inner = '';
+  if (kind === 'synchro') inner = '<i class="beam"></i>' + [0, 1, 2].map(k => `<i class="ring" style="animation-delay:${k * 0.12}s"></i>`).join('');
+  else if (kind === 'xyz') inner = '<i class="gal"></i><i class="gal g2"></i>' + Array.from({ length: 10 }, (_, k) => `<b style="--a:${k * 36}deg;--d:${0.9 + Math.random() * 0.8}"></b>`).join('');
+  else if (kind === 'link') inner = '<i class="hex"></i>' + Array.from({ length: 8 }, (_, k) => `<b style="--a:${k * 45}deg"></b>`).join('');
+  else if (kind === 'fusion') inner = '<i class="vortex"></i><i class="vortex v2"></i>';
+  else if (kind === 'ritual') inner = '<i class="flame"></i>' + Array.from({ length: 12 }, (_, k) => `<b style="--a:${k * 30}deg;--dl:${(Math.random() * 0.3).toFixed(2)}s"></b>`).join('');
+  else inner = '<i class="pillar"></i><i class="ring"></i>' + (kind === 'pendulum' ? '<i class="arc"></i>' : '');
+  box.innerHTML = inner;
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 1500);
+}
+/* mostro importante: striscia con l'illustrazione che attraversa lo schermo (come in Master Duel) */
+function cutIn(fx) {
+  const ci = info(fx.code);
+  if (!ci) return;
+  const t = ci.data.type;
+  const col = t & T.SYNCHRO ? '#e8f4ff' : t & T.XYZ ? '#6a4cff' : t & T.LINK ? '#2ab4ff' : t & T.FUSION ? '#b45cff' : t & T.RITUAL ? '#4c8dff' : '#ffb84a';
+  const d = document.createElement('div');
+  d.className = 'dcutin' + (fx.mine ? '' : ' opp');
+  d.style.setProperty('--c', col);
+  d.innerHTML = `<div class="ci-strip"><div class="ci-art" style="background-image:url('${imgArt(fx.code)}')"></div><i class="ci-lines"></i></div>
+    <div class="ci-name"><small>${fx.how === 60 ? 'Evocazione Normale' : 'Evocazione Speciale'}</small><b>${esc(nameOf(fx.code))}</b><span>ATK ${ci.data.attack}${t & T.LINK ? '' : ' / DEF ' + ci.data.defense}</span></div>`;
+  view().appendChild(d);
+  sfx('cutin');
+  setTimeout(() => d.remove(), 1500);
+}
+/* carta che lascia il campo: si spezza in frammenti (con la sua immagine) che volano verso il Cimitero */
+function debris(fx, a, b, banish) {
+  const cols = 3, rows = 4, url = imgS(fx.code);
+  const bx = b.left + b.width / 2 - (a.left + a.width / 2), by = b.top + b.height / 2 - (a.top + a.height / 2);
+  const fw = a.width / cols, fh = a.height / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const f = document.createElement('div');
+    f.className = 'ddebris' + (banish ? ' ban' : '');
+    Object.assign(f.style, { left: a.left + c * fw + 'px', top: a.top + r * fh + 'px', width: fw + 'px', height: fh + 'px',
+      backgroundImage: `url("${url}")`, backgroundSize: `${a.width}px ${a.height}px`, backgroundPosition: `${-c * fw}px ${-r * fh}px` });
+    document.body.appendChild(f);
+    const ox = (c - (cols - 1) / 2) * fw * 1.6 + (Math.random() - 0.5) * 30, oy = (r - (rows - 1) / 2) * fh * 1.2 - 20 - Math.random() * 30;
+    const rot = (Math.random() - 0.5) * 360, dl = Math.random() * 90;
+    f.animate([
+      { transform: 'translate(0, 0) rotate(0) scale(1)', opacity: 1, filter: 'brightness(1.6)' },
+      { transform: `translate(${ox}px, ${oy}px) rotate(${rot * 0.4}deg) scale(.95)`, opacity: 1, filter: 'brightness(1.1)', offset: 0.35 },
+      { transform: `translate(${bx}px, ${by}px) rotate(${rot}deg) scale(.25)`, opacity: 0, filter: banish ? 'brightness(2) hue-rotate(180deg)' : 'brightness(.6)' }
+    ], { duration: 780 + Math.random() * 200, delay: dl, easing: 'cubic-bezier(.3, .6, .4, 1)', fill: 'both' });
+    setTimeout(() => f.remove(), 1100 + dl);
+  }
+  // lampo dove c'era la carta
+  const fl = document.createElement('div');
+  fl.className = 'ddebris-flash' + (banish ? ' ban' : '');
+  Object.assign(fl.style, { left: a.left + a.width / 2 + 'px', top: a.top + a.height / 2 + 'px' });
+  fl.style.setProperty('--w', a.width + 'px');
+  document.body.appendChild(fl);
+  setTimeout(() => fl.remove(), 600);
+  const toEl = locEl(fx.to);
+  if (toEl && toEl.classList.contains('dc')) { toEl.style.visibility = 'hidden'; setTimeout(() => { toEl.style.visibility = ''; }, 900); }
 }
 
 function pulse(el, cls, ms) {
@@ -2236,15 +2323,15 @@ function updateFieldArena() {
   // le Magie Terreno che hanno lasciato il campo si frantumano come vetro
   const keep = new Set(layers.map(l => l.code));
   const gone = [...view().querySelectorAll('.dfieldart')].filter(a => !keep.has(+a.dataset.code));
-  if (gone.length) shatterFieldArt(view(), gone, reduceMotion(), n => sfx(n));
-  if (layers.length) showFieldArt(view(), layers.map(l => ({ code: l.code, url: imgArt(l.code), kind: fieldArtKind(l.code), region: l.region })), reduceMotion());
+  if (gone.length) shatterFieldArt(view(), gone, gfxStill(), n => sfx(n));
+  if (layers.length) showFieldArt(view(), layers.map(l => ({ code: l.code, url: imgArt(l.code), kind: fieldArtKind(l.code), region: l.region })), gfxStill());
   else startArena(D.cfg.arena || 'classic');
 }
 function stopArena() { const v = view(); if (v) arenaStop(v); }
 function startArena(id) {
   const v = view();
   const meta = (typeof ARENAS !== 'undefined' && ARENAS[id]) || null;
-  arenaStart(v, id, meta, reduceMotion());
+  arenaStart(v, id, meta, gfxStill());
 }
 
 /* ============================================================
@@ -2394,6 +2481,9 @@ async function start(cfg) {
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
   ['home', 'deckView', 'editor'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
   v.hidden = false;
+  GFX = ['high', 'medium', 'low'].includes(cfg.gfx) ? cfg.gfx : 'high';
+  v.classList.remove('gfx-high', 'gfx-medium', 'gfx-low');
+  v.classList.add('gfx-' + GFX);
   startArena(cfg.arena || 'classic');
   v.querySelector('.duel-status').innerHTML = '<b>Duello</b><small>Preparazione…</small>';
   const body = v.querySelector('.duel-body');

@@ -54,6 +54,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - Regole automatiche in base al formato del tuo deck: **Moderne** (Master Rule 5) o **Edison** (2010).
 - **Annulla** per tornare a prima dell'ultima mossa.
 - **Pausa** (⏸) per fermare la CPU durante le sue combo e guardare il campo con calma.
+- **Qualità grafica** Alta / Media / Bassa: in Alta effetti per ogni tipo di evocazione, striscia con l'illustrazione dei mostri importanti e carte che si spezzano.
 - **Bersagli sul campo**: quando un effetto sceglie carte sul campo le tocchi direttamente sul tavolo (mirino rosso).
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario (restano salvate per ogni deck; 🧹 Pulisci le toglie in un colpo).
 - **Campi di battaglia** animati: Vulcano, Abisso, Foresta, Ghiacciaio, Tempesta, Cosmo, Deserto.

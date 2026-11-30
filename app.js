@@ -724,6 +724,10 @@ function playSfx(name) {
       noise(0.05, 0.9, { filter: 'highpass', freq: 3000, to: 8000, gain: 0.12 });
       tone(1320, 0.1, 1.2, { type: 'sine', gain: 0.06 }); tone(1980, 0.12, 1.1, { type: 'sine', gain: 0.04 });
       break;
+    case 'cutin':    // striscia del mostro importante: fruscio e accordo
+      noise(0, 0.5, { freq: 600, to: 4500, q: 0.7, gain: 0.18, attack: 0.05 });
+      tone(392, 0.12, 0.6, { type: 'triangle', gain: 0.12 }); tone(587, 0.18, 0.6, { type: 'triangle', gain: 0.1 }); tone(784, 0.24, 0.7, { type: 'sine', gain: 0.08 });
+      break;
     case 'tick':     // scatto del contatore dei Life Points
       tone(1900, 0, 0.025, { type: 'square', gain: 0.025, attack: 0.001 });
       break;
@@ -908,6 +912,9 @@ function renderDuelSetup() {
       <label class="lbl">Avversario (CPU)</label>
       ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficile']], ds.ai || 'normal')}
       <p class="muted small" id="duelAiInfo"></p>
+      <label class="lbl">Qualità grafica</label>
+      ${seg('duelGfx', 'gx', [['high', '✨ Alta'], ['medium', 'Media'], ['low', 'Bassa']], ds.gfx || 'high')}
+      <p class="muted small" id="duelGfxInfo"></p>
       <label class="lbl">Velocità della CPU</label>
       ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
       <label class="lbl">Chi inizia</label>
@@ -975,12 +982,20 @@ function renderDuelSetup() {
     saveJSON(KEY_SETTINGS, settings);
     showChainInfo();
   };
-  ['#duelAi', '#duelSpeed', '#duelFirst'].forEach(sel => {
+  const GFX_INFO = {
+    high: 'Tutti gli effetti: evocazioni con l\'effetto del loro tipo (Synchro, Xyz, Link, Fusione, Rituale), striscia con l\'illustrazione per i mostri importanti, carte che si spezzano quando lasciano il campo, sfondi animati.',
+    medium: 'Gli effetti di sempre: animazioni di attacco, catene, negazioni e sfondi animati, senza gli extra della grafica Alta.',
+    low: 'Più leggera per la batteria: sfondi fermi, bagliori fissi, niente sfocature né scie. Le informazioni restano tutte.'
+  };
+  const showGfxInfo = () => { const b = $('#duelGfx .on'); $('#duelGfxInfo').textContent = GFX_INFO[b ? b.dataset.gx : 'high']; };
+  showGfxInfo();
+  ['#duelAi', '#duelSpeed', '#duelFirst', '#duelGfx'].forEach(sel => {
     $(sel).onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
       [...$(sel).children].forEach(x => x.classList.toggle('on', x === b));
       if (sel === '#duelAi') showAiInfo();
+      if (sel === '#duelGfx') showGfxInfo();
     };
   });
   const saveChoice = () => {
@@ -1020,7 +1035,8 @@ function renderDuelSetup() {
     const arenaSel = $('#duelArena .on') ? $('#duelArena .on').dataset.arena : 'classic';
     const arena = arenaSel === 'random' ? Object.keys(ARENAS).filter(k => k !== 'classic')[Math.floor(Math.random() * (Object.keys(ARENAS).length - 1))] : arenaSel;
     const fieldBg = $('#duelBg .on') ? $('#duelBg .on').dataset.bg : 'fixed';
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg };
+    const gfx = $('#duelGfx .on') ? $('#duelGfx .on').dataset.gx : 'high';
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
@@ -1035,7 +1051,7 @@ function renderDuelSetup() {
     btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ test: testMode, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp }, first: firstSel, ai, speed, arena, fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ test: testMode, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp }, first: firstSel, ai, speed, arena, gfx, fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');

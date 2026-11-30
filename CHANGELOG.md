@@ -7,6 +7,22 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v72 — Duella: qualità grafica Alta / Media / Bassa
+- Nella preparazione del duello si sceglie la **qualità grafica**.
+- **Alta** (nuova):
+  - ogni evocazione ha l'effetto del suo tipo: **Synchro** anelli bianco-verdi che salgono lungo un raggio,
+    **Xyz** galassia che gira con stelle, **Link** esagono azzurro con le frecce che partono, **Fusione** vortice
+    viola e arancio che si richiude, **Rituale** anello di fiamme blu, **Pendulum** arcobaleno, le altre una
+    colonna di luce dorata con un anello;
+  - per i mostri importanti (Extra Deck, Rituali, ATK da 2800 in su) una **striscia con l'illustrazione** attraversa
+    lo schermo con nome, tipo di evocazione e ATK/DEF, come in Master Duel, con il suo suono;
+  - le carte che lasciano il campo per il Cimitero o bandite **si spezzano in frammenti** (con la loro immagine)
+    che volano verso la pila, con un lampo arancio (azzurro se bandite);
+  - scie dell'attacco più lunghe.
+- **Media**: la grafica di prima.
+- **Bassa**: sfondi fermi, bagliori fissi, niente sfocature, niente scie né aura nel Colpo Finale: più leggera
+  per la batteria, con tutte le informazioni.
+
 ### v71 — Duella: CPU più intelligente
 - La CPU ora "legge" le carte: capisce dal testo quali cercano, evocano, pescano, negano o sono hand trap.
 - **Normale**: gioca prima i searcher e le carte che fanno partire la combo (Magie Terreno incluse), non spreca
