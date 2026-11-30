@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v40 — Duella: CPU Difficile
+- Nuovo livello **Difficile**: prima di ogni mossa del suo turno (e quando deve scegliere quale carta
+  cercare, evocare o posizionare) la CPU prova ogni alternativa su un duello "ombra" identico a quello vero,
+  gioca il resto del turno e sceglie la mossa che a fine turno le lascia il campo migliore
+  (mostri, carte coperte, mano e Life Points, suoi contro i tuoi).
+- Mentre ragiona compare "La CPU sta pensando"; di solito ci mette meno di un secondo per mossa.
+- Per il resto (hand trap, bersagli, attacchi) gioca come il livello Normale.
+
 ### v39 — Duella: negazioni animate, Annulla, regole Edison
 - Quando un'attivazione o un effetto viene negato, la carta compare al centro, si spegne e le cade sopra
   un sigillo rosso ✕ ("Effetto annullato" / "Attivazione annullata"), con un suono dedicato; anche la

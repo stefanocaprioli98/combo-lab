@@ -1255,3 +1255,16 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .rules-note.ed b { color: #4fc1b0; }
 .rules-note.mod b { color: var(--accent); }
 .rules-note .warn { color: #ffb36b; }
+
+/* la CPU sta pensando */
+.dthink {
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%); z-index: 18;
+  display: flex; align-items: center; gap: 5px; padding: 7px 14px; border-radius: 18px; pointer-events: none;
+  background: color-mix(in srgb, var(--panel) 94%, transparent); border: 1px solid #ff6b7d; color: var(--text); font-size: 13px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5);
+}
+.dthink i { width: 6px; height: 6px; border-radius: 50%; background: #ff6b7d; animation: dThink 1s ease-in-out infinite; }
+.dthink i:nth-child(2) { animation-delay: .15s; }
+.dthink i:nth-child(3) { animation-delay: .3s; }
+.dthink span { margin-left: 4px; }
+@keyframes dThink { 50% { transform: translateY(-4px); opacity: .4; } }

@@ -312,19 +312,28 @@ function step() {
     if (D.replay && D.replay.length) { send(D.replay.shift()); continue; }
     if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.prevHand = new Map(); D.silent = true; }
     const isCpu = req.player !== D.me;
+    if (isCpu && D.cfg.ai === 'hard' && !D.sim) {
+      const cands = hardCandidates(req);
+      if (cands && cands.length > 1) {
+        const myD = D;
+        render();
+        cpuThinking(true);
+        planHard(cands).then(best => {
+          if (D !== myD || D.over) return;
+          cpuThinking(false);
+          if (req.type === 11) { D.aiSteps = (D.aiStepTurn === D.turn ? D.aiSteps || 0 : 0) + 1; D.aiStepTurn = D.turn; }
+          if (best && best.c) aiMark(best.c);
+          send(best ? best.resp : (cpuAnswer(req) || bot(req)));
+          afterCpuMove();
+        });
+        return;
+      }
+    }
     const auto = isCpu ? cpuAnswer(req) : autoMine(req);
     if (auto) {
       send(auto);
       // dopo una mossa della CPU che ha prodotto animazioni, si aspetta prima di continuare
-      if (isCpu && D.fx.some(f => f.kind !== 'sound')) {
-        render();
-        cpuCaption();
-        const myD = D;
-        const pause = { slow: 1500, normal: 900, fast: 450 }[D.cfg.speed || 'slow'] || 1500;
-        const wait = Math.max(D.cfg.ai === 'off' ? 250 : pause, fxBusyUntil - performance.now() + pause * 0.5);
-        setTimeout(() => { if (D === myD && !D.over) step(); }, wait);
-        return;
-      }
+      if (isCpu && D.fx.some(f => f.kind !== 'sound')) return afterCpuMove();
       continue;
     }
     D.minimized = false;
@@ -339,6 +348,23 @@ function step() {
     return;
   }
   render();
+}
+/* dopo una mossa della CPU: mostra le animazioni e aspetta prima di continuare */
+function afterCpuMove() {
+  if (!D.fx.some(f => f.kind !== 'sound')) return step();
+  render();
+  cpuCaption();
+  const myD = D;
+  const pause = { slow: 1500, normal: 900, fast: 450 }[D.cfg.speed || 'slow'] || 1500;
+  const wait = Math.max(D.cfg.ai === 'off' ? 250 : pause, fxBusyUntil - performance.now() + pause * 0.5);
+  setTimeout(() => { if (D === myD && !D.over) step(); }, wait);
+}
+/* "la CPU sta pensando" (livello Difficile) */
+function cpuThinking(on) {
+  const v = view();
+  let c = v.querySelector('.dthink');
+  if (!on) { if (c) c.remove(); return; }
+  if (!c) { c = document.createElement('div'); c.className = 'dthink'; c.innerHTML = '<i></i><i></i><i></i><span>La CPU sta pensando</span>'; v.appendChild(c); }
 }
 function send(resp) {
   D.history.push(resp);
@@ -359,13 +385,13 @@ function onMsg(m) {
   switch (m.type) {
     case 1: // RETRY: risposta non valida
       D.req = D.lastReq;
-      if (D.req && D.req.player === D.me) toast('Scelta non valida, riprova');
+      if (D.req && D.req.player === D.me && !D.sim) toast('Scelta non valida, riprova');
       else D.botRetry++;
       break;
     case 2: // HINT
       if (m.player !== D.me) { if (m.hint_type === 3) D.aiHint = Number(BigInt(m.hint) < 10000n ? m.hint : 0n); break; }
       if (m.hint_type === 3) D.hint = descText(m.hint);
-      else if (m.hint_type === 2) { const t = descText(m.hint); if (t) toast(t); }
+      else if (m.hint_type === 2 && !D.sim) { const t = descText(m.hint); if (t) toast(t); }
       break;
     case 5: D.over = { winner: m.player, reason: m.reason }; log(m.player === D.me ? 'Hai vinto!' : 'Hai perso', 'big'); break;
     case 74: D.chainBy = null; break;
@@ -409,7 +435,7 @@ function onMsg(m) {
     case 31: // CONFIRM_CARDS: carte rivelate
       if (m.player === D.me && m.cards.some(c => c.controller !== D.me)) {
         const t = 'Carte rivelate: ' + m.cards.map(c => nameOf(c.code)).join(', ');
-        log(t); toast(t);
+        log(t); if (!D.sim) toast(t);
       }
       break;
     case 50: { // MOVE: una carta cambia posto
@@ -682,6 +708,107 @@ function aiAnswer(req, lvl) {
     }
   }
   return null;
+}
+
+/* ============================================================
+   CPU Difficile: prima di una mossa importante prova ogni alternativa su un duello "ombra"
+   (stesso seme e stesse scelte fatte finora, quindi identico a quello vero), gioca il resto
+   del turno con la strategia Normale e valuta il campo a fine turno. Sceglie la mossa migliore.
+   ============================================================ */
+function hardCandidates(req) {
+  const cpu = aiCpu();
+  const out = [], seen = new Set();
+  const add = (resp, c, key) => { if (seen.has(key)) return; seen.add(key); out.push({ resp, c }); };
+  if (req.type === 11) {
+    if (D.aiStepTurn === D.turn && (D.aiSteps || 0) > 30) return null;
+    req.activates.forEach((c, i) => { if (aiCanUse(c)) add({ type: 1, action: 5, index: i }, c, `a${c.code}|${c.location}|${c.description}`); });
+    req.special_summons.forEach((c, i) => { if (aiCanUse(c, 1)) add({ type: 1, action: 1, index: i }, c, `s${c.code}|${c.location}`); });
+    req.summons.forEach((c, i) => add({ type: 1, action: 0, index: i }, null, `n${c.code}`));
+    req.monster_sets.forEach((c, i) => add({ type: 1, action: 3, index: i }, null, `m${c.code}`));
+    req.spell_sets.forEach((c, i) => { if (cardType(c.code) & (T.TRAP | 0x10000)) add({ type: 1, action: 4, index: i }, null, `t${c.code}`); });
+    if (req.to_bp && D.turn > 1) add({ type: 1, action: 6, index: null }, null, 'bp');
+    if (req.to_ep) add({ type: 1, action: 7, index: null }, null, 'ep');
+    return out.slice(0, 18);
+  }
+  // scelta di una carta da cercare / evocare / posizionare: prova ciascuna
+  if (req.type === 15 && req.max === 1 && req.selects.length > 1 && req.selects.length <= 12 && [506, 509, 510, 527, 573].includes(D.aiHint)) {
+    req.selects.forEach((c, i) => add({ type: 5, indicies: [i] }, null, `c${c.code}|${c.location}`));
+    return out;
+  }
+  return null;
+}
+
+/* valutazione del campo dal punto di vista della CPU */
+function evaluateBoard(cpu) {
+  const opp = 1 - cpu;
+  if (D.over) return D.over.winner === cpu ? 1e7 : D.over.winner === opp ? -1e7 : 0;
+  const side = p => {
+    let v = 0;
+    const mz = E.core.duelQueryLocation(D.h, { flags: 1 | 2 | 8 | 256 | 512, controller: p, location: L.MZONE }) || [];
+    for (const c of mz) {
+      if (!exists(c)) continue;
+      const ci = info(c.code), t = ci ? ci.data.type : 0;
+      v += 600 + Math.max(c.attack || 0, (c.defense || 0) * 0.8) + (isExtraType(t) ? 700 : 0) + (t & T.EFFECT ? 350 : 0);
+    }
+    const sz = E.core.duelQueryLocation(D.h, { flags: 1 | 2, controller: p, location: L.SZONE }) || [];
+    for (const c of sz) if (exists(c)) v += (c.position & 0xA) ? 550 : 320;
+    v += E.core.duelQueryCount(D.h, p, L.HAND) * 380;
+    v += E.core.duelQueryCount(D.h, p, L.GRAVE) * 35;
+    return v;
+  };
+  return side(cpu) - side(opp) * 1.1 + (D.lp[cpu] - D.lp[opp]) * 0.6;
+}
+
+/* gioca un duello "ombra" con le scelte fatte finora + la mossa da provare, fino alla fine del turno della CPU */
+function simulate(base, prefix, candidate) {
+  const real = D;
+  let score = -Infinity;
+  try {
+    createDuel(base.cfg, null, base.setup);
+    D.sim = true;
+    const cpu = 1 - base.me;
+    const queue = prefix.concat([candidate]);
+    let steps = 0, done = false;
+    while (!done && steps < 3000) {
+      const st = E.core.duelProcess(D.h);
+      for (const m of E.core.duelGetMessage(D.h)) {
+        onMsg(m);
+        if (!queue.length && m.type === 40 && m.player !== cpu) done = true;
+      }
+      D.fx = [];
+      if (done || D.over || st === OcgProcessResult.END) break;
+      if (st !== OcgProcessResult.WAITING) continue;
+      const req = D.req;
+      if (!req) break;
+      let resp;
+      if (queue.length) resp = queue.shift();
+      else if (req.player === cpu) resp = aiAnswer(req, 'normal') || bot(req);
+      else resp = bot(req);          // il giocatore umano, nella simulazione, non risponde
+      send(resp);
+      steps++;
+    }
+    score = evaluateBoard(cpu);
+  } catch (e) { console.warn('simulazione:', e); }
+  finally {
+    try { if (D && D !== real) E.core.destroyDuel(D.h); } catch {}
+    D = real;
+  }
+  return score;
+}
+
+/* prova le alternative una alla volta, lasciando respirare l'interfaccia tra una prova e l'altra */
+async function planHard(cands) {
+  const base = D, prefix = base.history.slice();
+  let best = null;
+  const t0 = performance.now();
+  for (const c of cands) {
+    await new Promise(r => setTimeout(r, 0));
+    if (D !== base || base.over) return null;
+    const sc = simulate(base, prefix, c.resp);
+    if (!best || sc > best.sc) best = { c, sc };
+  }
+  console.debug(`[IA] ${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
+  return best && best.c;
 }
 
 /* avversario fermo: pesca e passa, risponde solo quando è obbligato */
@@ -1587,7 +1714,7 @@ function rollDice(body, ai) {
           });
         } else {
           // la CPU di solito preferisce iniziare; a livello Facile sceglie a caso
-          const cpuFirst = (D_cfgAi === 'easy' || D_cfgAi === 'off') ? chance(0.5) : true;
+          const cpuFirst = (D_cfgAi === 'easy' || D_cfgAi === 'off') ? chance(0.5) : true /* normale e difficile iniziano */;
           sfx('turn');
           res.innerHTML = `${a} contro ${b}: vince l'avversario, che sceglie di <b>${cpuFirst ? 'iniziare' : 'passare: inizi tu'}</b>`;
           setTimeout(() => resolve(cpuFirst ? 'opp' : 'me'), 1900);

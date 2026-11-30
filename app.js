@@ -635,7 +635,7 @@ function renderDuelSetup() {
     ${rulesNote(pick.mine, pick.opp)}
     <div class="duel-opts">
       <label class="lbl">Avversario (CPU)</label>
-      ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale']], ds.ai || 'normal')}
+      ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficile']], ds.ai || 'normal')}
       <p class="muted small" id="duelAiInfo"></p>
       <label class="lbl">Velocità della CPU</label>
       ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
@@ -649,7 +649,8 @@ function renderDuelSetup() {
   const AI_INFO = {
     off: 'Pesca e passa il turno: ideale per provare le combo con calma.',
     easy: "Evoca, attiva gli effetti e attacca, ma con scelte semplici e un po' a caso.",
-    normal: 'Sceglie i bersagli migliori, ti interrompe con hand trap e trappole, non fa attacchi suicidi.'
+    normal: 'Sceglie i bersagli migliori, ti interrompe con hand trap e trappole, non fa attacchi suicidi.',
+    hard: 'Come Normale, ma prima di ogni mossa prova tutte le alternative sul motore e sceglie quella che a fine turno lascia il campo migliore. Ci mette un po\' a pensare.'
   };
   const showAiInfo = () => { const b = $('#duelAi .on'); $('#duelAiInfo').textContent = AI_INFO[b ? b.dataset.ai : 'normal']; };
   showAiInfo();
