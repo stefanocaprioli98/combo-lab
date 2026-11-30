@@ -533,6 +533,7 @@ export function showFieldArt(view, layers, still) {
   const arts = layers.map(L => {
     const art = document.createElement('div');
     art.className = `darena dfieldart ${L.region}`;
+    art.dataset.code = L.code || '';
     art.style.backgroundImage = `url("${L.url}")`;
     view.insertBefore(art, view.firstChild);
     return art;
@@ -649,4 +650,95 @@ export function showFieldArt(view, layers, still) {
     if (!still) raf = requestAnimationFrame(frame);
   };
   raf = requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   La Magia Terreno lascia il campo: crepe dal centro, poi l'illustrazione
+   si spacca in frammenti di vetro che volano via e cadono
+   ============================================================ */
+export function shatterFieldArt(view, arts, still) {
+  if (!arts || !arts.length) return;
+  const vb = view.getBoundingClientRect();
+  for (const art of arts) {
+    const url = art.style.backgroundImage;
+    const region = ['top', 'bottom', 'full'].find(r => art.classList.contains(r)) || 'full';
+    if (still) continue;
+    const box = document.createElement('div');
+    box.className = `dshatter ${region}`;
+    // il contenitore sta sopra lo sfondo nuovo ma sotto il tavolo
+    view.insertBefore(box, view.querySelector('.duel-body'));
+    const W = vb.width, H = vb.height;
+    const ix = W * 0.5 + R(-W * 0.1, W * 0.1);
+    const iy = (region === 'top' ? H * 0.28 : region === 'bottom' ? H * 0.72 : H * 0.45) + R(-H * 0.05, H * 0.05);
+    // 1) crepe che partono dal punto d'impatto
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('class', 'dcracks'); svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    const lines = [];
+    const rays = 11;
+    for (let i = 0; i < rays; i++) {
+      const ang = (i / rays) * Math.PI * 2 + R(-0.15, 0.15);
+      let x = ix, y = iy, d = `M${x.toFixed(1)},${y.toFixed(1)}`;
+      const len = Math.max(W, H) * R(0.45, 0.8);
+      for (let k = 0; k < 6; k++) { x += Math.cos(ang + R(-0.3, 0.3)) * len / 6; y += Math.sin(ang + R(-0.3, 0.3)) * len / 6; d += ` L${x.toFixed(1)},${y.toFixed(1)}`; }
+      lines.push(d);
+    }
+    for (let ring = 1; ring <= 3; ring++) {              // crepe trasversali ad anello
+      const rr = Math.min(W, H) * 0.12 * ring;
+      let d = '';
+      for (let i = 0; i <= rays; i++) {
+        const ang = (i / rays) * Math.PI * 2, r2 = rr * R(0.85, 1.15);
+        d += `${i ? ' L' : 'M'}${(ix + Math.cos(ang) * r2).toFixed(1)},${(iy + Math.sin(ang) * r2).toFixed(1)}`;
+      }
+      lines.push(d);
+    }
+    svg.innerHTML = lines.map((d, i) => `<path d="${d}" style="animation-delay:${i < rays ? 0 : 0.08 * (i - rays + 1)}s"/>`).join('') +
+      `<circle cx="${ix}" cy="${iy}" r="10" class="dimpact"/>`;
+    // 2) frammenti: griglia triangolare con vertici spostati a caso
+    const cols = 6, rows = 9, pts = [];
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+      const edgeX = c === 0 || c === cols, edgeY = r === 0 || r === rows;
+      pts.push([(c / cols) * 100 + (edgeX ? 0 : R(-5, 5)), (r / rows) * 100 + (edgeY ? 0 : R(-3.5, 3.5))]);
+    }
+    const P = (c, r) => pts[r * (cols + 1) + c];
+    const shards = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const a = P(c, r), b = P(c + 1, r), d = P(c, r + 1), e = P(c + 1, r + 1);
+      shards.push([a, b, e], [a, e, d]);
+    }
+    const frag = document.createDocumentFragment();
+    const els = shards.map(tri => {
+      const el = document.createElement('div');
+      el.className = 'dshard';
+      el.style.backgroundImage = url;
+      el.style.clipPath = `polygon(${tri.map(([x, y]) => `${x.toFixed(2)}% ${y.toFixed(2)}%`).join(',')})`;
+      const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cy = (tri[0][1] + tri[1][1] + tri[2][1]) / 3;
+      el._c = [cx / 100 * W, cy / 100 * H];
+      frag.appendChild(el);
+      return el;
+    });
+    box.appendChild(frag);
+    box.appendChild(svg);
+    const flash = document.createElement('div');
+    flash.className = 'dshatter-flash';
+    flash.style.background = `radial-gradient(circle at ${ix}px ${iy}px, rgba(255,255,255,.55), rgba(255,255,255,0) 45%)`;
+    box.appendChild(flash);
+    // 3) dopo le crepe, i frammenti esplodono e cadono
+    setTimeout(() => {
+      svg.classList.add('go');
+      els.forEach(el => {
+        const [cx, cy] = el._c;
+        const dx = cx - ix, dy = cy - iy, dist = Math.hypot(dx, dy) || 1;
+        const push = 60 + 220 * Math.max(0, 1 - dist / Math.max(W, H));
+        const vx = (dx / dist) * push + R(-30, 30), vy = (dy / dist) * push * 0.6 + R(-40, 10);
+        const rot = R(-120, 120), delay = Math.min(220, dist / 4);
+        el.animate([
+          { transform: 'translate(0, 0) rotate(0)', opacity: 1 },
+          { transform: `translate(${vx * 0.5}px, ${vy * 0.5}px) rotate(${rot * 0.4}deg)`, opacity: 1, offset: 0.3 },
+          { transform: `translate(${vx}px, ${vy + H * 0.9}px) rotate(${rot}deg)`, opacity: 0 }
+        ], { duration: 1300 + R(0, 500), delay, easing: 'cubic-bezier(.4, 0, .9, .6)', fill: 'forwards' });
+      });
+    }, 320);
+    setTimeout(() => box.remove(), 2400);
+  }
 }

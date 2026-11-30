@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v55 — Duella: la Magia Terreno si frantuma
+- Quando una Magia Terreno lascia il campo, dal punto d'impatto partono crepe con un lampo bianco, poi
+  l'illustrazione si spacca in frammenti di vetro che volano via e cadono girando; sotto ricompare il
+  campo di partenza (o la nuova Magia Terreno, se l'ha sostituita). Suono di vetro che si rompe.
+- Con due Magie Terreno (regole moderne) si frantuma solo la metà di quella che ha lasciato il campo.
+
 ### v54 — Duella: sfondo della Magia Terreno più nitido e dinamico
 - Meno sfocatura sull'illustrazione della Magia Terreno.
 - Entrata con una piccola scossa, poi l'illustrazione ondeggia lentamente.

@@ -565,6 +565,12 @@ function playSfx(name) {
     case 'hit':
       tone(140, 0, 0.42, { type: 'square', to: 45, gain: 0.16 }); noise(0, 0.3, { filter: 'lowpass', freq: 900, to: 200, gain: 0.32 });
       break;
+    case 'shatter':  // vetro che si rompe
+      noise(0, 0.08, { filter: 'highpass', freq: 1500, gain: 0.45, attack: 0.002 });
+      tone(90, 0, 0.25, { type: 'triangle', to: 45, gain: 0.25 });
+      noise(0.3, 0.6, { filter: 'highpass', freq: 4000, to: 9000, gain: 0.16, attack: 0.01 });
+      for (let i = 0; i < 12; i++) tone(2200 + Math.random() * 4200, 0.3 + Math.random() * 0.7, 0.08 + Math.random() * 0.12, { type: 'sine', gain: 0.05 + Math.random() * 0.05 });
+      break;
     case 'negate':   // ghiaccio che si forma e si incrina
       noise(0, 0.5, { filter: 'highpass', freq: 3000, to: 7000, gain: 0.12, attack: 0.2 });
       tone(1760, 0.05, 0.6, { type: 'sine', to: 2640, gain: 0.07 }); tone(2349, 0.12, 0.55, { type: 'sine', gain: 0.05 });

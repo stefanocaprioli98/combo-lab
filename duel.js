@@ -6,7 +6,7 @@
    ($, esc, openSheet, closeSheet, dismissSheet, toast, icon).
    ============================================================ */
 import createCore, { OcgDuelMode, OcgProcessResult, cardMatchesOpcode } from './engine/index.js';
-import { startArena as arenaStart, stopArena as arenaStop, showFieldArt } from './arena.js';
+import { startArena as arenaStart, stopArena as arenaStop, showFieldArt, shatterFieldArt } from './arena.js';
 
 const RAW = 'https://raw.githubusercontent.com/ProjectIgnis';
 const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;
@@ -1823,7 +1823,11 @@ function updateFieldArena() {
   const key = layers.map(l => l.region + l.code).join('|');
   if (key === (D.curFieldArt || '')) return;
   D.curFieldArt = key;
-  if (layers.length) showFieldArt(view(), layers.map(l => ({ url: imgArt(l.code), kind: fieldArtKind(l.code), region: l.region })), reduceMotion());
+  // le Magie Terreno che hanno lasciato il campo si frantumano come vetro
+  const keep = new Set(layers.map(l => l.code));
+  const gone = [...view().querySelectorAll('.dfieldart')].filter(a => !keep.has(+a.dataset.code));
+  if (gone.length) { shatterFieldArt(view(), gone, reduceMotion()); sfx('shatter'); }
+  if (layers.length) showFieldArt(view(), layers.map(l => ({ code: l.code, url: imgArt(l.code), kind: fieldArtKind(l.code), region: l.region })), reduceMotion());
   else startArena(D.cfg.arena || 'classic');
 }
 function stopArena() { const v = view(); if (v) arenaStop(v); }
