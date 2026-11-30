@@ -417,14 +417,6 @@ function pauseUI() {
     b.setAttribute('aria-label', on ? 'Riprendi' : 'Pausa');
     b.title = on ? 'Riprendi' : 'Pausa: ferma la CPU';
   }
-  let p = v.querySelector('.dpaused');
-  if (!on) { if (p) p.remove(); return; }
-  if (!p) {
-    p = document.createElement('button');
-    p.className = 'dpaused'; p.dataset.do = 'pause';
-    p.innerHTML = `${PAUSE_SVG}<span><b>In pausa</b><small>La CPU è ferma · tocca qui per riprendere</small></span>`;
-    v.appendChild(p);
-  }
 }
 function togglePause() {
   if (!D || D.over) return;

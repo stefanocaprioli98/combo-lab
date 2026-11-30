@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v59 — Duella: pausa più discreta, bagliore delle carte in mano non più tagliato
+- In pausa non compare più l'avviso al centro dello schermo: basta il tasto in alto, che diventa **arancione**
+  (con una leggera pulsazione) finché la CPU è ferma.
+- Su telefono il bagliore delle carte in mano veniva tagliato in alto: la fila della mano ha ora lo spazio per
+  mostrarlo intero, senza cambiare la disposizione del campo.
+
 ### v58 — Duella: le mani della Modalità Test restano salvate
 - Le carte scelte in "Scegli le mani" vengono ricordate per ogni deck (la tua mano e quella dell'avversario
   separatamente): alla volta successiva le ritrovi già pronte. Se nel frattempo hai tolto una carta dal deck,
