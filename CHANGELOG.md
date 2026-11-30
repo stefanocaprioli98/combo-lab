@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v82 — Duella: congelamento della carta negata più lungo, con particelle di ghiaccio
+- La carta negata resta congelata **circa 3 secondi** (prima uno).
+- **Particelle di ghiaccio**: al momento del congelamento schizzano via 16 schegge di ghiaccio; per tutta la durata
+  girano intorno alla carta fiocchi di neve, brillano stelline di ghiaccio e sale vapore gelido; quando si
+  scioglie, cadono polvere e pezzetti di ghiaccio.
+
 ### v81 — Duella: Extra Deck violaceo
 - L'Extra Deck (tuo e dell'avversario) ha ora un colore viola: sfondo, bordo e un leggero bagliore, con il retro
   delle carte e il contatore in tinta, così si distingue al volo dal Deck.

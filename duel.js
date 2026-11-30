@@ -1587,20 +1587,31 @@ function showNegate(fx) {
   d.getAnimations({ subtree: true }).forEach(a => { a.playbackRate = 1.6; });
   setTimeout(() => d.remove(), 1350);
 }
-/* la carta negata sul tavolo si congela in un attimo: brina, cristalli, poi si incrina e torna normale */
+/* la carta negata sul tavolo si congela: brina che avanza dai bordi, schegge di ghiaccio che schizzano,
+   fiocchi e vapore gelido intorno per tutta la durata, poi si scioglie in polvere di ghiaccio (circa 3 secondi) */
+const FREEZE_HOLD = 2600;
 function freezeCard(el) {
   const r = el.getBoundingClientRect();
   const f = document.createElement('div');
   f.className = 'dfreeze';
   Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  // brina che avanza dai bordi verso il centro, soffio di gelo, scintille di ghiaccio, riflesso; poi si scioglie in polvere
+  f.style.setProperty('--cw', r.width + 'px');
+  const R = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
   f.innerHTML = '<i class="fz-ring"></i><i class="fz-frost"></i><i class="fz-shine"></i>'
-    + Array.from({ length: 7 }, () => `<b class="fz-spark" style="--x:${8 + Math.random() * 84}%;--y:${8 + Math.random() * 84}%;--dl:${(0.18 + Math.random() * 0.35).toFixed(2)}s;--s:${(0.6 + Math.random() * 0.7).toFixed(2)}"></b>`).join('')
-    + Array.from({ length: 10 }, () => `<b class="fz-dust" style="--x:${Math.random() * 100}%;--y:${20 + Math.random() * 70}%;--dx:${Math.round((Math.random() - 0.5) * 30)}px;--dl:${(Math.random() * 0.15).toFixed(2)}s"></b>`).join('');
+    // schegge di ghiaccio che schizzano via quando la carta si congela
+    + Array.from({ length: 16 }, (_, k) => `<b class="fz-chip" style="--a:${Math.round(k * 22.5 + Math.random() * 15)}deg;--d:${R(0.7, 1.3)};--s:${R(0.6, 1.2)}"></b>`).join('')
+    // stelline di ghiaccio che continuano a brillare
+    + Array.from({ length: 9 }, () => `<b class="fz-spark" style="--x:${R(6, 94)}%;--y:${R(6, 94)}%;--dl:${R(0.15, 1.2)}s;--s:${R(0.6, 1.3)}"></b>`).join('')
+    // fiocchi di neve che girano intorno alla carta
+    + Array.from({ length: 26 }, () => `<b class="fz-snow" style="--x:${R(-15, 115)}%;--y:${R(-10, 105)}%;--dx:${R(-26, 26)}px;--dy:${R(-40, 24)}px;--dl:${R(0, 1.4)}s;--t:${R(1.2, 2.2)}s;--s:${R(0.8, 1.8)}"></b>`).join('')
+    // vapore gelido che sale
+    + Array.from({ length: 5 }, () => `<b class="fz-mist" style="--x:${R(10, 90)}%;--dl:${R(0.2, 1.6)}s;--s:${R(0.8, 1.4)}"></b>`).join('')
+    // polvere e pezzetti di ghiaccio che cadono quando si scioglie
+    + Array.from({ length: 16 }, () => `<b class="fz-dust" style="--x:${R(0, 100)}%;--y:${R(15, 90)}%;--dx:${R(-24, 24)}px;--dl:${R(0, 0.25)}s;--s:${R(0.6, 1.6)}"></b>`).join('');
   document.body.appendChild(f);
   el.classList.add('frozen');
-  setTimeout(() => f.classList.add('melt'), 1050);
-  setTimeout(() => { f.remove(); el.classList.remove('frozen'); }, 1500);
+  setTimeout(() => f.classList.add('melt'), FREEZE_HOLD);
+  setTimeout(() => { f.remove(); el.classList.remove('frozen'); }, FREEZE_HOLD + 600);
 }
 
 /* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */
