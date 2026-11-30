@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v44 — Duella: ATK e DEF modificati colorati
+- Sul campo, l'ATK e la DEF dei mostri diventano **verdi** se aumentati da un effetto e **rossi** se diminuiti.
+- Nella carta ingrandita e nell'anteprima su PC compare anche il valore originale, es. "ATK 3000 (orig. 2500)".
+
 ### v43 — Duella: modalità Manuale come in Master Duel
 - La modalità delle catene "Sempre" si chiama ora **Manuale**, come in Master Duel: ti fermi a ogni occasione
   in cui puoi rispondere (attivazioni, anche le tue, evocazioni, attacchi, cambi di fase).

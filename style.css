@@ -1290,3 +1290,9 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .arena-pick.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
 .ap-icon { font-size: 24px; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6)); }
 .ap-name { font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px #000; }
+
+/* ATK/DEF modificati da effetti */
+.dc .stat i { font-style: normal; }
+.dc .stat i.up, .dstats .up { color: #5dff9a; text-shadow: 0 0 6px rgba(60, 255, 140, .6); }
+.dc .stat i.down, .dstats .down { color: #ff6b6b; text-shadow: 0 0 6px rgba(255, 70, 70, .6); }
+.dstats .orig { color: var(--muted); font-weight: 600; font-size: 11px; }

@@ -24,7 +24,7 @@ const LOC_NAME = { 1: 'Deck', 2: 'Mano', 4: 'Campo', 8: 'Campo', 16: 'Cimitero',
 const PHASE_NAME = { 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 16: 'Battle Phase', 32: 'Battle Phase',
   64: 'Battle Phase', 128: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' };
 const SELECTS = new Set([10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 132, 140, 141, 142, 143]);
-const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 65536 | 8388608 | 1048576; // codice, posizione, tipo, livello, rango, ATK, DEF, materiali, link, carta pubblica
+const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 1024 | 2048 | 65536 | 8388608 | 1048576; // codice, posizione, tipo, livello, rango, ATK, DEF, ATK/DEF originali, materiali, link, carta pubblica
 const T = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, NORMAL: 0x10, EFFECT: 0x20, FUSION: 0x40, RITUAL: 0x80, SYNCHRO: 0x2000,
   TOKEN: 0x4000, XYZ: 0x800000, PENDULUM: 0x1000000, LINK: 0x4000000 };
 const isExtraType = t => (t & (T.FUSION | T.SYNCHRO | T.XYZ | T.LINK)) !== 0;
@@ -931,7 +931,9 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   if (facedown) cls.push(showFace ? 'fd-own' : 'fd');
   if (p !== D.me && !opts.upright) cls.push('opp');
   const isMon = loc === L.MZONE && !facedown;
-  const stat = isMon ? (c.type & T.LINK ? `${c.attack}` : `${c.attack}/${c.defense}`) : '';
+  // ATK/DEF colorati: verde se aumentati da un effetto, rosso se diminuiti
+  const sv = (v, base) => `<i class="${base === undefined || v === base ? '' : v > base ? 'up' : 'down'}">${v}</i>`;
+  const stat = isMon ? (c.type & T.LINK ? sv(c.attack, c.baseAttack) : `${sv(c.attack, c.baseAttack)}/${sv(c.defense, c.baseDefense)}`) : '';
   const mats = c.overlayCards && c.overlayCards.length ? `<i class="mats">${c.overlayCards.length}</i>` : '';
   return `<div class="${cls.join(' ')}" data-k="${k}">${showFace
     ? `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>${facedown ? '<span class="back fdflip"></span>' : ''}`
@@ -1059,9 +1061,7 @@ function previewHTML() {
   let stats = '';
   if (t & T.MONSTER) {
     const lvl = t & T.LINK ? `LINK-${ci.data.level}` : t & T.XYZ ? `Rango ${ci.data.level}` : `Livello ${ci.data.level}`;
-    const atk = c && c.attack !== undefined ? c.attack : ci.data.attack;
-    const def = c && c.defense !== undefined ? c.defense : ci.data.defense;
-    stats = `<div class="dstats">${lvl} · ATK ${atk}${t & T.LINK ? '' : ` / DEF ${def}`}</div>`;
+    stats = `<div class="dstats">${lvl} · ${statLine(c, ci, t)}</div>`;
   }
   return `<img src="${imgL(pv.code)}" alt="" onerror="this.src='${imgS(pv.code)}'">
     <h3>${esc(ci.name)}</h3>${stats}<p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p>`;
@@ -1093,6 +1093,18 @@ function cpuCaption() {
   c.innerHTML = `<b>CPU</b> ${esc(last[last.length - 1])}`;
   c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
   clearTimeout(c._t); c._t = setTimeout(() => c.classList.remove('show'), 2600);
+}
+
+/* "ATK 2500 (orig. 2000)" con colore: verde se aumentato, rosso se diminuito */
+function statLine(c, ci, t) {
+  const one = (label, v, base) => {
+    if (base === undefined || v === base) return `${label} ${v}`;
+    return `${label} <span class="${v > base ? 'up' : 'down'}">${v}</span> <small class="orig">(orig. ${base})</small>`;
+  };
+  const atk = c && c.attack !== undefined ? c.attack : ci.data.attack;
+  const def = c && c.defense !== undefined ? c.defense : ci.data.defense;
+  const bA = c && c.attack !== undefined ? c.baseAttack : undefined, bD = c && c.defense !== undefined ? c.baseDefense : undefined;
+  return one('ATK', atk, bA) + (t & T.LINK ? '' : ' / ' + one('DEF', def, bD));
 }
 
 /* barra delle fasi: DP → SP → M1 → BP → M2 → EP; si toccano quelle a cui si può passare */
@@ -1333,9 +1345,7 @@ function cardInfoHTML(code, c) {
   let stats = '';
   if (t & T.MONSTER) {
     const lvl = t & T.LINK ? `LINK-${ci.data.level}` : t & T.XYZ ? `Rango ${ci.data.level}` : `Livello ${ci.data.level}`;
-    const atk = c && c.attack !== undefined ? c.attack : ci.data.attack;
-    const def = c && c.defense !== undefined ? c.defense : ci.data.defense;
-    stats = `<div class="dstats">${lvl} · ATK ${atk}${t & T.LINK ? '' : ` / DEF ${def}`}</div>`;
+    stats = `<div class="dstats">${lvl} · ${statLine(c, ci, t)}</div>`;
   }
   return `<div class="dinfo"><img src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'">
     <div><h2>${esc(ci.name)}</h2>${stats}<p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p></div></div>`;
@@ -1380,9 +1390,7 @@ function openZoom(code, c, where, acts, srcEl) {
   let stats = '';
   if (t & T.MONSTER) {
     const lvl = t & T.LINK ? `LINK-${ci.data.level}` : t & T.XYZ ? `Rango ${ci.data.level}` : `Livello ${ci.data.level}`;
-    const atk = c && c.attack !== undefined ? c.attack : ci.data.attack;
-    const def = c && c.defense !== undefined ? c.defense : ci.data.defense;
-    stats = `<div class="dstats">${lvl} · ATK ${atk}${t & T.LINK ? '' : ` / DEF ${def}`}</div>`;
+    stats = `<div class="dstats">${lvl} · ${statLine(c, ci, t)}</div>`;
   }
   const z = document.createElement('div');
   z.className = 'dzoom';
