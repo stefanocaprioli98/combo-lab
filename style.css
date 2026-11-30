@@ -1204,3 +1204,54 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 @keyframes dBanner { 0% { opacity: 0; clip-path: inset(0 50% 0 50%); } 18% { opacity: 1; clip-path: inset(0 0 0 0); } 78% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes dBannerTxt { 0% { transform: translateX(-40px); opacity: 0; } 22% { transform: translateX(0); opacity: 1; } 78% { transform: translateX(6px); opacity: 1; } 100% { transform: translateX(40px); opacity: 0; } }
 @media (min-width: 900px) { .dbanner b { font-size: 40px; } .dbanner.turn b { font-size: 50px; } }
+
+/* ---------- Annulla ---------- */
+.undo-btn {
+  width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: var(--panel2); border: 1px solid var(--line); color: var(--text); font-size: 19px; font-weight: 700; line-height: 1; padding: 0;
+}
+.undo-btn:active { transform: scale(.92); }
+.dundo.btn { width: 100%; flex: none; margin-top: 8px; gap: 8px; background: transparent; border: 1px solid color-mix(in srgb, #ff6b7d 60%, var(--line)); color: #ffb3bc; }
+.dundo.btn span { font-size: 17px; }
+
+/* ---------- negazione ---------- */
+.dc.fx-negated { animation: dNegated 1.3s ease-out; }
+@keyframes dNegated {
+  0% { filter: none; }
+  25% { filter: grayscale(1) brightness(.7); box-shadow: 0 0 0 3px #ff3b55, 0 0 26px 8px rgba(255, 40, 70, .7); transform: scale(1.08); }
+  40%, 60% { transform: translateX(-4px) scale(1.04); } 50%, 70% { transform: translateX(4px) scale(1.04); }
+  100% { filter: none; transform: none; }
+}
+.dneg {
+  position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 21; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(46vw, 220px);
+  animation: dNegFade 1.5s ease forwards;
+}
+.dneg-card { position: relative; width: 100%; }
+.dneg-card img { width: 100%; border-radius: 10px; display: block; animation: dNegGray 1.5s ease forwards; box-shadow: 0 0 0 2px #ff3b55, 0 0 36px 10px rgba(255, 40, 70, .45); }
+.dneg-seal {
+  position: absolute; left: 50%; top: 45%; width: 72%; aspect-ratio: 1; transform: translate(-50%, -50%) rotate(-14deg); border-radius: 50%;
+  border: 6px solid #ff3b55; box-shadow: 0 0 0 3px rgba(0, 0, 0, .5), inset 0 0 0 3px rgba(255, 255, 255, .25), 0 0 30px rgba(255, 40, 70, .8);
+  background: radial-gradient(circle, rgba(255, 40, 70, .28), rgba(120, 0, 20, .55)); display: grid; place-items: center;
+  animation: dNegSeal .55s cubic-bezier(.3, 1.6, .5, 1) .25s both;
+}
+.dneg-seal span { color: #fff; font-size: 64px; font-weight: 900; line-height: 1; text-shadow: 0 0 14px #ff3b55, 0 3px 6px #000; }
+.dneg b { font-family: var(--font-display); color: #ff5a72; font-size: 20px; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 8px #000; }
+.dneg small { color: #fff; font-size: 12px; font-weight: 700; text-shadow: 0 1px 4px #000; background: rgba(0, 0, 0, .55); padding: 2px 10px; border-radius: 10px; }
+@keyframes dNegSeal { from { transform: translate(-50%, -50%) rotate(-14deg) scale(2.6); opacity: 0; } to { transform: translate(-50%, -50%) rotate(-14deg) scale(1); opacity: 1; } }
+@keyframes dNegGray { 0%, 20% { filter: none; } 45%, 100% { filter: grayscale(1) brightness(.6); } }
+@keyframes dNegFade {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.04); }
+  40% { transform: translate(-50%, -50%) scale(1) translateX(-6px); } 46% { transform: translate(-50%, -50%) translateX(6px); }
+  52% { transform: translate(-50%, -50%); } 82% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -50%) scale(.95); }
+}
+@media (min-width: 900px) { .dneg { width: min(22vw, 260px); } }
+
+/* regole del duello (in base al formato del deck) */
+.rules-note { margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); display: grid; gap: 3px; }
+.rules-note b { font-size: 14px; }
+.rules-note small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.rules-note.ed { border-color: color-mix(in srgb, #4fc1b0 60%, var(--line)); }
+.rules-note.ed b { color: #4fc1b0; }
+.rules-note.mod b { color: var(--accent); }
+.rules-note .warn { color: #ffb36b; }

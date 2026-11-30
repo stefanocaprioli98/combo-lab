@@ -49,6 +49,8 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
   con le regole applicate in automatico dal motore di EDOPro.
 - Tavolo con zone, mano, Cimitero, carte bandite ed Extra Deck; tocchi una carta illuminata per evocarla,
   attivarla o attaccare; il motore chiede le scelte quando servono (bersagli, catene, zone, posizione).
+- Regole automatiche in base al formato del tuo deck: **Moderne** (Master Rule 5) o **Edison** (2010).
+- **Annulla** per tornare a prima dell'ultima mossa.
 - Chi inizia: tu, l'avversario o **Roll the Dice**; animazioni e suoni (regolabili nelle impostazioni).
 - Avversario controllato dalla CPU: **Fermo**, **Facile** o **Normale** (un livello **Difficile** è in programma).
 

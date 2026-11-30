@@ -246,14 +246,18 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i 
 const r64 = () => (BigInt(Math.floor(Math.random() * 2 ** 32)) << 32n | BigInt(Math.floor(Math.random() * 2 ** 32))) || 1n;
 const who = p => p === D.me ? 'Tu' : 'Avversario';
 
-function createDuel(cfg, first) {
+function createDuel(cfg, first, setup) {
   const { core } = E;
-  const me = first === 'opp' ? 1 : 0;
+  const me = setup ? setup.me : first === 'opp' ? 1 : 0;
+  const seed = setup ? setup.seed : [r64(), r64(), r64(), r64()];
+  const orders = setup ? setup.orders : {};
   const team = { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 };
   const missing = new Set();
   const h = core.createDuel({
-    flags: OcgDuelMode.MODE_MR5,
-    seed: [r64(), r64(), r64(), r64()],
+    // Edison: regole del 2010 (Master Rule 1): si pesca al primo turno, una sola Magia Terreno per i due campi,
+    // niente Extra Monster Zone né Zone Pendulum. Altrimenti le regole attuali (Master Rule 5).
+    flags: cfg.rules === 'edison' ? OcgDuelMode.MODE_MR1 : OcgDuelMode.MODE_MR5,
+    seed,
     team1: team, team2: team,
     cardReader: code => { const c = info(code); return c ? c.data : null; },
     scriptReader: name => {
@@ -269,21 +273,27 @@ function createDuel(cfg, first) {
   core.loadScript(h, 'utility.lua', scripts.get('utility.lua'));
   let skipped = 0;
   const addDeck = (p, codes) => {
-    const main = [], extra = [];
-    for (const code of codes) {
-      const c = info(code);
-      if (!c) { skipped++; continue; }
-      (isExtraType(c.data.type) ? extra : main).push(c.data.code);
+    let main = [], extra = [];
+    if (orders[p]) ({ main, extra } = orders[p]);
+    else {
+      for (const code of codes) {
+        const c = info(code);
+        if (!c) { skipped++; continue; }
+        (isExtraType(c.data.type) ? extra : main).push(c.data.code);
+      }
+      shuffle(main);
+      orders[p] = { main, extra };
     }
-    for (const code of shuffle(main)) core.duelNewCard(h, { team: p, duelist: 0, code, controller: p, location: L.DECK, sequence: 0, position: 8 });
+    for (const code of main) core.duelNewCard(h, { team: p, duelist: 0, code, controller: p, location: L.DECK, sequence: 0, position: 8 });
     for (const code of extra) core.duelNewCard(h, { team: p, duelist: 0, code, controller: p, location: L.EXTRA, sequence: 0, position: 8 });
   };
   addDeck(me, cfg.mine.cards);
   addDeck(1 - me, cfg.opp.cards);
   D = { h, me, cfg, fx: [], prev: new Map(), prevHand: new Map(), lp: [8000, 8000], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
-    mode: null, picks: [], minimized: false, botRetry: 0, missing, busy: false };
+    mode: null, picks: [], minimized: false, botRetry: 0, missing, busy: false,
+    setup: { me, seed, orders }, history: [], checkpoints: [], chainLinks: {} };
   core.startDuel(h);
-  if (skipped) toast(`${skipped} carte non trovate nel database del motore: saltate`);
+  if (skipped && !setup) toast(`${skipped} carte non trovate nel database del motore: saltate`);
 }
 
 function log(text, cls = '') { D.log.push({ text, cls }); }
@@ -298,6 +308,9 @@ function step() {
     if (st !== OcgProcessResult.WAITING) continue;
     const req = D.req;
     if (!req) { console.warn('in attesa senza richiesta'); render(); return; }
+    // rigioco dopo "Annulla": le risposte registrate vengono rimandate uguali
+    if (D.replay && D.replay.length) { send(D.replay.shift()); continue; }
+    if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.prevHand = new Map(); D.silent = true; }
     const isCpu = req.player !== D.me;
     const auto = isCpu ? cpuAnswer(req) : autoMine(req);
     if (auto) {
@@ -315,7 +328,10 @@ function step() {
       continue;
     }
     D.minimized = false;
+    // punto a cui si può tornare con "Annulla": ogni volta che tocca a me scegliere una mossa sul tavolo
+    if ((req.type === 10 || req.type === 11) && D.checkpoints[D.checkpoints.length - 1] !== D.history.length) D.checkpoints.push(D.history.length);
     render();
+    D.silent = false;
     // lascia finire l'animazione delle carte attivate prima di aprire la finestra di scelta
     const wait = fxBusyUntil - performance.now();
     if (wait > 0) setTimeout(() => { if (D && D.req === req) ask(req); }, wait + 200);
@@ -325,6 +341,7 @@ function step() {
   render();
 }
 function send(resp) {
+  D.history.push(resp);
   E.core.duelSetResponse(D.h, resp);
   D.lastReq = D.req; D.req = null;
 }
@@ -367,11 +384,17 @@ function onMsg(m) {
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
       D.chainBy = m.controller;
+      D.chainLinks[m.chain_size] = { code: m.code, key: keyOf(m.controller, m.location, m.sequence), mine: m.controller === D.me };
       if (m.controller !== D.me) D.oppEvent = true;
       log(`Catena ${m.chain_size}: ${nameOf(m.code)} (${who(m.controller)})`, 'chain');
       D.fx.push({ kind: 'chain', key: keyOf(m.controller, m.location, m.sequence), code: m.code, n: m.chain_size, mine: m.controller === D.me });
       break;
-    case 75: case 76: log('  …annullato', 'chain'); break;
+    case 75: case 76: {
+      const link = D.chainLinks[m.chain_size];
+      log(`  …${link ? nameOf(link.code) + ': ' : ''}${m.type === 75 ? 'attivazione annullata' : 'effetto annullato'}`, 'chain');
+      if (link) D.fx.push({ kind: 'negate', code: link.code, key: link.key, mine: link.mine, n: m.chain_size, act: m.type === 75 });
+      break;
+    }
     case 91: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)}: −${m.amount} LP`, 'dmg'); break;
     case 92: D.lp[m.player] += m.amount; log(`${who(m.player)}: +${m.amount} LP`); break;
     case 94: D.lp[m.player] = m.lp; break;
@@ -768,7 +791,7 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   if (opts.glow) cls.push(opts.glow);
   if (opts.place) cls.push('place');
   if (opts.picked) cls.push('picked');
-  if (opts.enter) cls.push('enter');
+  if (opts.enter && !D.silent) cls.push('enter');
   if (!exists(c)) {
     return `<div class="${cls.join(' ')} empty" data-k="${k}"></div>`;
   }
@@ -840,7 +863,8 @@ function render() {
     ${rev.map(i => cell(op, L.MZONE, i)).join('')}
     ${cell(op, L.SZONE, 5)}
     ${pileHTML('Bandite', op, L.REMOVED, S[op].rem, S[op].rem.length, { act: hasAct(op, L.REMOVED, S[op].rem), glow: glowOf(pileActs(op, L.REMOVED, S[op].rem)) })}
-    <div class="dgap"></div>${emz(0)}<div class="dgap"></div>${emz(1)}<div class="dgap"></div>
+    ${D.cfg.rules === 'edison' ? '<div class="dgap"></div><div class="dgap"></div><div class="dgap"></div><div class="dgap"></div><div class="dgap"></div>'
+      : `<div class="dgap"></div>${emz(0)}<div class="dgap"></div>${emz(1)}<div class="dgap"></div>`}
     ${pileHTML('Bandite', me, L.REMOVED, S[me].rem, S[me].rem.length, { act: hasAct(me, L.REMOVED, S[me].rem), glow: glowOf(pileActs(me, L.REMOVED, S[me].rem)) })}
     ${cell(me, L.SZONE, 5)}
     ${fwd.map(i => cell(me, L.MZONE, i)).join('')}
@@ -974,12 +998,14 @@ function playFx() {
     let delay = cur;
     if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
     else if (fx.kind === 'chain') cur += 750;
+    else if (fx.kind === 'negate') cur += 1300;
     else if (fx.kind === 'move') { cur += 110; moved = true; }
     else if (fx.kind !== 'sound') cur += 60;
     setTimeout(() => {
       if (!D) return;
       if (fx.kind === 'sound') return sfx(fx.name);
       if (fx.kind === 'banner') return showBanner(fx);
+      if (fx.kind === 'negate') return showNegate(fx);
       sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
@@ -1003,6 +1029,43 @@ function playFx() {
   }
   // le finestre di scelta (e la CPU) aspettano la fine di tutto
   if (list.length && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + cur + (moved ? 450 : 0));
+}
+
+/* negazione: la carta compare al centro, si spegne e le cade sopra un sigillo rosso */
+function showNegate(fx) {
+  const v = view();
+  const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
+  if (el) pulse(el, 'fx-negated', 1300);
+  sfx('negate');
+  if (reduceMotion()) return;
+  const d = document.createElement('div');
+  d.className = 'dneg' + (fx.mine ? ' mine' : '');
+  d.innerHTML = `<div class="dneg-card"><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'"><div class="dneg-seal"><span>✕</span></div></div>
+    <b>${fx.act ? 'Attivazione annullata' : 'Effetto annullato'}</b><small>Catena ${fx.n} · ${esc(nameOf(fx.code))}</small>`;
+  v.appendChild(d);
+  setTimeout(() => d.remove(), 1500);
+}
+
+/* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */
+function undo() {
+  if (!D || D.over) return;
+  const h = D.history.length;
+  const cps = D.checkpoints.filter(c => c < h || (c === h && !(D.req && D.req.player === D.me && (D.req.type === 10 || D.req.type === 11))));
+  // se sono fermo su una scelta del tavolo, torno alla mossa precedente; se sono a metà di un'attivazione, all'inizio di essa
+  let target = null;
+  for (let i = cps.length - 1; i >= 0; i--) if (cps[i] < h) { target = cps[i]; break; }
+  if (target === null) return toast('Niente da annullare');
+  const old = D;
+  dismissSheet(); closeZoom();
+  try { E.core.destroyDuel(old.h); } catch {}
+  createDuel(old.cfg, null, old.setup);
+  D.checkpoints = old.checkpoints.filter(c => c <= target);
+  D.replay = old.history.slice(0, target);
+  view().querySelectorAll('.dfx-card, .dneg, .dbanner, .dlpbig, .dcpu, .dfly').forEach(x => x.remove());
+  document.querySelectorAll('.dfly').forEach(x => x.remove());
+  fxBusyUntil = 0;
+  step();
+  toast('Mossa annullata');
 }
 
 /* fascia in sovraimpressione con il nome della fase o del turno */
@@ -1245,6 +1308,14 @@ function ask(req) {
       b.innerHTML = '<span>👁</span> Guarda il campo';
       b.onclick = () => closeSheet();     // la chiusura riduce la scelta (onClose) senza rispondere
       body.appendChild(b);                // in fondo, sotto "Conferma"
+      // se la scelta fa parte di un mio effetto appena partito, si può tornare indietro
+      if (D.checkpoints.length && D.tp === D.me) {
+        const u = document.createElement('button');
+        u.className = 'btn dundo';
+        u.innerHTML = '<span>↶</span> Annulla: torna a prima di questa mossa';
+        u.onclick = () => undo();
+        body.appendChild(u);
+      }
     }
     // trattino accanto alla X: stessa funzione di "Guarda il campo"
     const head = sh.querySelector('.sheet-head');
@@ -1536,6 +1607,7 @@ function ensureView() {
   v.innerHTML = `<header class="topbar">
       <button class="icon-btn" data-do="quit" aria-label="Esci dal duello">${icon('close')}</button>
       <div class="duel-status"></div>
+      <button class="undo-btn" data-do="undo" aria-label="Annulla l'ultima mossa" title="Annulla l'ultima mossa">↶</button>
       <button class="chainmode" data-do="chainmode" aria-label="Quando chiedere le catene">${chainBtnHTML()}</button>
       <button class="icon-btn" data-do="log" aria-label="Cronologia">${icon('more')}</button>
     </header>
@@ -1556,6 +1628,7 @@ function ensureView() {
       if (b.classList.contains('ph')) sfx('phase');
       if (b.dataset.do === 'quit') return confirmQuit();
       if (b.dataset.do === 'log') return showLog();
+      if (b.dataset.do === 'undo') return undo();
       if (b.dataset.do === 'chainmode') {
         const order = ['auto', 'always', 'never'];
         settings.chainMode = order[(order.indexOf(chainMode()) + 1) % 3];
@@ -1630,4 +1703,4 @@ async function start(cfg) {
 export function openDuel(cfg) { return start(cfg); }
 
 // per i test automatici
-export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info };
+export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info, fx: f => { D.fx.push(f); render(); } };

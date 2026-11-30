@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v39 — Duella: negazioni animate, Annulla, regole Edison
+- Quando un'attivazione o un effetto viene negato, la carta compare al centro, si spegne e le cade sopra
+  un sigillo rosso ✕ ("Effetto annullato" / "Attivazione annullata"), con un suono dedicato; anche la
+  carta sul campo lampeggia di rosso. La cronologia dice quale carta è stata negata.
+- **↶ Annulla** (in alto, e nelle finestre di scelta durante il tuo turno): torna a prima della tua
+  ultima mossa, anche a metà di un'attivazione partita per sbaglio. La partita viene rigiocata da capo
+  in un istante con le stesse scelte, quindi lo stato è esattamente quello di prima.
+- **Regole in base al formato del deck**: con un deck Edison il duello usa le regole del 2010 (Master
+  Rule 1): si pesca anche al primo turno, una sola Magia Terreno per tutti e due i campi, niente Extra
+  Monster Zone né Zone Pendulum. Con i deck Moderni restano le regole attuali (Master Rule 5).
+  La schermata di inizio mostra quali regole verranno usate.
+
 ### v38 — Duella: fasi in sovraimpressione e cambio turno più lento
 - A ogni cambio di fase compare una fascia in sovraimpressione (DRAW PHASE, STANDBY PHASE, MAIN PHASE 1,
   BATTLE PHASE, MAIN PHASE 2, END PHASE): dorata nel tuo turno, rossa in quello dell'avversario.

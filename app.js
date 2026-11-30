@@ -565,6 +565,10 @@ function playSfx(name) {
     case 'hit':
       tone(140, 0, 0.42, { type: 'square', to: 45, gain: 0.16 }); noise(0, 0.3, { filter: 'lowpass', freq: 900, to: 200, gain: 0.32 });
       break;
+    case 'negate':
+      tone(320, 0, 0.35, { type: 'sawtooth', to: 90, gain: 0.16 }); noise(0, 0.25, { filter: 'lowpass', freq: 1200, to: 200, gain: 0.3 });
+      tone(180, 0.28, 0.4, { type: 'square', to: 70, gain: 0.12 });
+      break;
     case 'heal': [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.3, { type: 'sine', gain: 0.14 })); break;
     case 'phase': tone(660, 0, 0.08, { type: 'triangle', gain: 0.12 }); tone(990, 0.06, 0.1, { type: 'triangle', gain: 0.1 }); break;
     case 'turn': tone(440, 0, 0.14, { type: 'triangle', gain: 0.15 }); tone(660, 0.12, 0.22, { type: 'triangle', gain: 0.15 }); break;
@@ -593,6 +597,18 @@ function duelDeckCover(d) {
 }
 const duelCounts = d => `${deckCount(d, 'main')}-${deckCount(d, 'extra')}-${deckCount(d, 'side')}`;
 
+/* le regole del duello seguono il formato del tuo deck */
+function rulesNote(mine, opp) {
+  const ed = fmtOf(mine) === 'edison';
+  const mismatch = fmtOf(mine) !== fmtOf(opp);
+  return `<div class="rules-note ${ed ? 'ed' : 'mod'}">
+    <b>Regole: ${ed ? 'Edison (marzo 2010)' : 'Moderne (Master Rule 5)'}</b>
+    <small>${ed ? 'Si pesca anche al primo turno, una sola Magia Terreno per tutti e due i campi, niente Extra Monster Zone né Pendulum.'
+      : 'Il primo giocatore non pesca, Extra Monster Zone e Zone Pendulum, Magie Terreno separate.'}</small>
+    ${mismatch ? `<small class="warn">⚠ I due deck hanno formati diversi: valgono le regole del tuo deck.</small>` : ''}
+  </div>`;
+}
+
 function renderDuelSetup() {
   const decks = data.decks.filter(d => !isMtg(d) && duelDeckCards(d).length);
   const pane = $('#paneDuel');
@@ -616,6 +632,7 @@ function renderDuelSetup() {
   pane.innerHTML = `<div class="duel-setup">
     <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro, contro la CPU.</p>
     <div class="vs-wrap">${tile('mine')}<div class="vs">VS</div>${tile('opp')}</div>
+    ${rulesNote(pick.mine, pick.opp)}
     <div class="duel-opts">
       <label class="lbl">Avversario (CPU)</label>
       ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale']], ds.ai || 'normal')}
@@ -685,7 +702,7 @@ function renderDuelSetup() {
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp) }, first: firstSel, ai, speed });
+      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp) }, first: firstSel, ai, speed, rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');
