@@ -1478,7 +1478,7 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .sf-more { width: 100%; }
 
 /* tocco lungo su una carta della ricerca: niente menu di sistema, la carta si apre sopra */
-.results .result { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.results, .results * { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .results .result img { -webkit-user-drag: none; pointer-events: none; }
 .cpeek { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px;
   background: rgba(0, 0, 0, .6); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); opacity: 0; transition: opacity .18s ease; }

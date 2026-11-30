@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v64 — Deck: il tocco lungo non seleziona più il testo
+- Tenendo premuto su una carta della ricerca, il telefono non evidenzia più il testo della pagina (nomi delle
+  carte, scritte intorno): si apre solo la carta.
+
 ### v63 — Deck: tieni premuto su una carta per leggerla
 - Nella ricerca delle carte, **tenendo premuto** su una carta (su computer: tasto destro) si apre sopra la ricerca
   con immagine grande, tipo, statistiche, limitazioni della banlist ed effetto completo.

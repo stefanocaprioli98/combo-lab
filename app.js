@@ -451,6 +451,7 @@ function openSearch(title, onPick, opts = {}) {
     const c = shown[+b.dataset.i];
     if (!c) return;
     lpFired = true;
+    try { const sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch { /* niente selezione */ }
     if (navigator.vibrate) { try { navigator.vibrate(12); } catch { /* niente vibrazione */ } }
     openCardPeek(c, {
       countFn: opts.badge ? () => opts.badge(c) : null,
@@ -470,6 +471,8 @@ function openSearch(title, onPick, opts = {}) {
   });
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => out.addEventListener(ev, () => { clearTimeout(lpTimer); lpXY = null; }));
   out.addEventListener('scroll', () => clearTimeout(lpTimer), { passive: true });
+  // il tocco lungo non deve selezionare il testo della pagina
+  out.addEventListener('selectstart', e => e.preventDefault());
   out.addEventListener('contextmenu', e => {
     const b = e.target.closest('.result');
     if (!b) return;
