@@ -1268,3 +1268,25 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dthink i:nth-child(3) { animation-delay: .3s; }
 .dthink span { margin-left: 4px; }
 @keyframes dThink { 50% { transform: translateY(-4px); opacity: .4; } }
+
+/* =========================================================
+   Campi di battaglia
+   ========================================================= */
+.darena { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#duelView.arena { background-image: none; }
+#duelView.arena .duel-body { position: relative; z-index: 1; }
+#duelView.arena .topbar { position: relative; z-index: 2; background: rgba(0, 0, 0, .35); border-bottom-color: var(--arena-line); }
+#duelView.arena .dc { background: rgba(0, 0, 0, .3); border-color: var(--arena-line); }
+#duelView.arena .dc.empty { background: rgba(0, 0, 0, .22); }
+#duelView.arena .dpile { background: rgba(0, 0, 0, .38); border-color: var(--arena-line); }
+#duelView.arena .ph { background: rgba(0, 0, 0, .4); }
+#duelView.arena .dside-l, #duelView.arena .dside-r { background: rgba(0, 0, 0, .45); border-color: var(--arena-line); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+/* scelta del campo */
+.arena-row { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 8px; -webkit-overflow-scrolling: touch; }
+.arena-pick {
+  flex: 0 0 92px; height: 74px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel2); color: #fff; position: relative;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; overflow: hidden;
+}
+.arena-pick.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 40%, transparent); }
+.ap-icon { font-size: 24px; line-height: 1; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6)); }
+.ap-name { font-size: 11px; font-weight: 700; text-shadow: 0 1px 3px #000; }

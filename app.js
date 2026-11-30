@@ -597,6 +597,25 @@ function duelDeckCover(d) {
 }
 const duelCounts = d => `${deckCount(d, 'main')}-${deckCount(d, 'extra')}-${deckCount(d, 'side')}`;
 
+/* campi di battaglia del duello: sfondo + particelle animate (disegnate in duel.js) */
+const ARENAS = {
+  classic: { name: 'Classico', icon: '🃏', bg: '', line: '', fx: '' },
+  volcano: { name: 'Vulcano', icon: '🌋', fx: 'embers', line: 'rgba(255, 120, 60, .38)',
+    bg: 'radial-gradient(ellipse 120% 55% at 50% 112%, rgba(255, 96, 24, .62), transparent 62%), radial-gradient(ellipse at 15% 0%, rgba(140, 24, 0, .5), transparent 50%), linear-gradient(180deg, #120302, #2a0904 55%, #4d1305)' },
+  ocean: { name: 'Abisso', icon: '🌊', fx: 'bubbles', line: 'rgba(110, 210, 255, .36)',
+    bg: 'radial-gradient(ellipse 80% 45% at 50% -8%, rgba(120, 220, 255, .38), transparent 62%), radial-gradient(ellipse at 85% 95%, rgba(0, 120, 140, .35), transparent 50%), linear-gradient(180deg, #04294a, #02304f 50%, #011a2e)' },
+  forest: { name: 'Foresta', icon: '🌲', fx: 'fireflies', line: 'rgba(140, 230, 140, .32)',
+    bg: 'radial-gradient(ellipse 55% 40% at 28% -5%, rgba(190, 255, 160, .22), transparent 60%), radial-gradient(ellipse at 90% 100%, rgba(20, 80, 30, .6), transparent 55%), linear-gradient(180deg, #03100a, #0a2414 55%, #0e2f18)' },
+  ice: { name: 'Ghiacciaio', icon: '❄️', fx: 'snow', line: 'rgba(190, 235, 255, .42)',
+    bg: 'radial-gradient(ellipse at 50% -5%, rgba(210, 245, 255, .32), transparent 55%), radial-gradient(ellipse at 10% 100%, rgba(120, 200, 255, .25), transparent 50%), linear-gradient(180deg, #0a1724, #14324a 55%, #21506e)' },
+  storm: { name: 'Tempesta', icon: '⛈️', fx: 'rain', line: 'rgba(160, 180, 255, .32)',
+    bg: 'radial-gradient(ellipse at 50% -20%, rgba(140, 160, 255, .26), transparent 55%), linear-gradient(180deg, #05070d, #11172a 55%, #1b2236)' },
+  cosmos: { name: 'Cosmo', icon: '🌌', fx: 'stars', line: 'rgba(190, 150, 255, .34)',
+    bg: 'radial-gradient(ellipse at 18% 28%, rgba(150, 80, 255, .38), transparent 45%), radial-gradient(ellipse at 82% 72%, rgba(40, 160, 255, .3), transparent 45%), radial-gradient(ellipse at 60% 10%, rgba(255, 80, 180, .18), transparent 40%), #05040c' },
+  desert: { name: 'Deserto', icon: '🏜️', fx: 'sand', line: 'rgba(255, 200, 120, .38)',
+    bg: 'radial-gradient(circle at 82% 7%, rgba(255, 225, 150, .55), transparent 16%), radial-gradient(ellipse 120% 50% at 50% 110%, rgba(200, 120, 40, .45), transparent 60%), linear-gradient(180deg, #2a1a0a, #4a2e12 55%, #6b4518)' }
+};
+
 /* le regole del duello seguono il formato del tuo deck */
 function rulesNote(mine, opp) {
   const ed = fmtOf(mine) === 'edison';
@@ -633,6 +652,10 @@ function renderDuelSetup() {
     <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro, contro la CPU.</p>
     <div class="vs-wrap">${tile('mine')}<div class="vs">VS</div>${tile('opp')}</div>
     ${rulesNote(pick.mine, pick.opp)}
+    <label class="lbl">Campo di battaglia</label>
+    <div class="arena-row" id="duelArena">${[...Object.entries(ARENAS), ['random', { name: 'Casuale', icon: '🎲', bg: '' }]].map(([k, a]) => `
+      <button class="arena-pick${k === (ds.arena || 'classic') ? ' on' : ''}" data-arena="${k}" style="${a.bg ? `background:${a.bg}` : ''}">
+        <span class="ap-icon">${a.icon}</span><span class="ap-name">${a.name}</span></button>`).join('')}</div>
     <div class="duel-opts">
       <label class="lbl">Avversario (CPU)</label>
       ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficile']], ds.ai || 'normal')}
@@ -654,6 +677,13 @@ function renderDuelSetup() {
   };
   const showAiInfo = () => { const b = $('#duelAi .on'); $('#duelAiInfo').textContent = AI_INFO[b ? b.dataset.ai : 'normal']; };
   showAiInfo();
+  $('#duelArena').onclick = e => {
+    const b = e.target.closest('.arena-pick');
+    if (!b) return;
+    [...$('#duelArena').children].forEach(x => x.classList.toggle('on', x === b));
+    settings.duel = Object.assign({}, settings.duel, { arena: b.dataset.arena });
+    saveJSON(KEY_SETTINGS, settings);
+  };
   ['#duelAi', '#duelSpeed', '#duelFirst'].forEach(sel => {
     $(sel).onclick = e => {
       const b = e.target.closest('button');
@@ -696,14 +726,16 @@ function renderDuelSetup() {
     const firstSel = $('#duelFirst .on') ? $('#duelFirst .on').dataset.f : 'me';
     const ai = $('#duelAi .on') ? $('#duelAi .on').dataset.ai : 'normal';
     const speed = $('#duelSpeed .on') ? $('#duelSpeed .on').dataset.sp : 'slow';
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed };
+    const arenaSel = $('#duelArena .on') ? $('#duelArena .on').dataset.arena : 'classic';
+    const arena = arenaSel === 'random' ? Object.keys(ARENAS).filter(k => k !== 'classic')[Math.floor(Math.random() * (Object.keys(ARENAS).length - 1))] : arenaSel;
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     btn.disabled = true;
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp) }, first: firstSel, ai, speed, rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp) }, first: firstSel, ai, speed, arena, rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');

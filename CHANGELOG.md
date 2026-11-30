@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v41 — Duella: campi di battaglia
+- Nella schermata di inizio si sceglie il **campo di battaglia**, con sfondo e particelle animate:
+  Classico, 🌋 Vulcano (braci che salgono), 🌊 Abisso (bolle), 🌲 Foresta (lucciole), ❄️ Ghiacciaio (neve),
+  ⛈️ Tempesta (pioggia e lampi), 🌌 Cosmo (stelle che brillano e stelle cadenti), 🏜️ Deserto (sabbia nel vento),
+  oppure 🎲 Casuale.
+- Zone del tavolo semitrasparenti e bordi colorati in tinta con il campo scelto.
+- Con "Riduci movimento" attivo sul dispositivo le particelle restano ferme.
+
 ### v40 — Duella: CPU Difficile
 - Nuovo livello **Difficile**: prima di ogni mossa del suo turno (e quando deve scegliere quale carta
   cercare, evocare o posizionare) la CPU prova ogni alternativa su un duello "ombra" identico a quello vero,

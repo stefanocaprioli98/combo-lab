@@ -1725,6 +1725,148 @@ function rollDice(body, ai) {
   });
 }
 
+/* ============================================================
+   Campo di battaglia: sfondo e particelle animate su un canvas dietro al tavolo
+   ============================================================ */
+let arenaRAF = null;
+function stopArena() {
+  if (arenaRAF) cancelAnimationFrame(arenaRAF);
+  arenaRAF = null;
+  const v = view();
+  if (v) { v.querySelectorAll('.darena').forEach(x => x.remove()); v.className = 'view'; v.style.background = ''; v.style.removeProperty('--arena-line'); }
+}
+function startArena(id) {
+  stopArena();
+  const A = (typeof ARENAS !== 'undefined' && ARENAS[id]) || null;
+  const v = view();
+  if (!A || !A.bg) return;
+  v.classList.add('arena', 'arena-' + id);
+  v.style.background = A.bg;
+  v.style.setProperty('--arena-line', A.line);
+  if (!A.fx) return;
+  const cv = document.createElement('canvas');
+  cv.className = 'darena';
+  v.insertBefore(cv, v.firstChild);
+  const ctx = cv.getContext('2d');
+  let W = 0, H = 0, dpr = 1;
+  const resize = () => {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = v.clientWidth; H = v.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resize();
+  const R = (a, b) => a + Math.random() * (b - a);
+  const n = Math.round(Math.min(90, Math.max(30, (W * H) / 9000)) * (A.fx === 'stars' ? 1.6 : 1));
+  const P = [];
+  const spawn = (p, initial) => {
+    switch (A.fx) {
+      case 'embers': Object.assign(p, { x: R(0, W), y: initial ? R(0, H) : H + 10, vy: R(-55, -20), vx: R(-8, 8), r: R(0.8, 2.6), ph: R(0, 6), hue: R(12, 42) }); break;
+      case 'bubbles': Object.assign(p, { x: R(0, W), y: initial ? R(0, H) : H + 10, vy: R(-35, -12), r: R(1.5, 6), ph: R(0, 6) }); break;
+      case 'fireflies': Object.assign(p, { x: R(0, W), y: R(H * 0.15, H), vx: R(-12, 12), vy: R(-12, 12), r: R(1.2, 2.4), ph: R(0, 6) }); break;
+      case 'snow': Object.assign(p, { x: R(0, W), y: initial ? R(0, H) : -10, vy: R(18, 55), vx: R(-10, 10), r: R(0.8, 2.8), ph: R(0, 6) }); break;
+      case 'rain': Object.assign(p, { x: R(-50, W), y: initial ? R(0, H) : R(-40, -10), vy: R(520, 760), len: R(10, 22) }); break;
+      case 'stars': Object.assign(p, { x: R(0, W), y: R(0, H), r: R(0.4, 1.6), ph: R(0, 6), sp: R(0.6, 2.2) }); break;
+      case 'sand': Object.assign(p, { x: initial ? R(0, W) : -10, y: R(H * 0.2, H), vx: R(40, 110), vy: R(-6, 6), r: R(0.6, 1.8), ph: R(0, 6) }); break;
+    }
+    return p;
+  };
+  for (let i = 0; i < n; i++) P.push(spawn({}, true));
+  let last = performance.now(), flash = 0, nextBolt = performance.now() + R(4000, 9000), shoot = null, nextShoot = performance.now() + R(3000, 7000);
+  const still = typeof reduceMotion === 'function' && reduceMotion();
+  const frame = now => {
+    if (!v.isConnected || v.hidden) { arenaRAF = requestAnimationFrame(frame); last = now; return; }
+    if (v.clientWidth !== W || v.clientHeight !== H) resize();
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const t = now / 1000;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of P) {
+      switch (A.fx) {
+        case 'embers': {
+          p.y += p.vy * dt; p.x += (p.vx + Math.sin(t * 1.5 + p.ph) * 12) * dt;
+          if (p.y < -10) spawn(p);
+          const a = 0.45 + 0.45 * Math.sin(t * 6 + p.ph);
+          ctx.fillStyle = `hsla(${p.hue}, 100%, 60%, ${a})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+          ctx.fillStyle = `hsla(${p.hue}, 100%, 55%, ${a * 0.18})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3.2, 0, 7); ctx.fill();
+          break;
+        }
+        case 'bubbles':
+          p.y += p.vy * dt; p.x += Math.sin(t * 2 + p.ph) * 10 * dt;
+          if (p.y < -10) spawn(p);
+          ctx.strokeStyle = 'rgba(190, 235, 255, .45)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.stroke();
+          ctx.fillStyle = 'rgba(255, 255, 255, .35)';
+          ctx.beginPath(); ctx.arc(p.x - p.r * 0.35, p.y - p.r * 0.35, p.r * 0.25, 0, 7); ctx.fill();
+          break;
+        case 'fireflies': {
+          p.vx += R(-30, 30) * dt; p.vy += R(-30, 30) * dt;
+          p.vx = Math.max(-18, Math.min(18, p.vx)); p.vy = Math.max(-18, Math.min(18, p.vy));
+          p.x += p.vx * dt; p.y += p.vy * dt;
+          if (p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) spawn(p, true);
+          const a = Math.max(0, Math.sin(t * 1.6 + p.ph)) ** 2;
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 7);
+          g.addColorStop(0, `rgba(220, 255, 140, ${0.9 * a})`); g.addColorStop(1, 'rgba(160, 255, 100, 0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 7, 0, 7); ctx.fill();
+          break;
+        }
+        case 'snow':
+          p.y += p.vy * dt; p.x += (p.vx + Math.sin(t + p.ph) * 14) * dt;
+          if (p.y > H + 10) spawn(p);
+          ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + p.r * 0.15})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+          break;
+        case 'rain':
+          p.y += p.vy * dt; p.x += p.vy * 0.18 * dt;
+          if (p.y > H + 20) spawn(p);
+          ctx.strokeStyle = 'rgba(170, 190, 255, .35)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.len * 0.18, p.y - p.len); ctx.stroke();
+          break;
+        case 'stars': {
+          const a = 0.35 + 0.65 * Math.abs(Math.sin(t * p.sp + p.ph));
+          ctx.fillStyle = `rgba(255, 255, 255, ${a})`;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+          break;
+        }
+        case 'sand':
+          p.x += p.vx * dt; p.y += (p.vy + Math.sin(t * 2 + p.ph) * 8) * dt;
+          if (p.x > W + 10) spawn(p);
+          ctx.fillStyle = 'rgba(255, 215, 150, .5)';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill();
+          break;
+      }
+    }
+    // tempesta: lampi ogni tanto
+    if (A.fx === 'rain') {
+      if (now > nextBolt) { flash = 1; nextBolt = now + R(5000, 11000); }
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(200, 215, 255, ${flash * 0.35})`; ctx.fillRect(0, 0, W, H);
+        if (flash > 0.85) {
+          ctx.strokeStyle = 'rgba(235, 240, 255, .9)'; ctx.lineWidth = 2; ctx.beginPath();
+          let x = R(W * 0.2, W * 0.8), y = 0; ctx.moveTo(x, y);
+          while (y < H * 0.45) { x += R(-25, 25); y += R(15, 35); ctx.lineTo(x, y); }
+          ctx.stroke();
+        }
+        flash -= dt * 2.2;
+      }
+    }
+    // cosmo: stella cadente
+    if (A.fx === 'stars') {
+      if (!shoot && now > nextShoot) { shoot = { x: R(0, W * 0.6), y: R(0, H * 0.4), life: 1 }; nextShoot = now + R(4000, 9000); }
+      if (shoot) {
+        shoot.x += 520 * dt; shoot.y += 220 * dt; shoot.life -= dt * 1.4;
+        const g = ctx.createLinearGradient(shoot.x, shoot.y, shoot.x - 90, shoot.y - 38);
+        g.addColorStop(0, `rgba(255, 255, 255, ${Math.max(0, shoot.life)})`); g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(shoot.x, shoot.y); ctx.lineTo(shoot.x - 90, shoot.y - 38); ctx.stroke();
+        if (shoot.life <= 0) shoot = null;
+      }
+    }
+    if (!still) arenaRAF = requestAnimationFrame(frame);
+  };
+  arenaRAF = requestAnimationFrame(frame);
+}
+
 /* ---------- apertura e chiusura ---------- */
 function ensureView() {
   let v = view();
@@ -1791,6 +1933,7 @@ function closeDuel() {
   dismissSheet();
   closeZoom();
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
+  stopArena();
   const v = view();
   if (v) v.hidden = true;
   document.getElementById('home').hidden = false;
@@ -1803,6 +1946,7 @@ async function start(cfg) {
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
   ['home', 'deckView', 'editor'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
   v.hidden = false;
+  startArena(cfg.arena || 'classic');
   v.querySelector('.duel-status').innerHTML = '<b>Duello</b><small>Preparazione…</small>';
   const body = v.querySelector('.duel-body');
   const steps = [];
