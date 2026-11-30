@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v46 — Duella: pescata dal Deck, NEGATE "congelato", CPU più lenta
+- Pescata manuale: niente più schermo scurito; si illumina solo il **Deck** (con la scritta "Pesca")
+  e si pesca **toccando il Deck**. La carta esce con un leggero zoom, si gira e va in mano.
+- Negazione in stile Master Duel: la carta si **congela** (ghiaccio che si allarga, crepe, schegge)
+  e compare la scritta **NEGATE**; nuovo suono di ghiaccio che si incrina.
+- CPU più lenta: pausa dopo ogni mossa di circa 2,6 s (Lenta), 1,5 s (Normale), 0,7 s (Veloce);
+  le carte attivate restano al centro più a lungo.
+
 ### v45 — Duella: pescata manuale
 - Nella tua Draw Phase il duello si ferma: il Deck si illumina e compare **"Tocca per pescare"**.
   Toccando, la carta esce dal Deck, arriva al centro dello schermo, si gira mostrando cosa hai pescato

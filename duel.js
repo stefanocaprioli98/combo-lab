@@ -370,8 +370,8 @@ function afterCpuMove() {
   render();
   cpuCaption();
   const myD = D;
-  const pause = { slow: 1500, normal: 900, fast: 450 }[D.cfg.speed || 'slow'] || 1500;
-  const wait = Math.max(D.cfg.ai === 'off' ? 250 : pause, fxBusyUntil - performance.now() + pause * 0.5);
+  const pause = { slow: 2600, normal: 1500, fast: 700 }[D.cfg.speed || 'slow'] || 2600;
+  const wait = Math.max(D.cfg.ai === 'off' ? 400 : pause, fxBusyUntil - performance.now() + pause * 0.6);
   setTimeout(() => { if (D === myD && !D.over) step(); }, wait);
 }
 /* "la CPU sta pensando" (livello Difficile) */
@@ -960,7 +960,8 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
   const top = list && list.length ? list[list.length - 1] : null;
   const faceup = loc === L.GRAVE || loc === L.REMOVED;
   const any = opts.act ? ' act' + (opts.glow ? ' ' + opts.glow : '') : '';
-  return `<button class="dpile${any}" data-pile="${p}|${loc}">
+  const glow = D && D.drawGo && p === D.me && loc === L.DECK ? ' draw-glow' : '';
+  return `<button class="dpile${any}${glow}" data-pile="${p}|${loc}">
     ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
     <b>${count}</b><small>${label}</small></button>`;
 }
@@ -1155,8 +1156,8 @@ function playFx() {
     if (fx.kind === 'banner' && fx.turn) cur += 450;
     let delay = cur;
     if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
-    else if (fx.kind === 'chain') cur += 750;
-    else if (fx.kind === 'negate') cur += 1300;
+    else if (fx.kind === 'chain') cur += 1150;
+    else if (fx.kind === 'negate') cur += 1900;
     else if (fx.kind === 'move') { cur += 110; moved = true; }
     else if (fx.kind !== 'sound') cur += 60;
     setTimeout(() => {
@@ -1198,10 +1199,16 @@ function showNegate(fx) {
   if (reduceMotion()) return;
   const d = document.createElement('div');
   d.className = 'dneg' + (fx.mine ? ' mine' : '');
-  d.innerHTML = `<div class="dneg-card"><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'"><div class="dneg-seal"><span>✕</span></div></div>
-    <b>${fx.act ? 'Attivazione annullata' : 'Effetto annullato'}</b><small>Catena ${fx.n} · ${esc(nameOf(fx.code))}</small>`;
+  // effetto "congelamento" come in Master Duel: la carta si copre di ghiaccio e compare NEGATE
+  const shards = Array.from({ length: 10 }, (_, i) => {
+    const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.4, dist = 90 + Math.random() * 70;
+    return `<i style="--sx:${Math.cos(ang) * dist}px;--sy:${Math.sin(ang) * dist}px;--sr:${Math.round(Math.random() * 360)}deg;animation-delay:${0.3 + Math.random() * 0.15}s"></i>`;
+  }).join('');
+  d.innerHTML = `<div class="dneg-card"><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'">
+      <div class="dneg-frost"></div><div class="dneg-cracks"></div><div class="dneg-shards">${shards}</div></div>
+    <b class="dneg-word">NEGATE</b><small>${fx.act ? 'Attivazione annullata' : 'Effetto annullato'} · Catena ${fx.n} · ${esc(nameOf(fx.code))}</small>`;
   v.appendChild(d);
-  setTimeout(() => d.remove(), 1500);
+  setTimeout(() => d.remove(), 2100);
 }
 
 /* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */
@@ -1344,7 +1351,7 @@ function showChainCard(fx) {
   d.className = 'dfx-card' + (fx.mine ? '' : ' opp');
   d.innerHTML = `<div class="dfx-glow"></div><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'"><span>Catena ${fx.n} · ${esc(nameOf(fx.code))}</span>`;
   v.appendChild(d);
-  setTimeout(() => d.remove(), 1300);
+  setTimeout(() => d.remove(), 1800);
 }
 
 
@@ -1903,35 +1910,33 @@ function drawPrompt(cont) {
   const v = view();
   const deck = v.querySelector(`[data-pile="${D.me}|${L.DECK}"]`);
   if (deck) deck.classList.add('draw-glow');
-  const o = document.createElement('div');
-  o.className = 'ddraw';
-  o.innerHTML = `<div class="ddraw-hint"><span>👆</span><b>Tocca per pescare</b><small>Draw Phase</small></div>`;
-  v.appendChild(o);
-  let done = false;
-  const go = () => {
-    if (done) return;
-    done = true;
-    o.classList.add('out');
+  // tocco sul Deck (gestito nel click del tavolo)
+  D.drawGo = () => {
+    if (!D.drawGo) return;
+    D.drawGo = null;
     sfx('draw');
     const codes = D.pendingDraw ? D.pendingDraw.codes : [];
     const finish = () => {
-      o.remove();
       if (deck) deck.classList.remove('draw-glow');
       D.pendingDraw = null;
       cont();
     };
     if (!codes.length || reduceMotion() || !deck) return finish();
+    deck.classList.remove('draw-glow');
     revealDraw(codes[0], deck.getBoundingClientRect(), finish);
   };
-  o.addEventListener('click', go);
+  if (!deck) D.drawGo();
 }
 function revealDraw(code, from, done) {
   const v = view();
   const el = document.createElement('div');
   el.className = 'ddraw-card';
   el.innerHTML = `<div class="ddc-inner"><span class="back ddc-back"></span><img class="ddc-front" src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>`;
-  const W = Math.min(window.innerWidth * 0.5, 240), H = W * 86 / 59;
-  Object.assign(el.style, { left: (window.innerWidth - W) / 2 + 'px', top: (window.innerHeight - H) / 2 - 20 + 'px', width: W + 'px', height: H + 'px' });
+  // un po' più grande del Deck, appena sopra di esso
+  const W = Math.min(from.width * 1.9, 150), H = W * 86 / 59;
+  const cx = Math.min(window.innerWidth - W / 2 - 8, Math.max(W / 2 + 8, from.left + from.width / 2 - W * 0.6));
+  const cy = Math.max(H / 2 + 8, from.top + from.height / 2 - H * 0.55);
+  Object.assign(el.style, { left: cx - W / 2 + 'px', top: cy - H / 2 + 'px', width: W + 'px', height: H + 'px' });
   document.body.appendChild(el);
   const r = el.getBoundingClientRect();
   const dx = from.left + from.width / 2 - (r.left + r.width / 2), dy = from.top + from.height / 2 - (r.top + r.height / 2);
@@ -1952,7 +1957,7 @@ function revealDraw(code, from, done) {
       const s1 = (lr ? lr.width : 64) / r.width;
       const a3 = el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${tx}px, ${ty}px) scale(${s1})`, opacity: .9 }], { duration: 420, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' });
       a3.onfinish = () => { el.remove(); done(); };
-    }, 1150);
+    }, 950);
   };
 }
 
@@ -1997,6 +2002,8 @@ function ensureView() {
       return barAction(b.dataset.do);
     }
     const pile = e.target.closest('[data-pile]');
+    if (pile && D.drawGo && pile.dataset.pile === `${D.me}|${L.DECK}`) return D.drawGo();
+    if (D.drawGo) return;   // durante la pescata si tocca solo il Deck
     if (pile) return onPile(pile.dataset.pile);
     const card = e.target.closest('.dc[data-k]');
     if (card) {

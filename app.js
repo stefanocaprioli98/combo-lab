@@ -565,9 +565,11 @@ function playSfx(name) {
     case 'hit':
       tone(140, 0, 0.42, { type: 'square', to: 45, gain: 0.16 }); noise(0, 0.3, { filter: 'lowpass', freq: 900, to: 200, gain: 0.32 });
       break;
-    case 'negate':
-      tone(320, 0, 0.35, { type: 'sawtooth', to: 90, gain: 0.16 }); noise(0, 0.25, { filter: 'lowpass', freq: 1200, to: 200, gain: 0.3 });
-      tone(180, 0.28, 0.4, { type: 'square', to: 70, gain: 0.12 });
+    case 'negate':   // ghiaccio che si forma e si incrina
+      noise(0, 0.5, { filter: 'highpass', freq: 3000, to: 7000, gain: 0.12, attack: 0.2 });
+      tone(1760, 0.05, 0.6, { type: 'sine', to: 2640, gain: 0.07 }); tone(2349, 0.12, 0.55, { type: 'sine', gain: 0.05 });
+      for (let i = 0; i < 5; i++) noise(0.32 + i * 0.035, 0.04, { freq: 2500 + i * 900, q: 4, gain: 0.3 });
+      tone(110, 0.32, 0.35, { type: 'triangle', to: 55, gain: 0.18 });
       break;
     case 'heal': [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.3, { type: 'sine', gain: 0.14 })); break;
     case 'phase': tone(660, 0, 0.08, { type: 'triangle', gain: 0.12 }); tone(990, 0.06, 0.1, { type: 'triangle', gain: 0.1 }); break;
