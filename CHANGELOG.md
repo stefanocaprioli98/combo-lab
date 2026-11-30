@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v75 — Duella: portale dimensionale per le carte bandite
+- Quando una carta viene bandita, sotto di lei si apre un **portale dimensionale** viola e azzurro (a terra, in
+  prospettiva, con un vortice che gira e scintille risucchiate): la carta trema, viene risucchiata ruotando e
+  il portale si richiude; poi un **secondo portale** si apre sulla zona delle carte bandite, la carta ne esce
+  ruotando e si posa (in orizzontale, come la zona), e il portale svanisce. Con un suono di risucchio.
+- Vale per le carte bandite dal campo, dalla mano, dal Cimitero o dal Deck, con grafica Alta e Media; con la
+  grafica Bassa la carta si sposta semplicemente.
+- Più carte bandite insieme partono una dopo l'altra.
+
 ### v74 — Deck e Duella: versioni originali (pre-errata) delle carte
 - 67 carte hanno ora anche la **versione originale, precedente alle errata** (per esempio Sangan, Witch of the
   Black Forest, Brionac, Dark Magician of Chaos, Crush Card Virus, Necrovalley, Ring of Destruction, Imperial

@@ -1468,7 +1468,10 @@ function playFx() {
     if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'negate') cur += 1900;
-    else if (fx.kind === 'move') { cur += 110; moved = true; }
+    else if (fx.kind === 'move') {
+      const ban = GFX !== 'low' && (fx.to.location & 0x3ff) === L.REMOVED && (fx.from.location & 0x3ff) !== L.REMOVED;
+      cur += ban ? 650 : 110; moved = true;
+    }
     else if (fx.kind === 'summon' && gfxHigh()) cur += isBoss(fx.code) ? 1500 : 380;   // grafica Alta: c'è l'effetto da vedere
     else if (fx.kind === 'attack') {
       fx.lethal = fx.lethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
@@ -1793,7 +1796,9 @@ function fly(fx) {
   if (!a.width || !b.width) return;
   const show = fx.code && !(hiddenFor(fx.from) && hiddenFor(fx.to));
   const fromLoc = fx.from.location & 0x3ff, toLoc = fx.to.location & 0x3ff;
-  if (gfxHigh() && show && (fromLoc === L.MZONE || fromLoc === L.SZONE) && (toLoc === L.GRAVE || toLoc === L.REMOVED)) {
+  // carta bandita: cade in un portale e riappare da un portale sulla zona delle carte bandite
+  if (toLoc === L.REMOVED && fromLoc !== L.REMOVED && GFX !== 'low') return portalBanish(fx, a, b, show, toEl);
+  if (gfxHigh() && show && (fromLoc === L.MZONE || fromLoc === L.SZONE) && toLoc === L.GRAVE) {
     debris(fx, a, b, toLoc === L.REMOVED);
     return;
   }
@@ -1814,6 +1819,65 @@ function fly(fx) {
   ], { duration: 520, easing: 'cubic-bezier(.35, .1, .25, 1)' });
   const done = () => { el.remove(); if (isCell) toEl.style.visibility = ''; };
   anim.onfinish = done; anim.oncancel = done;
+}
+
+/* ---------- portale dimensionale per le carte bandite ---------- */
+function makePortal(cx, cy, w, cls = '') {
+  const pt = document.createElement('div');
+  pt.className = 'dportal' + (cls ? ' ' + cls : '');
+  Object.assign(pt.style, { left: cx + 'px', top: cy + 'px' });
+  pt.style.setProperty('--w', Math.max(48, w) + 'px');
+  pt.innerHTML = '<i class="pt-glow"></i><i class="pt-swirl"></i><i class="pt-swirl s2"></i><i class="pt-core"></i><i class="pt-ring"></i>'
+    + Array.from({ length: 8 }, (_, k) => `<b style="--a:${k * 45 + Math.random() * 20}deg;--dl:${(Math.random() * 0.5).toFixed(2)}s"></b>`).join('');
+  document.body.appendChild(pt);
+  return pt;
+}
+function closePortal(pt, after = 0) {
+  setTimeout(() => { pt.classList.add('closing'); setTimeout(() => pt.remove(), 380); }, after);
+}
+function portalBanish(fx, a, b, show, toEl) {
+  sfx('portal');
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  const bx = b.left + b.width / 2, by = b.top + b.height / 2;
+  // 1) si apre il portale sotto la carta
+  const p1 = makePortal(ax, ay + a.height * 0.28, a.width * 1.9);
+  const card = document.createElement('div');
+  card.className = 'dfly dportal-card';
+  card.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
+  Object.assign(card.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  document.body.appendChild(card);
+  // la carta trema, si solleva un attimo e poi viene risucchiata ruotando
+  card.animate([
+    { transform: 'translate(0, 0) rotate(0) scale(1)', filter: 'brightness(1)', opacity: 1 },
+    { transform: 'translate(0, -10px) rotate(-4deg) scale(1.04)', filter: 'brightness(1.3) hue-rotate(0deg)', opacity: 1, offset: 0.22 },
+    { transform: 'translate(2px, -6px) rotate(5deg) scale(1.02)', filter: 'brightness(1.4) hue-rotate(40deg)', opacity: 1, offset: 0.34 },
+    { transform: `translate(0, ${a.height * 0.22}px) rotate(260deg) scale(.45)`, filter: 'brightness(1.8) hue-rotate(120deg)', opacity: .9, offset: 0.75 },
+    { transform: `translate(0, ${a.height * 0.3}px) rotate(540deg) scale(0)`, filter: 'brightness(2.5) hue-rotate(180deg)', opacity: 0 }
+  ], { duration: 900, delay: 120, easing: 'cubic-bezier(.5, 0, .75, .4)', fill: 'both' });
+  closePortal(p1, 1000);
+  // 2) la zona delle carte bandite resta vuota finché la carta non esce dal secondo portale
+  const pile = toEl && toEl.classList.contains('dpile') ? toEl : null;
+  if (pile) pile.style.visibility = 'hidden';
+  setTimeout(() => {
+    card.remove();
+    const p2 = makePortal(bx, by, Math.max(b.width, b.height) * 1.3, 'out');
+    const c2 = document.createElement('div');
+    c2.className = 'dfly dportal-card';
+    c2.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
+    const w = a.width * 0.8, h = a.height * 0.8;
+    Object.assign(c2.style, { left: bx - w / 2 + 'px', top: by - h / 2 + 'px', width: w + 'px', height: h + 'px' });
+    document.body.appendChild(c2);
+    const landRot = pile && pile.classList.contains('rem') ? 90 : 0;     // la zona bandite è in orizzontale
+    const fit = Math.min(b.width / (landRot ? h : w), b.height / (landRot ? w : h)) || 0.6;
+    c2.animate([
+      { transform: 'scale(0) rotate(-540deg)', filter: 'brightness(2.5) hue-rotate(180deg)', opacity: 0 },
+      { transform: 'scale(.9) rotate(-60deg) translateY(-14px)', filter: 'brightness(1.6) hue-rotate(60deg)', opacity: 1, offset: 0.55 },
+      { transform: `scale(${fit}) rotate(${landRot}deg)`, filter: 'brightness(1)', opacity: 1 }
+    ], { duration: 650, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'both' });
+    closePortal(p2, 520);
+    setTimeout(() => { c2.remove(); if (pile) pile.style.visibility = ''; }, 700);
+  }, 1050);
+  setTimeout(() => { if (pile) pile.style.visibility = ''; }, 2200);   // sicurezza
 }
 
 /* ---------- effetti della grafica Alta ---------- */

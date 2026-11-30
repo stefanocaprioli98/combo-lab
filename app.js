@@ -724,6 +724,13 @@ function playSfx(name) {
       noise(0.05, 0.9, { filter: 'highpass', freq: 3000, to: 8000, gain: 0.12 });
       tone(1320, 0.1, 1.2, { type: 'sine', gain: 0.06 }); tone(1980, 0.12, 1.1, { type: 'sine', gain: 0.04 });
       break;
+    case 'portal':   // portale dimensionale: risucchio che scende, poi riapertura
+      noise(0, 0.9, { freq: 2400, to: 200, q: 2, gain: 0.2, attack: 0.1 });
+      tone(520, 0.05, 0.9, { type: 'sine', to: 90, gain: 0.12, attack: 0.1 });
+      tone(260, 0.1, 0.8, { type: 'triangle', to: 60, gain: 0.1 });
+      noise(1.05, 0.5, { freq: 300, to: 3000, q: 2, gain: 0.14, attack: 0.05 });
+      tone(180, 1.05, 0.5, { type: 'sine', to: 700, gain: 0.08 });
+      break;
     case 'cutin':    // striscia del mostro importante: fruscio e accordo
       noise(0, 0.5, { freq: 600, to: 4500, q: 0.7, gain: 0.18, attack: 0.05 });
       tone(392, 0.12, 0.6, { type: 'triangle', gain: 0.12 }); tone(587, 0.18, 0.6, { type: 'triangle', gain: 0.1 }); tone(784, 0.24, 0.7, { type: 'sine', gain: 0.08 });

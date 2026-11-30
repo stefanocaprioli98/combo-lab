@@ -1677,3 +1677,31 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .dcard { position: relative; }
 .pre-badge { position: absolute; left: 3px; bottom: 3px; font-style: normal; font-size: 9px; font-weight: 900; letter-spacing: .5px; padding: 1px 4px; border-radius: 4px;
   background: #7b5cff; color: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .5); pointer-events: none; }
+
+/* ---------- portale dimensionale (carte bandite) ---------- */
+.dportal { position: fixed; width: 0; height: 0; z-index: 36; pointer-events: none; }
+.dportal i, .dportal b { position: absolute; display: block; left: 0; top: 0; }
+/* il portale è "a terra": un'ellisse schiacciata in prospettiva */
+.dportal .pt-glow, .dportal .pt-swirl, .dportal .pt-core, .dportal .pt-ring {
+  width: var(--w); height: calc(var(--w) * .42); margin: calc(var(--w) * -.21) 0 0 calc(var(--w) * -.5); border-radius: 50%; }
+.dportal .pt-glow { background: radial-gradient(ellipse, rgba(170, 90, 255, .55), rgba(60, 160, 255, .25) 55%, transparent 72%);
+  transform: scale(1.5); filter: blur(6px); animation: ptOpen .32s cubic-bezier(.2, .9, .3, 1.3) both; }
+.dportal .pt-swirl { background: repeating-conic-gradient(from 0deg, rgba(150, 70, 255, .95) 0 14deg, rgba(60, 180, 255, .85) 14deg 26deg, rgba(20, 0, 60, .9) 26deg 40deg);
+  -webkit-mask-image: radial-gradient(ellipse, #000 30%, rgba(0, 0, 0, .7) 55%, transparent 70%); mask-image: radial-gradient(ellipse, #000 30%, rgba(0, 0, 0, .7) 55%, transparent 70%);
+  animation: ptOpen .32s cubic-bezier(.2, .9, .3, 1.3) both, ptSpin 1s linear infinite; }
+.dportal .pt-swirl.s2 { opacity: .6; animation: ptOpen .32s cubic-bezier(.2, .9, .3, 1.3) both, ptSpin .7s linear infinite reverse; transform: scale(.75); }
+.dportal .pt-core { background: radial-gradient(ellipse, #000 0%, #05001a 35%, rgba(20, 0, 50, .8) 50%, transparent 65%); transform: scale(.7);
+  animation: ptOpen .32s ease-out both; }
+.dportal .pt-ring { border: 2px solid rgba(200, 160, 255, .95); box-shadow: 0 0 14px rgba(160, 90, 255, .9), inset 0 0 12px rgba(80, 180, 255, .8);
+  animation: ptOpen .32s cubic-bezier(.2, .9, .3, 1.3) both, ptPulse .5s ease-in-out .32s infinite alternate; }
+.dportal b { width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: #d9c2ff; box-shadow: 0 0 8px #a46bff;
+  transform: rotate(var(--a)) translateX(calc(var(--w) * .55)) scaleY(.42); animation: ptMote .9s ease-in var(--dl) infinite; opacity: 0; }
+@keyframes ptOpen { from { transform: scale(0); opacity: 0; } to { opacity: 1; } }
+@keyframes ptSpin { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes ptPulse { to { box-shadow: 0 0 22px rgba(190, 120, 255, 1), inset 0 0 16px rgba(80, 180, 255, 1); } }
+@keyframes ptMote { 0% { opacity: 0; } 30% { opacity: 1; } 100% { transform: rotate(calc(var(--a) + 120deg)) translateX(0) scaleY(.42); opacity: 0; } }
+.dportal.closing { animation: ptClose .36s cubic-bezier(.6, 0, .9, .4) forwards; }
+@keyframes ptClose { 0% { transform: scale(1); opacity: 1; } 60% { transform: scale(1.12, .3); opacity: 1; } 100% { transform: scale(0, 0); opacity: 0; } }
+.dportal.out .pt-swirl { animation-direction: normal, reverse; }
+.dportal-card { z-index: 37; }
+#duelView.gfx-low .dportal { display: none; }
