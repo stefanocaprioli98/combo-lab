@@ -664,6 +664,8 @@ function renderDuelSetup() {
       ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
       <label class="lbl">Chi inizia</label>
       ${seg('duelFirst', 'f', [['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']], ds.first || 'me')}
+      <label class="lbl">Pescata nella Draw Phase</label>
+      ${seg('duelDraw', 'dr', [['manual', '👆 Tocca per pescare'], ['auto', 'Automatica']], settings.manualDraw === false ? 'auto' : 'manual')}
       <label class="lbl">Risposte in catena</label>
       ${seg('duelChain', 'cm', [['auto', 'Auto'], ['always', 'Manuale'], ['never', 'Mai']], ['auto', 'always', 'never'].includes(settings.chainMode) ? settings.chainMode : 'auto')}
       <p class="muted small" id="duelChainInfo"></p>
@@ -694,6 +696,13 @@ function renderDuelSetup() {
   };
   const showChainInfo = () => { $('#duelChainInfo').textContent = CHAIN_INFO[$('#duelChain .on') ? $('#duelChain .on').dataset.cm : 'auto']; };
   showChainInfo();
+  $('#duelDraw').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...$('#duelDraw').children].forEach(x => x.classList.toggle('on', x === b));
+    settings.manualDraw = b.dataset.dr === 'manual';
+    saveJSON(KEY_SETTINGS, settings);
+  };
   $('#duelChain').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;

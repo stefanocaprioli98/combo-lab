@@ -300,11 +300,25 @@ function createDuel(cfg, first, setup) {
 function log(text, cls = '') { D.log.push({ text, cls }); }
 
 /* ---------- ciclo del motore ---------- */
-function step() {
+function step(resumeSt) {
   const { core } = E;
   for (let guard = 0; guard < 20000; guard++) {
-    const st = core.duelProcess(D.h);
-    for (const m of core.duelGetMessage(D.h)) onMsg(m);
+    let st;
+    if (resumeSt !== undefined) { st = resumeSt; resumeSt = undefined; }
+    else {
+      st = core.duelProcess(D.h);
+      for (const m of core.duelGetMessage(D.h)) onMsg(m);
+      // pescata manuale: ci si ferma finché non tocchi lo schermo
+      if (D.pendingDraw) {
+        if (D.replay || D.sim || !manualDraw()) D.pendingDraw = null;
+        else {
+          const s2 = st, myD = D;
+          render();
+          drawPrompt(() => { if (D === myD) step(s2); });
+          return;
+        }
+      }
+    }
     if (D.over || st === OcgProcessResult.END) { render(); return finish(); }
     if (st !== OcgProcessResult.WAITING) continue;
     const req = D.req;
@@ -402,7 +416,9 @@ function onMsg(m) {
       if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' });
       if (PHASE_BANNER[m.phase]) D.fx.push({ kind: 'banner', phase: m.phase, mine: D.tp === D.me });
       break;
-    case 90: log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
+    case 90:
+      if (m.player === D.me && D.phase === 1 && D.turn > 0) D.pendingDraw = { codes: m.drawn.map(c => c.code) };
+      log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
     case 60: case 62: case 64:
       if (m.controller !== D.me) D.oppEvent = true;
       log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
@@ -1006,7 +1022,9 @@ function render() {
   // carte appena arrivate in mano: quelle il cui codice compare più volte di prima
   const seen = new Map(), handCount = new Map();
   S[me].hand.forEach(c => handCount.set(c && c.code, (handCount.get(c && c.code) || 0) + 1));
-  const hand = S[me].hand.map((c, i) => {
+  const hideLast = D.pendingDraw ? D.pendingDraw.codes.length : 0;
+  const handList = hideLast ? S[me].hand.slice(0, -hideLast) : S[me].hand;
+  const hand = handList.map((c, i) => {
     const code = c && c.code, n = (seen.get(code) || 0) + 1;
     seen.set(code, n);
     const enter = n > (D.prevHand.get(code) || 0);
@@ -1874,6 +1892,68 @@ function startArena(id) {
     if (!still) arenaRAF = requestAnimationFrame(frame);
   };
   arenaRAF = requestAnimationFrame(frame);
+}
+
+/* ============================================================
+   Pescata manuale: nella tua Draw Phase tocchi per pescare; la carta esce dal Deck,
+   si gira al centro dello schermo e vola nella mano
+   ============================================================ */
+const manualDraw = () => settings.manualDraw !== false;
+function drawPrompt(cont) {
+  const v = view();
+  const deck = v.querySelector(`[data-pile="${D.me}|${L.DECK}"]`);
+  if (deck) deck.classList.add('draw-glow');
+  const o = document.createElement('div');
+  o.className = 'ddraw';
+  o.innerHTML = `<div class="ddraw-hint"><span>👆</span><b>Tocca per pescare</b><small>Draw Phase</small></div>`;
+  v.appendChild(o);
+  let done = false;
+  const go = () => {
+    if (done) return;
+    done = true;
+    o.classList.add('out');
+    sfx('draw');
+    const codes = D.pendingDraw ? D.pendingDraw.codes : [];
+    const finish = () => {
+      o.remove();
+      if (deck) deck.classList.remove('draw-glow');
+      D.pendingDraw = null;
+      cont();
+    };
+    if (!codes.length || reduceMotion() || !deck) return finish();
+    revealDraw(codes[0], deck.getBoundingClientRect(), finish);
+  };
+  o.addEventListener('click', go);
+}
+function revealDraw(code, from, done) {
+  const v = view();
+  const el = document.createElement('div');
+  el.className = 'ddraw-card';
+  el.innerHTML = `<div class="ddc-inner"><span class="back ddc-back"></span><img class="ddc-front" src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>`;
+  const W = Math.min(window.innerWidth * 0.5, 240), H = W * 86 / 59;
+  Object.assign(el.style, { left: (window.innerWidth - W) / 2 + 'px', top: (window.innerHeight - H) / 2 - 20 + 'px', width: W + 'px', height: H + 'px' });
+  document.body.appendChild(el);
+  const r = el.getBoundingClientRect();
+  const dx = from.left + from.width / 2 - (r.left + r.width / 2), dy = from.top + from.height / 2 - (r.top + r.height / 2);
+  const s0 = from.width / r.width;
+  // 1) dal Deck al centro
+  const a1 = el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s0})` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+  a1.onfinish = () => {
+    // 2) si gira
+    el.querySelector('.ddc-inner').animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
+    setTimeout(() => {
+      // 3) vola nella mano (in fondo a destra della mano)
+      const hand = v.querySelector('.dhand');
+      const hr = hand ? hand.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight - 80, width: 0, height: 80 };
+      const last = hand && hand.querySelector('.dc:last-of-type');
+      const lr = last ? last.getBoundingClientRect() : null;
+      const tx = (lr ? lr.right + 34 : hr.left + hr.width / 2) - (r.left + r.width / 2);
+      const ty = (lr ? lr.top + lr.height / 2 : hr.top + hr.height / 2) - (r.top + r.height / 2);
+      const s1 = (lr ? lr.width : 64) / r.width;
+      const a3 = el.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${tx}px, ${ty}px) scale(${s1})`, opacity: .9 }], { duration: 420, easing: 'cubic-bezier(.4, 0, .6, 1)', fill: 'forwards' });
+      a3.onfinish = () => { el.remove(); done(); };
+    }, 1150);
+  };
 }
 
 /* ---------- apertura e chiusura ---------- */

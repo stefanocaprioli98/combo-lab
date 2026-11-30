@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v45 — Duella: pescata manuale
+- Nella tua Draw Phase il duello si ferma: il Deck si illumina e compare **"Tocca per pescare"**.
+  Toccando, la carta esce dal Deck, arriva al centro dello schermo, si gira mostrando cosa hai pescato
+  e vola nella mano.
+- Nella schermata di inizio si può scegliere **Pescata nella Draw Phase**: "Tocca per pescare" (predefinita) o "Automatica".
+
 ### v44 — Duella: ATK e DEF modificati colorati
 - Sul campo, l'ATK e la DEF dei mostri diventano **verdi** se aumentati da un effetto e **rossi** se diminuiti.
 - Nella carta ingrandita e nell'anteprima su PC compare anche il valore originale, es. "ATK 3000 (orig. 2500)".

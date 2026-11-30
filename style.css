@@ -1296,3 +1296,19 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dc .stat i.up, .dstats .up { color: #5dff9a; text-shadow: 0 0 6px rgba(60, 255, 140, .6); }
 .dc .stat i.down, .dstats .down { color: #ff6b6b; text-shadow: 0 0 6px rgba(255, 70, 70, .6); }
 .dstats .orig { color: var(--muted); font-weight: 600; font-size: 11px; }
+
+/* ---------- pescata manuale ---------- */
+.ddraw { position: absolute; inset: 0; z-index: 24; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 32%;
+  background: radial-gradient(ellipse at 50% 60%, rgba(0, 0, 0, .15), rgba(0, 0, 0, .55)); cursor: pointer; animation: dzIn .25s ease-out; }
+.ddraw.out { animation: dzOut .2s ease-in forwards; }
+.ddraw-hint { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #fff; text-shadow: 0 2px 8px #000; animation: dDrawHint 1.4s ease-in-out infinite; }
+.ddraw-hint span { font-size: 40px; }
+.ddraw-hint b { font-family: var(--font-display); font-size: 24px; letter-spacing: 1px; color: var(--accent); }
+.ddraw-hint small { font-size: 12px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; opacity: .8; }
+@keyframes dDrawHint { 50% { transform: translateY(-8px); } }
+.dpile.draw-glow { z-index: 25; border-color: var(--accent); animation: dDeckGlow 1.1s ease-in-out infinite; }
+@keyframes dDeckGlow { 50% { box-shadow: 0 0 0 3px var(--accent), 0 0 26px 8px color-mix(in srgb, var(--accent) 70%, transparent); transform: scale(1.06); } }
+.ddraw-card { position: fixed; z-index: 40; pointer-events: none; perspective: 900px; }
+.ddc-inner { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.ddc-back, .ddc-front { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 10px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 16px 40px rgba(0, 0, 0, .6), 0 0 30px color-mix(in srgb, var(--accent) 40%, transparent); }
+.ddc-front { transform: rotateY(180deg); object-fit: cover; }
