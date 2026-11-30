@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v42 — Duella: regole Edison più fedeli al TCG
+- Le regole Edison usavano la "Master Rule 1" di EDOPro, che include una regola valida solo in Giappone (OCG).
+  Edison è un formato TCG, quindi quella regola è stata tolta; le altre restano uguali.
+
 ### v41 — Duella: campi di battaglia
 - Nella schermata di inizio si sceglie il **campo di battaglia**, con sfondo e particelle animate:
   Classico, 🌋 Vulcano (braci che salgono), 🌊 Abisso (bolle), 🌲 Foresta (lucciole), ❄️ Ghiacciaio (neve),

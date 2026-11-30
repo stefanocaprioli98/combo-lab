@@ -254,9 +254,10 @@ function createDuel(cfg, first, setup) {
   const team = { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 };
   const missing = new Set();
   const h = core.createDuel({
-    // Edison: regole del 2010 (Master Rule 1): si pesca al primo turno, una sola Magia Terreno per i due campi,
+    // Edison: regole del 2010 (Master Rule 1 di EDOPro) senza la regola solo-OCG "OCG_OBSOLETE_IGNITION" (0x100),
+    // perché Edison è un formato TCG: si pesca al primo turno, una sola Magia Terreno per i due campi,
     // niente Extra Monster Zone né Zone Pendulum. Altrimenti le regole attuali (Master Rule 5).
-    flags: cfg.rules === 'edison' ? OcgDuelMode.MODE_MR1 : OcgDuelMode.MODE_MR5,
+    flags: cfg.rules === 'edison' ? (OcgDuelMode.MODE_MR1 & ~0x100n) : OcgDuelMode.MODE_MR5,
     seed,
     team1: team, team2: team,
     cardReader: code => { const c = info(code); return c ? c.data : null; },
