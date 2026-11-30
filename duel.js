@@ -1213,6 +1213,7 @@ function playFx() {
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'negate') cur += 1900;
     else if (fx.kind === 'move') { cur += 110; moved = true; }
+    else if (fx.kind === 'attack') cur += ATK_T.hit + 350;   // distruzione e danni arrivano dopo l'impatto
     else if (fx.kind !== 'sound') cur += 60;
     setTimeout(() => {
       if (!D) return;
@@ -1330,40 +1331,92 @@ function hiddenFor(lp) {
   const loc = lp.location & 0x3ff;
   return loc === L.HAND || loc === L.DECK || ((loc === L.MZONE || loc === L.SZONE || loc === L.EXTRA) && (lp.position & 0xA));
 }
-/* attacco: il mostro si gira verso il bersaglio (o verso l'avversario se è diretto),
-   carica un attimo, scatta in avanti, colpisce e torna al suo posto */
+/* attacco in stile Master Duel (circa 1,9 s):
+   1) il mostro si solleva, si illumina e si gira verso il bersaglio, mentre una traccia rossa lo punta;
+   2) carica all'indietro; 3) scatta in avanti lasciando una scia; 4) impatto: lampo, onda d'urto,
+   scintille, il bersaglio trema e il campo sobbalza; 5) torna lentamente al suo posto */
+const ATK_T = { lift: 420, wind: 700, hit: 900, total: 1900 };
 function attackAnim(el, fx) {
   const v = view();
   let tgt = fx.tkey && v.querySelector(`.dc[data-k="${fx.tkey}"]`);
+  const direct = !tgt;
   if (!tgt) tgt = v.querySelector(`.dlp[data-p="${1 - fx.attacker}"]`);
   if (!tgt || reduceMotion()) return pulse(el, 'fx-attack', 900);
   const a = el.getBoundingClientRect(), b = tgt.getBoundingClientRect();
-  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  const ax = a.left + a.width / 2, ay = a.top + a.height / 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
+  const dx = bx - ax, dy = by - ay;
   // angolo rispetto alla direzione "in avanti" del mostro (in alto per me, in basso per l'avversario)
   const forward = fx.attacker === D.me ? -Math.PI / 2 : Math.PI / 2;
   let ang = (Math.atan2(dy, dx) - forward) * 180 / Math.PI;
   ang = ((ang + 540) % 360) - 180;
   ang = Math.max(-60, Math.min(60, ang));
-  const reach = fx.tkey ? 0.72 : 0.5;   // contro un mostro arriva quasi a toccarlo
-  el.style.zIndex = 6;
-  const glow = '0 0 0 2px #ff5a5a, 0 0 26px 8px rgba(255, 70, 70, .75)';
+  const reach = direct ? 0.55 : 0.74;   // contro un mostro arriva quasi a toccarlo
+  const T = ATK_T, at = ms => ms / T.total;
+  const glowA = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
+  const glowB = '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
+  const pose = (k, sc) => `translate(${dx * k}px, ${dy * k}px) rotate(${ang}deg) scale(${sc})`;
+  el.style.zIndex = 8;
   const anim = el.animate([
-    { transform: 'none', boxShadow: 'none' },
-    { transform: `rotate(${ang}deg) translate(0, 0) scale(1.06)`, boxShadow: glow, offset: 0.22 },
-    { transform: `translate(${-dx * 0.07}px, ${-dy * 0.07}px) rotate(${ang}deg) scale(1.1)`, boxShadow: glow, offset: 0.36 },
-    { transform: `translate(${dx * reach}px, ${dy * reach}px) rotate(${ang}deg) scale(1.16)`, boxShadow: glow, offset: 0.52 },
-    { transform: `translate(${dx * (reach - 0.06)}px, ${dy * (reach - 0.06)}px) rotate(${ang}deg) scale(1.12)`, boxShadow: glow, offset: 0.62 },
+    { transform: 'none', boxShadow: 'none', easing: 'cubic-bezier(.2, .8, .3, 1)' },
+    { transform: pose(0, 1.24), boxShadow: glowA, offset: at(T.lift), easing: 'ease-in-out' },
+    { transform: pose(-0.09, 1.28), boxShadow: glowB, offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
+    { transform: pose(reach, 1.16), boxShadow: glowB, offset: at(T.hit), easing: 'ease-out' },
+    { transform: pose(reach - 0.12, 1.2), boxShadow: glowA, offset: at(T.hit + 160), easing: 'ease-in-out' },
+    { transform: pose(reach - 0.1, 1.2), boxShadow: glowA, offset: at(T.hit + 380), easing: 'cubic-bezier(.4, 0, .2, 1)' },
     { transform: 'none', boxShadow: 'none' }
-  ], { duration: 1000, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+  ], { duration: T.total });
   const done = () => { el.style.zIndex = ''; };
   anim.onfinish = done; anim.oncancel = done;
-  // impatto sul bersaglio quando l'attaccante arriva
+
+  // traccia che punta il bersaglio
+  const aim = document.createElement('div');
+  aim.className = 'datk-aim';
+  const dist = Math.hypot(dx, dy);
+  Object.assign(aim.style, { left: ax + 'px', top: ay + 'px', width: dist + 'px', transform: `rotate(${Math.atan2(dy, dx)}rad)` });
+  document.body.appendChild(aim);
+  aim.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)', offset: 0.45 }, { opacity: 1, clipPath: 'inset(0 0 0 0)', offset: 0.8 }, { opacity: 0, clipPath: 'inset(0 0 0 0)' }],
+    { duration: T.hit, easing: 'ease-out', fill: 'forwards' });
+  setTimeout(() => aim.remove(), T.hit + 50);
+
+  // scia durante lo scatto: copie sbiadite che seguono il mostro
+  setTimeout(() => {
+    if (!el.isConnected) return;
+    for (let g = 1; g <= 4; g++) {
+      const ghost = el.cloneNode(true);
+      ghost.classList.add('datk-ghost');
+      ghost.removeAttribute('data-k');
+      Object.assign(ghost.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', margin: 0 });
+      document.body.appendChild(ghost);
+      const dly = g * 28;
+      ghost.animate([{ transform: pose(-0.09, 1.28), opacity: 0 }, { transform: pose(reach * 0.5, 1.22), opacity: 0.45 - g * 0.08, offset: 0.4 }, { transform: pose(reach, 1.16), opacity: 0 }],
+        { duration: T.hit - T.wind + 60, delay: dly, easing: 'cubic-bezier(.55, 0, 1, .6)', fill: 'both' });
+      setTimeout(() => ghost.remove(), T.hit - T.wind + 140 + dly);
+    }
+  }, T.wind);
+
+  // impatto
   setTimeout(() => {
     if (!tgt.isConnected) return;
-    if (tgt.classList.contains('dc')) pulse(tgt, 'fx-impact', 500);
-    else pulse(tgt, 'fx-hit', 600);
+    const r = tgt.getBoundingClientRect();
+    const ix = direct ? r.left + r.width / 2 : ax + dx * (reach + 0.12), iy = direct ? r.top + r.height / 2 : ay + dy * (reach + 0.12);
+    const burst = document.createElement('div');
+    burst.className = 'datk-burst' + (direct ? ' direct' : '');
+    burst.style.left = ix + 'px'; burst.style.top = iy + 'px';
+    burst.innerHTML = '<i class="f"></i><i class="r"></i><i class="r r2"></i>' +
+      Array.from({ length: 12 }, (_, k) => `<b style="--a:${(k / 12) * 360 + Math.random() * 20}deg;--d:${60 + Math.random() * 60}px"></b>`).join('');
+    document.body.appendChild(burst);
+    setTimeout(() => burst.remove(), 900);
+    if (tgt.classList.contains('dc')) {
+      tgt.animate([{ transform: 'none', filter: 'none' }, { transform: `translate(${dx > 0 ? 7 : -7}px, ${dy > 0 ? 6 : -6}px) rotate(${dx > 0 ? 4 : -4}deg)`, filter: 'brightness(2.2) saturate(.6)', offset: 0.12 },
+        { transform: 'translate(-4px, 2px) rotate(-2deg)', filter: 'brightness(1.4)', offset: 0.3 }, { transform: 'translate(3px, -1px)', offset: 0.5 }, { transform: 'translate(-1px, 0)', offset: 0.7 }, { transform: 'none', filter: 'none' }],
+        { duration: 560, easing: 'ease-out' });
+    } else pulse(tgt, 'fx-hit', 700);
+    const body = v.querySelector('.duel-body');
+    const amp = direct ? 9 : 6;
+    if (body) body.animate([{ transform: 'none' }, { transform: `translate(${amp}px, ${-amp * 0.6}px)` }, { transform: `translate(${-amp * 0.8}px, ${amp * 0.5}px)` },
+      { transform: `translate(${amp * 0.5}px, ${amp * 0.3}px)` }, { transform: `translate(${-amp * 0.2}px, 0)` }, { transform: 'none' }], { duration: 380, easing: 'ease-out' });
     sfx('hit');
-  }, 520);
+  }, T.hit);
 }
 
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;

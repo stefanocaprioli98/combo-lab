@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v60 — Duella: attacchi più lenti e in stile Master Duel
+- L'attacco ora dura circa 2 secondi ed è diviso in fasi: il mostro **si solleva** illuminandosi di rosso e si
+  gira verso il bersaglio mentre una **traccia** lo punta, **carica** all'indietro, **scatta** in avanti lasciando
+  una scia, poi **impatto** con lampo, onda d'urto e scintille; il bersaglio trema, il campo sobbalza
+  (di più con un attacco diretto) e il mostro torna lentamente al suo posto.
+- Distruzioni e perdita di Life Points arrivano dopo l'impatto, non più durante lo scatto.
+
 ### v59 — Duella: pausa più discreta, bagliore delle carte in mano non più tagliato
 - In pausa non compare più l'avviso al centro dello schermo: basta il tasto in alto, che diventa **arancione**
   (con una leggera pulsazione) finché la CPU è ferma.
