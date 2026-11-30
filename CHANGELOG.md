@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v66 — Duella: niente selezione del testo tenendo premuto
+- Durante il duello, tenendo premuto su carte, campo o finestre di scelta non si seleziona più il testo e non
+  compare il menu dell'immagine (salva/condividi) del telefono.
+
 ### v65 — Deck: tocco lungo senza selezione del testo (correzione)
 - Su iPhone la selezione partiva sulla carta appena aperta sotto il dito. Ora, finché tieni premuto, nessun testo
   della pagina si può selezionare e un'eventuale selezione viene cancellata subito; tutto torna normale poco dopo

@@ -2060,6 +2060,9 @@ function ensureView() {
     </header>
     <div class="duel-body"></div>`;
   document.body.insertBefore(v, document.getElementById('sheet'));
+  // tenendo premuto su una carta non si apre il menu del browser e non si seleziona niente
+  v.addEventListener('contextmenu', e => e.preventDefault());
+  v.addEventListener('selectstart', e => e.preventDefault());
   v.addEventListener('mouseover', e => {
     const card = e.target.closest('.dc[data-k]');
     if (card && !card.classList.contains('empty')) setPreview(card.dataset.k);

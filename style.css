@@ -1496,3 +1496,8 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .cpeek .btn small { font-weight: 600; opacity: .75; }
 
 html.no-select, html.no-select * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+
+/* duello: tenendo premuto non si seleziona il testo e non compare il menu dell'immagine */
+#duelView, #duelView *, html:has(#duelView:not([hidden])) #sheet, html:has(#duelView:not([hidden])) #sheet * {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#duelView img, html:has(#duelView:not([hidden])) #sheet img { -webkit-user-drag: none; }
