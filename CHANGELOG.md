@@ -7,6 +7,16 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v62 — Deck: ricerca carte con i filtri
+- Nella ricerca delle carte (Yu-Gi-Oh!) c'è il nuovo tasto **Filtri**: Tutte / Mostri / Magie / Trappole e poi,
+  per i mostri, tipo di mostro (Normale, Effetto, Rituale, Fusione, Synchro, Xyz, Link, Pendulum), Attributo,
+  Tipo (Drago, Guerriero…), Livello/Rango o valore Link, ATK e DEF minimi; per Magie e Trappole il loro tipo
+  (Terreno, Rapida, Continua, Contro-Trappola…).
+- I filtri funzionano anche senza scrivere il nome (risultati in ordine alfabetico, con "Mostra altre carte")
+  oppure insieme al nome. Restano impostati finché non premi "Azzera".
+- Nei deck **Edison** la ricerca, anche con i filtri, mostra solo le carte uscite fino al 2010; nei deck moderni
+  tutte le carte.
+
 ### v61 — Duella: bersagli da toccare sul campo, attacco diretto verso il centro
 - Quando un effetto chiede di scegliere carte che stanno sul campo (per esempio il bersaglio di
   Tifone Spaziale Mistico), ora le tocchi **direttamente sul tavolo**: le carte sceglibili hanno un **mirino

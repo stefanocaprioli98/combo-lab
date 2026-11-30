@@ -41,6 +41,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 
 ### Carte
 - Ricerca per nome inglese o italiano; spazi, trattini e simboli vengono ignorati.
+- **Filtri** (Yu-Gi-Oh!): Mostri/Magie/Trappole, tipo di mostro, Attributo, Tipo, Livello/Rango/Link, ATK e DEF minimi; nei deck Edison solo carte fino al 2010.
 - Testi in inglese (originale TCG); l'italiano è selezionabile nelle impostazioni.
 - Su computer, passando il mouse su una carta si vede l'immagine grande con l'effetto.
 

@@ -31,6 +31,7 @@ const ICONS = {
   more: '<circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/>',
   gear: '<path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+  filter: '<path d="M4 5h16l-6.5 7.5V19l-3 1.5v-8L4 5z"/>',
   next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>',
@@ -161,10 +162,51 @@ function normCard(c) {
   };
 }
 
-async function fetchCards(q, lang, fmt) {
+/* ---------- filtri della ricerca (tipo di carta, attributo, livello, ATK/DEF…) ---------- */
+const MON_TYPES = {
+  normal: 'Normal Monster,Normal Tuner Monster',
+  effect: 'Effect Monster,Flip Effect Monster,Tuner Monster,Spirit Monster,Union Effect Monster,Gemini Monster,Toon Monster',
+  ritual: 'Ritual Monster,Ritual Effect Monster,Pendulum Effect Ritual Monster',
+  fusion: 'Fusion Monster,Pendulum Effect Fusion Monster',
+  synchro: 'Synchro Monster,Synchro Tuner Monster,Synchro Pendulum Effect Monster',
+  xyz: 'XYZ Monster,XYZ Pendulum Effect Monster',
+  link: 'Link Monster',
+  pendulum: 'Pendulum Effect Monster,Pendulum Normal Monster,Pendulum Tuner Effect Monster,Pendulum Effect Fusion Monster,Synchro Pendulum Effect Monster,XYZ Pendulum Effect Monster,Pendulum Effect Ritual Monster,Pendulum Flip Effect Monster'
+};
+const ALL_MON = [...new Set(Object.values(MON_TYPES).join(',').split(','))].join(',');
+const MON_TYPE_IT = [['normal', 'Normale'], ['effect', 'Effetto'], ['ritual', 'Rituale'], ['fusion', 'Fusione'], ['synchro', 'Synchro'], ['xyz', 'Xyz'], ['link', 'Link'], ['pendulum', 'Pendulum']];
+const ATTR_IT = [['DARK', 'OSCURITÀ'], ['LIGHT', 'LUCE'], ['EARTH', 'TERRA'], ['WATER', 'ACQUA'], ['FIRE', 'FUOCO'], ['WIND', 'VENTO'], ['DIVINE', 'DIVINO']];
+const RACE_IT = [['Aqua', 'Acqua'], ['Beast', 'Bestia'], ['Beast-Warrior', 'Bestia-Guerriero'], ['Cyberse', 'Cyberso'], ['Dinosaur', 'Dinosauro'],
+  ['Divine-Beast', 'Divinità-Bestia'], ['Dragon', 'Drago'], ['Fairy', 'Fata'], ['Fiend', 'Demone'], ['Fish', 'Pesce'], ['Illusion', 'Illusione'],
+  ['Insect', 'Insetto'], ['Machine', 'Macchina'], ['Plant', 'Pianta'], ['Psychic', 'Psichico'], ['Pyro', 'Pyro'], ['Reptile', 'Rettile'],
+  ['Rock', 'Roccia'], ['Sea Serpent', 'Serpente Marino'], ['Spellcaster', 'Incantatore'], ['Thunder', 'Tuono'], ['Warrior', 'Guerriero'],
+  ['Winged Beast', 'Bestia Alata'], ['Wyrm', 'Wyrm'], ['Zombie', 'Zombie']];
+const SPELL_IT = [['Normal', 'Normale'], ['Quick-Play', 'Rapida'], ['Continuous', 'Continua'], ['Equip', 'Equipaggiamento'], ['Field', 'Terreno'], ['Ritual', 'Rituale']];
+const TRAP_IT = [['Normal', 'Normale'], ['Continuous', 'Continua'], ['Counter', 'Contro-Trappola']];
+const filtersActive = f => !!(f && (f.cat || f.attr || f.race || f.level || f.atk || f.def || f.mtype || f.stype));
+function filterParams(f) {
+  if (!filtersActive(f)) return '';
+  const P = [];
+  const add = (k, v) => P.push(`${k}=${encodeURIComponent(v)}`);
+  if (f.cat === 'spell' || f.cat === 'trap') {
+    add('type', f.cat === 'spell' ? 'Spell Card' : 'Trap Card');
+    if (f.stype) add('race', f.stype);
+  } else {
+    add('type', f.mtype ? MON_TYPES[f.mtype] : ALL_MON);
+    if (f.attr) add('attribute', f.attr);
+    if (f.race) add('race', f.race);
+    if (f.level) add(f.mtype === 'link' ? 'link' : 'level', f.level);
+    if (f.atk) add('atk', 'gte' + f.atk);
+    if (f.def && f.mtype !== 'link') add('def', 'gte' + f.def);
+  }
+  return '&' + P.join('&');
+}
+
+async function fetchCards(q, lang, fmt, filters, offset = 0) {
   // spazi e simboli diventano un jolly (%): "blue eyes" trova "Blue-Eyes", "ash blossom joyous" trova "Ash Blossom & Joyous"
   const pattern = q.trim().split(/[\s\-_'’.,:;&!?"()\/]+/).filter(Boolean).join('%');
-  let url = `${API}?fname=${encodeURIComponent(pattern)}&num=40&offset=0`;
+  let url = `${API}?${pattern ? `fname=${encodeURIComponent(pattern)}&` : ''}num=${SEARCH_PAGE}&offset=${offset}${filterParams(filters)}`;
+  if (!pattern) url += '&sort=name';
   if (fmt === 'edison') url += '&format=edison';
   if (lang !== 'en') url += `&language=${lang}`;
   const r = await fetch(url);
@@ -172,10 +214,13 @@ async function fetchCards(q, lang, fmt) {
   return Array.isArray(j.data) ? j.data : [];
 }
 
-/* Cerca sia nella lingua scelta sia in inglese e unisce i risultati per id */
-async function searchCards(q, fmt) {
-  const langs = settings.lang === 'en' ? ['en', 'it'] : [settings.lang, 'en'];
-  const res = await Promise.allSettled(langs.map(l => fetchCards(q, l, fmt)));
+/* Cerca sia nella lingua scelta sia in inglese e unisce i risultati per id.
+   Solo filtri (senza nome): una ricerca in inglese, poi nomi ed effetti tradotti nella lingua scelta */
+const SEARCH_PAGE = 60;
+async function searchCards(q, fmt, filters, offset = 0) {
+  const pref = settings.lang;
+  const langs = !q.trim() ? ['en'] : pref === 'en' ? ['en', 'it'] : [pref, 'en'];
+  const res = await Promise.allSettled(langs.map(l => fetchCards(q, l, fmt, filters, offset)));
   if (res.every(r => r.status === 'rejected')) throw new Error('offline');
   const map = new Map();
   res.forEach((r, i) => {
@@ -188,12 +233,11 @@ async function searchCards(q, fmt) {
       if (i === 0) { m.desc = c.desc; m.type = c.type; }
     }
   });
-  const pref = langs[0];
   // carte trovate solo con il nome nell'altra lingua: scarico nome ed effetto nella lingua scelta
   const missing = [...map.values()].filter(m => !m.names[pref]).map(m => m.id);
   if (missing.length) {
     try {
-      const tr = await fetchLang(missing.slice(0, 50), pref);
+      const tr = await fetchLang(missing.slice(0, 120), pref);
       for (const id of missing) {
         const t = tr.get(id), m = map.get(id);
         if (t && m) { m.names[pref] = t.name; m.desc = t.desc; m.type = t.type; }
@@ -203,7 +247,7 @@ async function searchCards(q, fmt) {
   return [...map.values()].map(m => {
     const name = m.names[pref] || m.names.en || m.name;
     const altName = Object.values(m.names).find(n => n !== name) || '';
-    const out = { ...m, name, altName, lang: m.names[pref] ? pref : langs[1] };
+    const out = { ...m, name, altName, lang: m.names[pref] ? pref : 'en' };
     if (fmt === 'edison') out.edison = true;
     delete out.names;
     return out;
@@ -284,16 +328,62 @@ function precache(card) {
 
 /* opts: deck (mostra prima le carte di quel deck; default = deck della combo aperta),
          keepOpen (resta aperto dopo la scelta), badge(card) -> numero copie, hint */
+let searchFilters = {};   // restano durante la sessione, così si possono aggiungere più carte con gli stessi filtri
 function openSearch(title, onPick, opts = {}) {
   const deck = 'deck' in opts ? opts.deck : (current ? deckById(current.deckId) : null);
   const deckCards = deck ? uniqueDeckCards(deck) : [];
-  const HINT_DB = 'Scrivi almeno 3 lettere del nome, in italiano o in inglese.';
+  const ygo = !opts.searchFn;          // i filtri valgono per Yu-Gi-Oh! (non per Magic)
+  const HINT_DB = ygo ? 'Scrivi almeno 3 lettere del nome (IT o EN), oppure usa i filtri.' : 'Scrivi almeno 3 lettere del nome, in italiano o in inglese.';
+  const F = searchFilters;
   openSheet(`<h2>${esc(title)}</h2>
     <label class="searchbox">${icon('search')}<input id="cardQ" type="search" placeholder="Nome carta (IT o EN)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
+    ${ygo ? '<div class="sf-bar"><button class="sf-toggle" id="sfToggle"></button><button class="sf-reset" id="sfReset">Azzera</button></div><div class="sf-panel" id="sfPanel" hidden></div>' : ''}
     ${opts.hint ? `<p class="muted small" style="margin:8px 0 0">${esc(opts.hint)}</p>` : ''}
     <div id="cardResults" class="results"></div>`, { tall: true });
   const q = $('#cardQ'), out = $('#cardResults');
-  let timer, token = 0, local = [], remote = [], status = '', shown = [];
+  let timer, token = 0, local = [], remote = [], status = '', shown = [], more = false, offset = 0;
+  const sel = (key, label, list) => `<label class="sf-field"><span>${label}</span><select data-f="${key}"><option value="">Tutti</option>${list.map(([v, l]) => `<option value="${esc(v)}"${String(F[key] || '') === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  const drawFilters = () => {
+    if (!ygo) return;
+    const n = ['cat', 'mtype', 'attr', 'race', 'level', 'atk', 'def', 'stype'].filter(k => F[k]).length;
+    $('#sfToggle').innerHTML = `${icon('filter')}<span>Filtri</span>${n ? `<b>${n}</b>` : ''}`;
+    $('#sfReset').hidden = !n;
+    const mon = F.cat === 'monster';
+    const lv = F.mtype === 'link' ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    $('#sfPanel').innerHTML = `<div class="seg sf-cat">${[['', 'Tutte'], ['monster', 'Mostri'], ['spell', 'Magie'], ['trap', 'Trappole']].map(([v, l]) => `<button data-cat="${v}"${(F.cat || '') === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+      ${mon ? `<div class="sf-grid">
+        ${sel('mtype', 'Tipo di mostro', MON_TYPE_IT)}
+        ${sel('attr', 'Attributo', ATTR_IT)}
+        ${sel('race', 'Tipo', RACE_IT)}
+        ${sel('level', F.mtype === 'link' ? 'Valore Link' : F.mtype === 'xyz' ? 'Rango' : 'Livello / Rango', lv.map(x => [x, F.mtype === 'link' ? `LINK-${x}` : `★ ${x}`]))}
+        <label class="sf-field"><span>ATK almeno</span><input data-f="atk" type="number" inputmode="numeric" min="0" step="100" placeholder="es. 2000" value="${esc(F.atk || '')}"></label>
+        ${F.mtype === 'link' ? '' : `<label class="sf-field"><span>DEF almeno</span><input data-f="def" type="number" inputmode="numeric" min="0" step="100" placeholder="es. 1500" value="${esc(F.def || '')}"></label>`}
+      </div>` : F.cat === 'spell' ? `<div class="sf-grid">${sel('stype', 'Tipo di Magia', SPELL_IT)}</div>`
+        : F.cat === 'trap' ? `<div class="sf-grid">${sel('stype', 'Tipo di Trappola', TRAP_IT)}</div>`
+        : '<p class="muted small" style="margin:8px 0 0">Scegli Mostri, Magie o Trappole per vedere gli altri filtri.</p>'}`;
+  };
+  if (ygo) {
+    $('#sfToggle').onclick = () => { $('#sfPanel').hidden = !$('#sfPanel').hidden; $('#sfToggle').classList.toggle('open', !$('#sfPanel').hidden); };
+    $('#sfReset').onclick = () => { Object.keys(F).forEach(k => delete F[k]); drawFilters(); runSearch(); };
+    $('#sfPanel').addEventListener('click', e => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      if ((F.cat || '') === b.dataset.cat) return;
+      Object.keys(F).forEach(k => delete F[k]);
+      if (b.dataset.cat) F.cat = b.dataset.cat;
+      drawFilters(); runSearch();
+    });
+    $('#sfPanel').addEventListener('change', e => {
+      const el = e.target.closest('[data-f]');
+      if (!el) return;
+      const k = el.dataset.f;
+      if (el.value) F[k] = el.value; else delete F[k];
+      if (k === 'mtype') { delete F.level; if (F.mtype === 'link') delete F.def; }
+      drawFilters(); runSearch();
+    });
+    drawFilters();
+    if (filtersActive(F)) { $('#sfPanel').hidden = false; $('#sfToggle').classList.add('open'); }
+  }
 
   const cardBtn = (c, i) => {
     const n = opts.badge ? opts.badge(c) : 0;
@@ -308,6 +398,7 @@ function openSearch(title, onPick, opts = {}) {
     if (local.length && rem.length) h += '<p class="res-h">Database</p>';
     h += rem.map((c, i) => cardBtn(c, local.length + i)).join('');
     if (status) h += `<p class="muted small">${esc(status)}</p>`;
+    if (more && !status) h += '<p><button class="btn sf-more" id="sfMore">Mostra altre carte</button></p>';
     out.innerHTML = h;
   };
   const filterLocal = v => {
@@ -320,12 +411,13 @@ function openSearch(title, onPick, opts = {}) {
   status = deckCards.length ? 'Oppure scrivi per cercare nel database.' : HINT_DB;
   draw();
 
-  q.addEventListener('input', () => {
+  function runSearch() {
     clearTimeout(timer);
     const v = q.value.trim();
-    local = filterLocal(v);
-    remote = [];
-    if (v.length < 3) {
+    const useF = ygo && filtersActive(F);
+    local = useF ? [] : filterLocal(v);       // con i filtri si mostrano solo i risultati del database
+    remote = []; more = false; offset = 0;
+    if (v.length < 3 && !useF) {
       token++;
       status = v.length ? 'Scrivi almeno 3 lettere per cercare nel database.' : (deckCards.length ? 'Oppure scrivi per cercare nel database.' : HINT_DB);
       draw();
@@ -333,23 +425,41 @@ function openSearch(title, onPick, opts = {}) {
     }
     status = 'Cerco…';
     draw();
+    const name = v.length >= 3 ? v : '';
     timer = setTimeout(async () => {
       const my = ++token;
       try {
-        const r = await (opts.searchFn || searchCards)(v, opts.format);
+        const r = ygo ? await searchCards(name, opts.format, useF ? F : null) : await opts.searchFn(v, opts.format);
         if (my !== token) return;
         remote = r;
-        status = r.length || local.length ? '' : 'Nessuna carta trovata.';
+        more = ygo && r.length >= SEARCH_PAGE;
+        status = r.length || local.length ? '' : (useF ? 'Nessuna carta con questi filtri.' : 'Nessuna carta trovata.');
       } catch {
         if (my !== token) return;
         status = 'Ricerca non disponibile. Sei offline?';
       }
       draw();
     }, 380);
-  });
+  }
+  q.addEventListener('input', runSearch);
+  if (ygo && filtersActive(F)) runSearch();
   q.addEventListener('keydown', e => { if (e.key === 'Enter') q.blur(); });
   if (opts.initialQuery) { q.value = opts.initialQuery; q.dispatchEvent(new Event('input')); }
-  out.addEventListener('click', e => {
+  out.addEventListener('click', async e => {
+    if (e.target.closest('#sfMore')) {
+      const my = token, btn = e.target.closest('#sfMore');
+      btn.disabled = true; btn.textContent = 'Carico…';
+      try {
+        offset += SEARCH_PAGE;
+        const v = q.value.trim();
+        const r = await searchCards(v.length >= 3 ? v : '', opts.format, filtersActive(F) ? F : null, offset);
+        if (my !== token) return;
+        const ids = new Set(remote.map(c => c.id));
+        remote = remote.concat(r.filter(c => !ids.has(c.id)));
+        more = r.length >= SEARCH_PAGE;
+      } catch { more = false; status = 'Ricerca non disponibile. Sei offline?'; }
+      return draw();
+    }
     const b = e.target.closest('.result');
     if (!b) return;
     onPick(shown[+b.dataset.i]);
