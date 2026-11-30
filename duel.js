@@ -1257,8 +1257,9 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
   const any = opts.act ? ' act' + (opts.glow ? ' ' + opts.glow : '') : '';
   const glow = D && D.drawGo && p === D.me && loc === L.DECK ? ' draw-glow' : '';
   const rem = loc === L.REMOVED ? ' rem' + (p === D.me ? ' mine' : '') : '';   // carte bandite: in orizzontale
-  const ext = loc === L.EXTRA ? ' extra' : '';                                     // Extra Deck: viola
-  return `<button class="dpile${any}${glow}${rem}${ext}" data-pile="${p}|${loc}">
+  const ext = loc === L.EXTRA ? ' extra' + (opts.act && opts.glow === 'g-sum' ? ' x-ready' : '') : '';   // Extra Deck: viola; scintilla se puoi evocare
+  const sparks = ext.includes('x-ready') ? '<span class="x-sparks">' + Array.from({ length: 10 }, (_, k) => `<i style="--x:${(8 + (k * 37) % 84)}%;--dl:${(k * 0.17).toFixed(2)}s"></i>`).join('') + '</span>' : '';
+  return `<button class="dpile${any}${glow}${rem}${ext}" data-pile="${p}|${loc}">${sparks}
     ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
     <b>${count}</b><small>${label}</small></button>`;
 }
@@ -1830,7 +1831,7 @@ function strikeAttack(fx) {
       Array.from({ length: NS }, (_, k) => `<b style="--a:${(k / NS) * 360 + Math.random() * 20}deg;--d:${(lethal ? 120 : 60) + Math.random() * (lethal ? 160 : 60)}px"></b>`).join('');
     document.body.appendChild(burst);
     setTimeout(() => burst.remove(), lethal ? 1500 : 900);
-    if (lethal) lethalImpact(v);
+    if (lethal) lethalImpact(v, ix, iy, 1 - p.attacker);
     const tgt = !g.direct && v.querySelector(`.dc[data-k="${p.tkey}"]`);
     if (tgt && !tgt.classList.contains('empty')) {
       tgt.animate([{ transform: 'none', filter: 'none' }, { transform: `translate(${g.dx > 0 ? 7 : -7}px, ${g.dy > 0 ? 6 : -6}px) rotate(${g.dx > 0 ? 4 : -4}deg)`, filter: 'brightness(2.2) saturate(.6)', offset: 0.12 },
@@ -1870,11 +1871,21 @@ function lethalHold(v, g) {
   const aura = document.createElement('div');
   aura.className = 'dl-aura';
   Object.assign(aura.style, { left: g.ax + 'px', top: g.ay + 'px', width: g.a.width * 2.4 + 'px', height: g.a.width * 2.4 + 'px' });
-  aura.innerHTML = '<i></i><i></i><i></i>';
+  // energia che converge sull'attaccante mentre carica (particelle che arrivano da tutte le parti)
+  aura.innerHTML = '<i></i><i></i><i></i>' + Array.from({ length: 28 }, (_, k) =>
+    `<b style="--a:${Math.round(k * 12.86 + Math.random() * 10)}deg;--d:${(1.2 + Math.random() * 1.6).toFixed(2)};--dl:${(Math.random() * 0.9).toFixed(2)}s"></b>`).join('');
   document.body.appendChild(aura);
-  return { ov, aura };
+  // il tavolo si scurisce e si "avvicina" leggermente all'attaccante
+  const field = v.querySelector('.dfield');
+  if (field) {
+    const fr = field.getBoundingClientRect();
+    field.style.transformOrigin = `${g.ax - fr.left}px ${g.ay - fr.top}px`;
+    field.classList.add('dl-zoom');
+  }
+  return { ov, aura, field };
 }
 function lethalGo(h, g, T) {
+  setTimeout(() => { if (h.field) h.field.classList.remove('dl-zoom'); }, T.wind + T.dash + 200);
   setTimeout(() => h.ov.classList.add('go'), Math.max(0, T.wind - 150));
   setTimeout(() => h.ov.remove(), T.wind + T.dash + 900);
   setTimeout(() => { h.aura.classList.add('out'); setTimeout(() => h.aura.remove(), 400); }, T.wind);
@@ -1888,15 +1899,41 @@ function lethalGo(h, g, T) {
   }, Math.max(0, T.wind - 60));
 }
 function lethalDrop(h) {
+  if (h.field) h.field.classList.remove('dl-zoom');
   h.ov.classList.add('go'); setTimeout(() => h.ov.remove(), 900);
   h.aura.classList.add('out'); setTimeout(() => h.aura.remove(), 400);
 }
 /* all'impatto del colpo finale: lampo bianco che vira al rosso su tutto lo schermo */
-function lethalImpact(v) {
-  const f = document.createElement('div');
-  f.className = 'dl-flash';
-  document.body.appendChild(f);
-  setTimeout(() => f.remove(), 1300);
+function lethalImpact(v, ix, iy, loser) {
+  const add = (cls, ms, style) => { const e = document.createElement('div'); e.className = cls; if (style) Object.assign(e.style, style); document.body.appendChild(e); setTimeout(() => e.remove(), ms); return e; };
+  // 1) attimo sospeso: il tavolo diventa in bianco e nero per un istante
+  const body = v.querySelector('.duel-body');
+  if (body) { body.classList.add('dl-hitstop'); setTimeout(() => body.classList.remove('dl-hitstop'), 200); }
+  // 2) lampo che vira dal bianco all'oro al rosso
+  add('dl-flash', 1400);
+  // 3) raggi di luce che ruotano dal punto d'impatto
+  const rays = add('dl-rays', 1500);
+  rays.style.setProperty('--x', ix + 'px'); rays.style.setProperty('--y', iy + 'px');
+  // 4) onde d'urto una dopo l'altra
+  for (let k = 0; k < 4; k++) {
+    const w = add('dl-wave', 1300, { left: ix + 'px', top: iy + 'px' });
+    w.style.animationDelay = (k * 0.12) + 's';
+  }
+  // 5) pioggia di braci e scintille che esplodono e ricadono
+  for (let k = 0; k < 46; k++) {
+    const e = add('dl-ember', 2000, { left: ix + 'px', top: iy + 'px' });
+    const ang = Math.random() * Math.PI * 2, sp = 140 + Math.random() * 320;
+    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp - 120, s = 0.5 + Math.random() * 1.4;
+    e.style.setProperty('--s', s.toFixed(2));
+    e.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: `translate(${vx * 0.6}px, ${vy * 0.6}px) scale(1)`, opacity: 1, offset: 0.35 },
+      { transform: `translate(${vx}px, ${vy + 420}px) scale(.3)`, opacity: 0 }
+    ], { duration: 1300 + Math.random() * 600, easing: 'cubic-bezier(.2, .6, .5, 1)', fill: 'forwards' });
+  }
+  // 6) i Life Points di chi perde tremano e diventano rossi
+  const lp = v.querySelector(`.dlp[data-p="${loser}"]`);
+  if (lp) pulse(lp, 'dl-ko', 1600);
 }
 
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;

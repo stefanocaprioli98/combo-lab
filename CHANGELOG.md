@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v83 — Duella: Colpo Finale più epico, Extra Deck che scintilla
+- **Colpo Finale** ancora più epico (sempre senza scritta): mentre il mostro carica, il campo si avvicina
+  leggermente a lui e si scurisce, e particelle di energia dorata convergono sull'attaccante; all'impatto un
+  istante sospeso in bianco e nero, poi lampo bianco → oro → rosso, **raggi di luce** che ruotano dal punto
+  d'impatto, **quattro onde d'urto** una dopo l'altra, una **pioggia di braci** che esplodono e ricadono e i Life
+  Points di chi perde che tremano e diventano rossi.
+- **Extra Deck**: quando puoi evocare qualcosa dall'Extra Deck, la pila ha un **bagliore viola-blu che pulsa**,
+  un riflesso di luce che la attraversa e **scintille** che salgono.
+
 ### v82 — Duella: congelamento della carta negata più lungo, con particelle di ghiaccio
 - La carta negata resta congelata **circa 3 secondi** (prima uno).
 - **Particelle di ghiaccio**: al momento del congelamento schizzano via 16 schegge di ghiaccio; per tutta la durata
