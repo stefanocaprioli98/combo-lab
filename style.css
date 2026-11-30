@@ -1862,3 +1862,24 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
   100% { opacity: 0; transform: translateY(-46px) scale(.4); } }
 #duelView.gfx-low .dpile.extra.x-ready, #duelView.gfx-low .dpile.extra.x-ready::before { animation: none; }
 #duelView.gfx-low .x-sparks { display: none; }
+
+/* Extra Deck evocabile: luce che corre lungo il bordo (scia viola-blu) */
+@property --xa { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.dfield .dpile.extra.x-ready { animation: none; box-shadow: 0 0 12px 3px rgba(130, 90, 255, .55), inset 0 0 14px rgba(170, 120, 255, .45); }
+.dpile.extra.x-ready::before {
+  inset: -3px; padding: 3px; border-radius: 9px; background: conic-gradient(from var(--xa),
+    transparent 0deg, transparent 200deg, rgba(110, 160, 255, .25) 250deg, #7ab8ff 300deg, #c9a4ff 335deg, #ffffff 352deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 5px #9d6bff) drop-shadow(0 0 9px #6aa8ff);
+  animation: xRun 1.6s linear infinite; }
+/* seconda luce più tenue che corre a metà giro di distanza */
+.dpile.extra.x-ready::after { content: ""; position: absolute; inset: -3px; padding: 3px; border-radius: 9px; pointer-events: none; z-index: 2;
+  background: conic-gradient(from calc(var(--xa) + 180deg), transparent 0deg, transparent 280deg, rgba(201, 164, 255, .7) 340deg, #fff 356deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: drop-shadow(0 0 4px #b98cff); animation: xRun 1.6s linear infinite; opacity: .8; }
+@keyframes xRun { to { --xa: 360deg; } }
+#duelView.gfx-low .dpile.extra.x-ready::before, #duelView.gfx-low .dpile.extra.x-ready::after { animation: none; }
+.dpile.extra.x-ready::before { inset: -4px; padding: 4px; filter: drop-shadow(0 0 6px #9d6bff) drop-shadow(0 0 12px #6aa8ff) brightness(1.25); }
+.dpile.extra.x-ready::after { inset: -4px; padding: 4px; }

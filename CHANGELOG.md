@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v84 — Duella: luce che corre sul bordo dell'Extra Deck
+- Quando puoi evocare dall'Extra Deck, sul bordo della pila **corrono due luci** (una viola-blu con la scia e una
+  bianco-lilla a metà giro), come le lucine di un'insegna, al posto del bagliore che pulsava. Restano le scintille.
+
 ### v83 — Duella: Colpo Finale più epico, Extra Deck che scintilla
 - **Colpo Finale** ancora più epico (sempre senza scritta): mentre il mostro carica, il campo si avvicina
   leggermente a lui e si scurisce, e particelle di energia dorata convergono sull'attaccante; all'impatto un
