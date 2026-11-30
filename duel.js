@@ -400,7 +400,9 @@ function afterCpuMove() {
   cpuCaption();
   const myD = D;
   const pause = { slow: 2600, normal: 1500, fast: 700 }[D.cfg.speed || 'slow'] || 2600;
-  const wait = Math.max(D.cfg.ai === 'off' ? 400 : pause, fxBusyUntil - performance.now() + pause * 0.6);
+  // dopo una battaglia i tempi sono già quelli giusti (attacco successivo 1,5 s dopo il danno)
+  const wait = D.fxBattle ? Math.max(150, fxBusyUntil - performance.now())
+    : Math.max(D.cfg.ai === 'off' ? 400 : pause, fxBusyUntil - performance.now() + pause * 0.6);
   setTimeout(() => { if (D === myD && !D.over) step(); }, wait);
 }
 /* tasto pausa: ferma la CPU per prendersi il tempo di guardare il campo */
@@ -1259,7 +1261,8 @@ function playFx() {
   const v = view();
   const now = performance.now();
   // tutto in fila, nell'ordine in cui è successo: fasce delle fasi, catene, spostamenti, evocazioni…
-  let cur = Math.max(0, fxBusyUntil - now), moved = false, battle = false;
+  // battaglia: il danno arriva 0,5 s dopo l'impatto; l'attacco successivo 1,5 s dopo il danno
+  let cur = Math.max(0, fxBusyUntil - now), moved = false, battle = false, battleMark = 0;
   for (const fx of list) {
     // al cambio di turno una piccola pausa in più, per capire che tocca all'altro giocatore
     if (fx.kind === 'banner' && fx.turn) cur += 450;
@@ -1270,10 +1273,10 @@ function playFx() {
     else if (fx.kind === 'move') { cur += 110; moved = true; }
     else if (fx.kind === 'attack') {
       fx.lethal = fx.lethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
-      cur += (fx.lethal ? LETHAL_T.hit + 700 : ATK_T.hit + 550); battle = true;
+      cur += (fx.lethal ? LETHAL_T.hit + 700 : ATK_T.hit + 500); battle = true; battleMark = cur;
     }   // distruzione e danni arrivano dopo l'impatto
     // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
-    else if (fx.kind === 'hit' || fx.kind === 'heal') cur += battle ? 1500 : 700;
+    else if (fx.kind === 'hit' || fx.kind === 'heal') { if (battle) battleMark = cur; else cur += 700; }
     else if (fx.kind !== 'sound') cur += 60;
     setTimeout(() => {
       if (!D) return;
@@ -1304,9 +1307,10 @@ function playFx() {
     }, delay);
   }
   // dopo una battaglia, una piccola pausa prima dell'attacco successivo
-  if (battle) cur += 500;
+  if (battle) cur = Math.max(cur, battleMark + 1500);
+  D.fxBattle = battle;
   // le finestre di scelta (e la CPU) aspettano la fine di tutto
-  if (list.length && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + cur + (moved ? 450 : 0));
+  if (list.length && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + cur + (moved && !battle ? 450 : 0));
 }
 
 /* Life Points che scorrono come un contatore */
@@ -1539,12 +1543,12 @@ function predictLethal(m) {
     return a.attack > t.attack && a.attack - t.attack >= D.lp[dp];
   } catch { return false; }
 }
-/* colpo finale: lo schermo si scurisce, compare la scritta, il mostro si carica di energia
+/* colpo finale: lo schermo si scurisce (bande da cinema), il mostro si carica di energia
    e durante lo scatto partono le linee di velocità verso il bersaglio */
 function lethalIntro(v, el, a, b, T) {
   const ov = document.createElement('div');
   ov.className = 'dlethal';
-  ov.innerHTML = '<div class="dl-vig"></div><div class="dl-bars"><i></i><i></i></div><div class="dl-word"><b>COLPO FINALE</b><small>FINAL ATTACK</small></div>';
+  ov.innerHTML = '<div class="dl-vig"></div><div class="dl-bars"><i></i><i></i></div>';
   v.appendChild(ov);
   sfx('charge');
   setTimeout(() => ov.classList.add('go'), T.wind - 150);           // la scritta esce prima dello scatto

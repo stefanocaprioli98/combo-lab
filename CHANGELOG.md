@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v70 — Duella: tempi della battaglia e Colpo Finale senza scritta
+- Il danno di un attacco arriva **0,5 secondi dopo l'impatto** (numero grande e contatore dei Life Points).
+- L'attacco successivo (secondo, terzo mostro…) parte **1,5 secondi dopo il danno**, anche quando il mostro
+  attaccato viene distrutto o non ci sono danni; per la CPU non si aggiunge più la pausa della velocità scelta
+  tra un attacco e l'altro.
+- Colpo Finale: tolta la scritta "COLPO FINALE"; restano bande da cinema, bordi rossi, carica di energia,
+  linee di velocità e impatto.
+
 ### v69 — Duella: animazione del Colpo Finale
 - Quando un attacco porta a 0 i Life Points di un giocatore (per esempio l'avversario ha 2000 LP e attacchi
   direttamente con 2100 ATK) parte una sequenza speciale di circa 3,5 secondi:
