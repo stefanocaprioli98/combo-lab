@@ -7,6 +7,19 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v71 — Duella: CPU più intelligente
+- La CPU ora "legge" le carte: capisce dal testo quali cercano, evocano, pescano, negano o sono hand trap.
+- **Normale**: gioca prima i searcher e le carte che fanno partire la combo (Magie Terreno incluse), non spreca
+  gli hand trap come evocazioni nel suo turno, quando cerca dal Deck prende le carte utili e non già in mano,
+  manda al Cimitero o usa come costo/materiale le carte che hanno effetti dal Cimitero, sceglie Attacco o Difesa
+  in base ai tuoi mostri, va subito in battaglia se ha il danno per vincere e copre trappole e Magie Rapide prima
+  di passare. Può fare fino a 70 mosse per turno (prima 30: si fermava a metà combo).
+- Hand trap e negazioni li usa solo sulle tue giocate importanti (searcher, evocazioni dal Deck, rimozioni,
+  mostri dell'Extra Deck), non sulla prima cosa che fai.
+- **Difficile**: prova sul motore anche quale carta cercare, quale effetto scegliere e se attivare gli effetti
+  facoltativi, oltre alle mosse; valuta meglio il campo (mostri che negano, hand trap in mano, carte coperte) e
+  pensa al massimo 2,5 secondi per mossa. Nei test chiude combo complete al primo turno.
+
 ### v70 — Duella: tempi della battaglia e Colpo Finale senza scritta
 - Il danno di un attacco arriva **0,5 secondi dopo l'impatto** (numero grande e contatore dei Life Points).
 - L'attacco successivo (secondo, terzo mostro…) parte **1,5 secondi dopo il danno**, anche quando il mostro

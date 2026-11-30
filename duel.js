@@ -481,6 +481,7 @@ function onMsg(m) {
     case 70:
       D.chainBy = m.controller;
       D.chainLinks[m.chain_size] = { code: m.code, key: keyOf(m.controller, m.location, m.sequence), mine: m.controller === D.me };
+      D.lastLink = D.chainLinks[m.chain_size];
       if (m.controller !== D.me) D.oppEvent = true;
       log(`Catena ${m.chain_size}: ${nameOf(m.code)} (${who(m.controller)})`, 'chain');
       D.fx.push({ kind: 'chain', key: keyOf(m.controller, m.location, m.sequence), code: m.code, n: m.chain_size, mine: m.controller === D.me });
@@ -571,13 +572,48 @@ function cpuAnswer(req) {
 const aiCpu = () => 1 - D.me;
 const chance = p => Math.random() < p;
 const cardType = code => { const c = info(code); return c ? c.data.type : 0; };
+
+/* ---------- cosa fa una carta, letto dal suo testo (una volta sola per carta) ---------- */
+const TAGS = new Map();
+function effTags(code) {
+  if (TAGS.has(code)) return TAGS.get(code);
+  const ci = info(code);
+  const d = ci ? String(ci.desc || '').toLowerCase() : '';
+  const t = ci ? ci.data.type : 0;
+  const g = {
+    search: /add (?:1|one|up to \w+|\w+)?[^.]{0,80}from your (?:deck|gy|graveyard)[^.]{0,30} to your hand|from your deck to your hand/.test(d),
+    summon: /special summon/.test(d),
+    fromDeckSS: /special summon[^.]{0,80}from your deck/.test(d),
+    draw: /\bdraw (?:1|2|3|one|two|three)\b/.test(d),
+    negate: /\bnegate\b/.test(d),
+    destroy: /\bdestroy\b/.test(d),
+    banish: /\bbanish\b/.test(d),
+    bounce: /return[^.]{0,40}to the hand/.test(d),
+    quick: /quick effect/.test(d) || (t & T.TRAP) !== 0 || (t & 0x10000) !== 0,
+    fromHand: /(?:discard this card|from your hand|send this card from your hand)/.test(d),
+    onSummon: /if this card is (?:normal|special) summoned|when this card is (?:normal|special) summoned/.test(d),
+    onNormal: /if this card is normal summoned|when this card is normal summoned/.test(d),
+    gyEffect: /if this card is sent to the (?:gy|graveyard)|if this card is (?:destroyed|discarded|banished)|while this card is in your (?:gy|graveyard)|you can banish this card from your (?:gy|graveyard)/.test(d),
+    oncePerTurn: /only use (?:this|each) effect/.test(d),
+    lpCost: /pay \d+ lp/.test(d)
+  };
+  g.handtrap = !!(t & T.MONSTER) && g.quick && g.fromHand && (g.negate || g.destroy || g.banish || g.summon);
+  g.interrupt = g.negate || ((g.destroy || g.banish || g.bounce) && g.quick);
+  g.starter = g.search || g.fromDeckSS || g.draw;
+  TAGS.set(code, g);
+  return g;
+}
+
 /* valore di una carta: più è alto, più conviene tenerla (o eliminarla all'avversario) */
 function cardValue(cl) {
   const ci = info(cl.code);
   if (!ci) return 1200;                       // carta coperta o sconosciuta
-  const t = ci.data.type;
+  const t = ci.data.type, g = effTags(cl.code);
   let v = t & T.MONSTER ? Math.max(ci.data.attack, ci.data.defense * 0.8) + ci.data.level * 60 : 1400;
   if (t & T.MONSTER && isExtraType(t)) v += 600;
+  if (g.interrupt) v += 700;                  // chi nega o toglie carte vale molto
+  if (g.starter) v += 450;
+  if (g.summon) v += 250;
   if ((cl.location & 0x3ff) === L.MZONE || (cl.location & 0x3ff) === L.SZONE) v += 300;   // sul terreno conta di più
   return v;
 }
@@ -590,6 +626,12 @@ function monsters(p) {
   return (E.core.duelQueryLocation(D.h, { flags: 1 | 2 | 8 | 256 | 512, controller: p, location: L.MZONE }) || [])
     .map((c, seq) => exists(c) ? Object.assign({ seq }, c) : null).filter(Boolean);
 }
+const handCodes = p => (E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.HAND }) || []).filter(exists).map(c => c.code);
+const fieldCount = p => {
+  const m = (E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.MZONE }) || []).filter(exists).length;
+  const s = (E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.SZONE }) || []).filter(exists).length;
+  return { m, s, all: m + s };
+};
 /* quanto "regge" un mostro bersaglio in battaglia */
 function defenderStat(c, lvl) {
   if (c.position & 0xA) return lvl === 'easy' ? 0 : 1500;      // coperto: valore stimato
@@ -601,87 +643,148 @@ function aiMark(c) { const m = D.aiUsed || (D.aiUsed = new Map()); m.set(aiUsedK
 const pickMax = (arr, f) => arr.reduce((b, x) => (b === null || f(x) > f(b) ? x : b), null);
 
 /* indici ordinati per una selezione di carte, secondo il motivo della scelta (suggerimento del motore) */
+const H_HARMFUL = [502, 503, 505, 507, 520, 549, 551, 575, 576, 577, 530];   // contro l'avversario
+const H_COSTS = [500, 501, 511, 512, 513, 519, 531, 532, 533];                // costi e materiali: carte meno preziose
 function aiRank(list, hint, lvl) {
   const cpu = aiCpu();
   const idx = list.map((c, i) => i);
   if (lvl === 'easy' && chance(0.5)) return shuffle(idx);
-  const harmful = [502, 503, 504, 505, 507, 520, 549, 551, 575, 576, 577, 530];   // contro l'avversario
-  const costs = [500, 501, 511, 512, 513, 519, 531, 532, 533];                     // costi: carte meno preziose
+  const allMine = list.every(c => c.controller === cpu);
+  const inHand = new Map();
+  if (hint === 506) for (const code of handCodes(cpu)) inHand.set(code, (inHand.get(code) || 0) + 1);
   const score = i => {
-    const c = list[i], mine = c.controller === cpu, v = cardValue(c);
-    if (costs.includes(hint)) return mine ? -v : -99999;
-    if (harmful.includes(hint)) return mine ? -50000 - v : v;
-    // aggiungere alla mano, evocare, posizionare, ecc.: le proprie carte migliori
+    const c = list[i], mine = c.controller === cpu, v = cardValue(c), g = effTags(c.code);
+    // costi, materiali, scarti: prima le carte che hanno un effetto quando vanno al Cimitero, poi le meno preziose
+    if (H_COSTS.includes(hint)) return mine ? -v + (g.gyEffect ? 1500 : 0) : -99999;
+    // mandare al Cimitero le proprie carte (dal Deck): quelle con effetti nel Cimitero
+    if (hint === 504 && allMine) return (g.gyEffect ? 3000 : 0) + (g.summon ? 300 : 0) - v * 0.2;
+    if (H_HARMFUL.includes(hint) || hint === 504) return mine ? -50000 - v : v;
+    // aggiungere alla mano: chi fa partire la combo e non è già in mano
+    if (hint === 506) {
+      const dup = inHand.get(c.code) || 0;
+      return (g.starter ? 2500 : 0) + (g.summon ? 1200 : 0) + (g.handtrap ? 900 : 0) + v * 0.3 - dup * 2200;
+    }
+    // evocare: il mostro più forte e con più effetti
+    if (hint === 509 || hint === 508) return v + (g.onSummon ? 800 : 0) + (g.interrupt ? 600 : 0);
     return mine ? v : v * 0.5;
   };
   return idx.sort((a, b) => score(b) - score(a));
 }
 
+/* minaccia dell'ultima carta che l'avversario ha messo in catena (per decidere se interromperla) */
+function chainThreat() {
+  const l = D.chainBy === D.me ? D.lastLink : null;
+  if (!l || !l.mine) return D.atkBy === D.me ? 2 : 0;
+  const g = effTags(l.code), t = cardType(l.code);
+  let th = 1;
+  if (g.search || g.fromDeckSS || g.draw) th += 2;
+  if (g.summon) th += 1;
+  if (g.negate || g.destroy || g.banish || g.bounce) th += 2;
+  if (isExtraType(t)) th += 1;
+  return th;
+}
+
+/* mossa della Main Phase: ogni azione possibile riceve un punteggio, si fa la migliore */
 function aiIdle(req, lvl) {
   const cpu = aiCpu();
   D.aiSteps = (D.aiStepTurn === D.turn ? D.aiSteps || 0 : 0) + 1;
   D.aiStepTurn = D.turn;
+  const oppField = fieldCount(D.me), myMons = monsters(cpu);
   const endOrBattle = () => {
-    const canAttack = req.to_bp && D.turn > 1 && monsters(cpu).some(m => m.position & 0x1 && m.attack > 0);
-    return { type: 1, action: canAttack ? 6 : 7, index: null };
+    const canAttack = req.to_bp && D.turn > 1 && myMons.some(m => m.position & 0x1 && m.attack > 0);
+    return { type: 1, action: canAttack && D.phase !== 256 ? 6 : 7, index: null };
   };
-  if (D.aiSteps > 30) return endOrBattle();
+  if (D.aiSteps > (lvl === 'easy' ? 25 : 70)) return endOrBattle();
   const main2 = D.phase === 256;
-  // 1) effetti attivabili (prima le Magie Terreno)
-  const acts = req.activates.map((c, i) => ({ c, i })).filter(({ c }) => aiCanUse(c));
-  if (acts.length && (lvl === 'normal' || chance(0.6))) {
-    const field = acts.find(({ c }) => (cardType(c.code) & 0x80000) && (c.location & 0x3ff) === L.HAND);
-    const a = field || (lvl === 'easy' ? acts[rnd(acts.length)] : acts[0]);
-    aiMark(a.c);
-    return { type: 1, action: 5, index: a.i };
+  // ha già il danno per vincere (campo avversario vuoto): subito in battaglia
+  if (!main2 && lvl !== 'easy' && req.to_bp && D.turn > 1 && !oppField.m) {
+    const dmg = myMons.filter(m => m.position & 0x1).reduce((t, m) => t + (m.attack || 0), 0);
+    if (dmg >= D.lp[D.me]) return { type: 1, action: 6, index: null };
   }
-  // 2) Evocazioni Speciali (la più forte)
-  if (req.special_summons.length && (lvl === 'normal' || chance(0.7))) {
-    const best = pickMax(req.special_summons.map((c, i) => ({ c, i })).filter(({ c }) => aiCanUse(c, 1)), ({ c }) => cardValue(c));
-    if (best) { aiMark(best.c); return { type: 1, action: 1, index: best.i }; }
-  }
-  // 3) Evocazione Normale o posizionamento del mostro migliore
-  if (!main2 || lvl === 'normal') {
-    const best = pickMax(req.summons.map((c, i) => ({ c, i })), ({ c }) => cardValue(c));
-    if (best) {
-      const ci = info(best.c.code);
-      const weak = ci && ci.data.attack < 1200 && ci.data.defense > ci.data.attack;
-      const setIdx = req.monster_sets.findIndex(c => c.code === best.c.code);
-      if (weak && setIdx >= 0 && lvl === 'normal') return { type: 1, action: 3, index: setIdx };
-      return { type: 1, action: 0, index: best.i };
-    }
-    if (req.monster_sets.length) return { type: 1, action: 3, index: 0 };
-  }
-  // 4) Trappole e Magie Rapide coperte (non al primo passaggio della Main Phase 1 se si può ancora attaccare)
-  const sets = req.spell_sets.map((c, i) => ({ c, i })).filter(({ c }) => {
-    const t = cardType(c.code);
-    return (t & T.TRAP) || (t & 0x10000);   // Trappola o Magia Rapida
+  const opts = [];
+  const add = (sc, resp, c) => { if (sc > 0) opts.push({ sc, resp, c }); };
+  req.activates.forEach((c, i) => {
+    if (!aiCanUse(c)) return;
+    const g = effTags(c.code), t = cardType(c.code), loc = c.location & 0x3ff;
+    let sc = 40;
+    if (g.search) sc += 45;
+    if (g.fromDeckSS) sc += 40;
+    if (g.draw) sc += 35;
+    if (g.summon) sc += 25;
+    if ((t & 0x80000) && loc === L.HAND) sc += 55;                       // Magia Terreno dalla mano
+    if ((g.destroy || g.banish || g.bounce) && !g.summon && !g.search) sc += oppField.all ? 30 : -60;   // rimozione: solo se c'è qualcosa
+    if (g.handtrap && loc === L.HAND) sc -= 70;                          // gli hand trap si tengono per il turno avversario
+    if (g.negate && !g.summon && !g.search) sc -= 40;                    // una negazione si usa in risposta
+    if ((t & T.TRAP) && !(g.summon || g.search)) sc -= 30;               // trappole: meglio nel turno avversario
+    if (g.lpCost && D.lp[cpu] < 2000) sc -= 50;
+    add(sc, { type: 1, action: 5, index: i }, c);
   });
-  if (sets.length && (lvl === 'normal' || chance(0.5))) return { type: 1, action: 4, index: sets[0].i };
-  return endOrBattle();
+  req.special_summons.forEach((c, i) => {
+    if (!aiCanUse(c, 1)) return;
+    const g = effTags(c.code), t = cardType(c.code);
+    let sc = 55 + cardValue(c) / 120;
+    if (isExtraType(t)) sc += 8;
+    if (g.onSummon) sc += 12;
+    add(sc, { type: 1, action: 1, index: i }, c);
+  });
+  if (!main2 || lvl !== 'easy') {
+    req.summons.forEach((c, i) => {
+      const g = effTags(c.code), ci = info(c.code);
+      let sc = 38 + cardValue(c) / 250 + (g.onNormal ? 30 : 0) + (g.starter ? 18 : 0) + (g.summon ? 10 : 0);
+      if (g.handtrap) sc -= 45;                                         // non sprecare l'hand trap come evocazione
+      const weak = ci && ci.data.attack < 1200 && ci.data.defense > ci.data.attack && !g.onNormal;
+      if (weak && lvl !== 'easy') {
+        const s = req.monster_sets.findIndex(x => x.code === c.code);
+        if (s >= 0) return add(sc - 6, { type: 1, action: 3, index: s }, null);
+      }
+      add(sc, { type: 1, action: 0, index: i }, null);
+    });
+    if (!req.summons.length) req.monster_sets.forEach((c, i) => add(14, { type: 1, action: 3, index: i }, null));
+  }
+  // Trappole e Magie Rapide: si coprono, prima di passare il turno
+  req.spell_sets.forEach((c, i) => {
+    const t = cardType(c.code);
+    if ((t & T.TRAP) || (t & 0x10000)) add(main2 || !req.to_bp || D.turn === 1 ? 12 : 6, { type: 1, action: 4, index: i }, null);
+  });
+  if (!opts.length) return endOrBattle();
+  opts.sort((a, b) => b.sc - a.sc);
+  let pick = opts[0];
+  if (lvl === 'easy') {
+    if (!chance(0.75)) return endOrBattle();
+    pick = opts[rnd(Math.min(3, opts.length))];
+  }
+  if (pick.c) aiMark(pick.c);
+  return pick.resp;
 }
 
 function aiBattle(req, lvl) {
   const cpu = aiCpu();
   D.aiAtk = (D.aiAtkTurn === D.turn ? D.aiAtk || 0 : 0) + 1;
   D.aiAtkTurn = D.turn;
-  const leave = { type: 0, action: req.to_m2 && lvl === 'normal' ? 2 : 3, index: null };
+  const leave = { type: 0, action: req.to_m2 && lvl !== 'easy' ? 2 : 3, index: null };
   if (D.aiAtk > 12) return leave;
   // effetti rapidi in battaglia
-  const chains = req.chains.map((c, i) => ({ c, i })).filter(({ c }) => aiCanUse(c, 1));
-  if (chains.length && chance(lvl === 'normal' ? 0.5 : 0.3)) { aiMark(chains[0].c); return { type: 0, action: 0, index: chains[0].i }; }
+  const chains = req.chains.map((c, i) => ({ c, i })).filter(({ c }) => aiCanUse(c, 1) && !effTags(c.code).handtrap);
+  if (chains.length && chance(lvl === 'easy' ? 0.3 : 0.5)) { aiMark(chains[0].c); return { type: 0, action: 0, index: chains[0].i }; }
   const foes = monsters(D.me);
+  const opLp = D.lp[D.me];
+  // colpo finale: se gli attacchi diretti bastano, si attacca diretto
+  const directAtk = req.attacks.filter(a => a.can_direct).map(a => (fieldMon(cpu, a.sequence) || {}).attack || 0);
+  const lethalNow = !foes.length && directAtk.reduce((s, x) => s + x, 0) >= opLp;
   let best = null;
   req.attacks.forEach((a, i) => {
     const me = fieldMon(cpu, a.sequence);
     if (!me) return;
     const atk = me.attack || 0;
-    if (a.can_direct && !foes.length) { const sc = 100000 + atk; if (!best || sc > best.sc) best = { i, sc, atk }; return; }
+    if (a.can_direct && !foes.length) { const sc = 100000 + atk + (lethalNow ? 50000 : 0); if (!best || sc > best.sc) best = { i, sc, atk }; return; }
+    if (a.can_direct && atk >= opLp) { const sc = 200000; if (!best || sc > best.sc) best = { i, sc, atk }; return; }
     const beatable = foes.filter(f => atk > defenderStat(f, lvl) || (lvl === 'easy' && chance(0.15)));
-    if (a.can_direct && lvl === 'normal' && !beatable.length && atk > 0) { const sc = 50000 + atk; if (!best || sc > best.sc) best = { i, sc, atk }; return; }
+    if (a.can_direct && lvl !== 'easy' && !beatable.length && atk > 0) { const sc = 50000 + atk; if (!best || sc > best.sc) best = { i, sc, atk }; return; }
     if (!beatable.length) return;
-    const tgt = pickMax(beatable, f => cardValue(Object.assign({ location: L.MZONE }, f)));
-    const sc = cardValue(Object.assign({ location: L.MZONE }, tgt)) + (atk - defenderStat(tgt, lvl)) / 10;
+    // il bersaglio più prezioso; a parità, quello che fa più danno (mostri in Attacco)
+    const val = f => cardValue(Object.assign({ location: L.MZONE }, f)) + (f.position & 0x1 ? (atk - f.attack) / 4 : 0);
+    const tgt = pickMax(beatable, val);
+    const sc = val(tgt) + (atk - defenderStat(tgt, lvl)) / 10;
     if (!best || sc > best.sc) best = { i, sc, atk };
   });
   if (best) { D.aiAtkVal = best.atk; return { type: 0, action: 1, index: best.i }; }
@@ -697,18 +800,31 @@ function aiChain(req, lvl) {
     if (!chance(0.35)) return { type: 8, index: null };
     const o = opts[rnd(opts.length)]; aiMark(o.c); return { type: 8, index: o.i };
   }
-  // normale: risponde alle tue attivazioni e ai tuoi attacchi; nel proprio turno usa gli effetti innescati
   const reacting = D.chainBy === D.me || (D.atkBy === D.me && D.phase >= 8 && D.phase <= 128);
   const ownTurn = D.tp === cpu;
-  const pick = opts.find(({ c }) => {
-    const loc = c.location & 0x3ff, t = cardType(c.code);
-    if (reacting) return true;
-    if (ownTurn && (loc === L.MZONE || loc === L.GRAVE || loc === L.HAND || loc === L.REMOVED) && !(t & T.TRAP)) return true;
-    return false;
-  });
-  if (!pick) return { type: 8, index: null };
-  aiMark(pick.c);
-  return { type: 8, index: pick.i };
+  const threat = reacting ? chainThreat() : 0;
+  const atkThreat = D.atkBy === D.me && D.phase >= 8 && D.phase <= 128;
+  const score = ({ c }) => {
+    const g = effTags(c.code), t = cardType(c.code), loc = c.location & 0x3ff;
+    if (reacting) {
+      // le interruzioni (hand trap, negazioni, rimozioni) si usano solo su qualcosa che conta
+      if (g.handtrap || g.negate) return threat >= 3 ? 90 + threat * 5 : threat >= 2 && !ownTurn ? 40 : -1;
+      if (g.destroy || g.banish || g.bounce) return threat >= 2 || atkThreat ? 70 : 20;
+      return 30;                                     // altri effetti rapidi
+    }
+    // nel proprio turno: effetti innescati di mostri e carte nel Cimitero/mano (non le trappole)
+    if (ownTurn && (loc === L.MZONE || loc === L.GRAVE || loc === L.HAND || loc === L.REMOVED || loc === L.SZONE) && !(t & T.TRAP)) {
+      if (g.handtrap && loc === L.HAND) return -1;
+      return 50 + (g.starter ? 20 : 0) + (g.summon ? 10 : 0);
+    }
+    // turno avversario, nessuna minaccia: trappole che evocano o pescano alla fine del turno
+    if (!ownTurn && D.phase === 512 && (t & T.TRAP) && (g.summon || g.draw || g.search)) return 25;
+    return -1;
+  };
+  const best = pickMax(opts, score);
+  if (!best || score(best) <= 0) return { type: 8, index: null };
+  aiMark(best.c);
+  return { type: 8, index: best.i };
 }
 
 function aiSum(req) {
@@ -723,7 +839,7 @@ function aiSum(req) {
       const ids = [];
       for (let i = 0; i < n; i++) if (mask & (1 << i)) {
         const c = req.selects[i];
-        sum += val(c); cnt++; cost += cardValue(c); ids.push(i);
+        sum += val(c); cnt++; cost += cardValue(c) - (effTags(c.code).gyEffect ? 900 : 0); ids.push(i);
       }
       const ok = req.select_max ? sum >= req.amount : (sum === req.amount);
       if (!ok || (req.max && (cnt < req.min || cnt > req.max))) continue;
@@ -742,8 +858,13 @@ function aiAnswer(req, lvl) {
     case 11: return aiIdle(req, lvl);
     case 10: return aiBattle(req, lvl);
     case 16: return aiChain(req, lvl);
-    case 12: return { type: 2, yes: lvl === 'normal' ? true : chance(0.7) };
-    case 13: return { type: 3, yes: lvl === 'normal' ? true : chance(0.6) };
+    case 12: {
+      // "vuoi usare l'effetto?": sì, tranne gli hand trap fuori luogo nel proprio turno
+      if (lvl === 'easy') return { type: 2, yes: chance(0.7) };
+      const g = effTags(req.code);
+      return { type: 2, yes: !(g.handtrap && D.tp === aiCpu()) };
+    }
+    case 13: return { type: 3, yes: lvl === 'easy' ? chance(0.6) : true };
     case 14: return { type: 4, index: lvl === 'easy' ? rnd(req.options.length) : 0 };
     case 15: {
       const n = Math.max(req.min, 1);
@@ -765,7 +886,9 @@ function aiAnswer(req, lvl) {
     }
     case 19: {
       const ci = info(req.code);
-      const atkPos = !ci || ci.data.attack >= 1500 || ci.data.attack >= ci.data.defense;
+      const strongest = Math.max(0, ...monsters(D.me).filter(m => !(m.position & 0xA)).map(m => m.attack || 0));
+      // in Attacco se regge il confronto con i tuoi mostri, altrimenti in Difesa
+      const atkPos = !ci || (ci.data.attack >= ci.data.defense && ci.data.attack >= Math.min(strongest, 2400)) || ci.data.attack >= 2500;
       const order = atkPos ? [1, 4, 2, 8] : [4, 1, 8, 2];
       for (const p of order) if (req.positions & p) return { type: 11, position: p };
       return null;
@@ -782,29 +905,52 @@ function aiAnswer(req, lvl) {
 }
 
 /* ============================================================
-   CPU Difficile: prima di una mossa importante prova ogni alternativa su un duello "ombra"
+   CPU Difficile: prima di ogni scelta importante prova le alternative su un duello "ombra"
    (stesso seme e stesse scelte fatte finora, quindi identico a quello vero), gioca il resto
    del turno con la strategia Normale e valuta il campo a fine turno. Sceglie la mossa migliore.
+   Ha un tempo massimo per decisione, così non resta ferma a pensare troppo.
    ============================================================ */
 function hardCandidates(req) {
   const cpu = aiCpu();
   const out = [], seen = new Set();
   const add = (resp, c, key) => { if (seen.has(key)) return; seen.add(key); out.push({ resp, c }); };
   if (req.type === 11) {
-    if (D.aiStepTurn === D.turn && (D.aiSteps || 0) > 30) return null;
-    req.activates.forEach((c, i) => { if (aiCanUse(c)) add({ type: 1, action: 5, index: i }, c, `a${c.code}|${c.location}|${c.description}`); });
-    req.special_summons.forEach((c, i) => { if (aiCanUse(c, 1)) add({ type: 1, action: 1, index: i }, c, `s${c.code}|${c.location}`); });
-    req.summons.forEach((c, i) => add({ type: 1, action: 0, index: i }, null, `n${c.code}`));
-    req.monster_sets.forEach((c, i) => add({ type: 1, action: 3, index: i }, null, `m${c.code}`));
-    req.spell_sets.forEach((c, i) => { if (cardType(c.code) & (T.TRAP | 0x10000)) add({ type: 1, action: 4, index: i }, null, `t${c.code}`); });
+    if (D.aiStepTurn === D.turn && (D.aiSteps || 0) > 70) return null;
+    // per prima la mossa che sceglierebbe la Normale: se il tempo finisce, è comunque una buona mossa
+    const saved = { s: D.aiSteps, t: D.aiStepTurn, u: D.aiUsed && new Map(D.aiUsed) };
+    const normal = aiIdle(req, 'normal');
+    D.aiSteps = saved.s; D.aiStepTurn = saved.t; D.aiUsed = saved.u || new Map();
+    if (normal) add(normal, null, 'normal');
+    req.activates.forEach((c, i) => { if (aiCanUse(c)) add({ type: 1, action: 5, index: i }, c, `a${i}`); });
+    req.special_summons.forEach((c, i) => { if (aiCanUse(c, 1)) add({ type: 1, action: 1, index: i }, c, `s${i}`); });
+    req.summons.forEach((c, i) => add({ type: 1, action: 0, index: i }, null, `n${i}`));
+    req.monster_sets.forEach((c, i) => add({ type: 1, action: 3, index: i }, null, `m${i}`));
+    req.spell_sets.forEach((c, i) => { if (cardType(c.code) & (T.TRAP | 0x10000)) add({ type: 1, action: 4, index: i }, null, `t${i}`); });
     if (req.to_bp && D.turn > 1) add({ type: 1, action: 6, index: null }, null, 'bp');
     if (req.to_ep) add({ type: 1, action: 7, index: null }, null, 'ep');
-    return out.slice(0, 18);
+    // le chiavi "a/s/n…" e "normal" possono coincidere: tolgo i doppioni della stessa risposta
+    const uniq = new Map();
+    for (const o of out) { const k = JSON.stringify(o.resp); if (!uniq.has(k)) uniq.set(k, o); }
+    return [...uniq.values()].slice(0, 22);
   }
-  // scelta di una carta da cercare / evocare / posizionare: prova ciascuna
-  if (req.type === 15 && req.max === 1 && req.selects.length > 1 && req.selects.length <= 12 && [506, 509, 510, 527, 573].includes(D.aiHint)) {
-    req.selects.forEach((c, i) => add({ type: 5, indicies: [i] }, null, `c${c.code}|${c.location}`));
+  // scelta di una carta (cercare, evocare, mandare al Cimitero, materiali…): prova ciascuna, se sono poche
+  if (req.type === 15 && req.max === 1 && req.min <= 1 && req.selects.length > 1 && req.selects.length <= 10
+      && !H_HARMFUL.includes(D.aiHint) && req.selects.every(c => c.controller === cpu)) {
+    const first = aiRank(req.selects, D.aiHint || 0, 'normal')[0];
+    add({ type: 5, indicies: [first] }, null, `c${first}`);
+    req.selects.forEach((c, i) => add({ type: 5, indicies: [i] }, null, `c${i}`));
     return out;
+  }
+  // scelta tra più effetti della stessa carta
+  if (req.type === 14 && req.options.length > 1 && req.options.length <= 5) {
+    req.options.forEach((o, i) => add({ type: 4, index: i }, null, `o${i}`));
+    return out;
+  }
+  // nel proprio turno: attivare o no un effetto innescato facoltativo
+  if (req.type === 16 && !req.forced && D.tp === cpu && req.selects.length && req.selects.length <= 4) {
+    add({ type: 8, index: null }, null, 'no');
+    req.selects.forEach((c, i) => { if (aiCanUse(c, 1)) add({ type: 8, index: i }, c, `k${i}`); });
+    return out.length > 1 ? out : null;
   }
   return null;
 }
@@ -818,12 +964,14 @@ function evaluateBoard(cpu) {
     const mz = E.core.duelQueryLocation(D.h, { flags: 1 | 2 | 8 | 256 | 512, controller: p, location: L.MZONE }) || [];
     for (const c of mz) {
       if (!exists(c)) continue;
-      const ci = info(c.code), t = ci ? ci.data.type : 0;
-      v += 600 + Math.max(c.attack || 0, (c.defense || 0) * 0.8) + (isExtraType(t) ? 700 : 0) + (t & T.EFFECT ? 350 : 0);
+      const ci = info(c.code), t = ci ? ci.data.type : 0, g = effTags(c.code);
+      v += 650 + Math.max(c.attack || 0, (c.defense || 0) * 0.8) + (isExtraType(t) ? 700 : 0) + (t & T.EFFECT ? 350 : 0)
+        + (g.interrupt ? 900 : 0);
     }
     const sz = E.core.duelQueryLocation(D.h, { flags: 1 | 2, controller: p, location: L.SZONE }) || [];
-    for (const c of sz) if (exists(c)) v += (c.position & 0xA) ? 550 : 320;
-    v += E.core.duelQueryCount(D.h, p, L.HAND) * 380;
+    for (const c of sz) if (exists(c)) v += (c.position & 0xA) ? 600 : 320 + (c.code && effTags(c.code).interrupt ? 400 : 0);
+    const hand = E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.HAND }) || [];
+    for (const c of hand) if (exists(c)) v += 380 + (p === cpu && c.code && effTags(c.code).handtrap ? 650 : 0);
     v += E.core.duelQueryCount(D.h, p, L.GRAVE) * 35;
     return v;
   };
@@ -837,10 +985,12 @@ function simulate(base, prefix, candidate) {
   try {
     createDuel(base.cfg, null, base.setup);
     D.sim = true;
+    D.aiUsed = base.aiUsed ? new Map(base.aiUsed) : new Map();
+    D.aiSteps = base.aiSteps; D.aiStepTurn = base.aiStepTurn;
     const cpu = 1 - base.me;
     const queue = prefix.concat([candidate]);
     let steps = 0, done = false;
-    while (!done && steps < 3000) {
+    while (!done && steps < 4000) {
       const st = E.core.duelProcess(D.h);
       for (const m of E.core.duelGetMessage(D.h)) {
         onMsg(m);
@@ -868,17 +1018,21 @@ function simulate(base, prefix, candidate) {
 }
 
 /* prova le alternative una alla volta, lasciando respirare l'interfaccia tra una prova e l'altra */
+const HARD_BUDGET = 2500;   // ms massimi per una decisione
 async function planHard(cands) {
   const base = D, prefix = base.history.slice();
   let best = null;
   const t0 = performance.now();
+  let n = 0;
   for (const c of cands) {
     await new Promise(r => setTimeout(r, 0));
     if (D !== base || base.over) return null;
     const sc = simulate(base, prefix, c.resp);
+    n++;
     if (!best || sc > best.sc) best = { c, sc };
+    if (performance.now() - t0 > HARD_BUDGET) break;
   }
-  console.debug(`[IA] ${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
+  console.debug(`[IA] ${n}/${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
   return best && best.c;
 }
 

@@ -927,8 +927,8 @@ function renderDuelSetup() {
   const AI_INFO = {
     off: 'Pesca e passa il turno: ideale per provare le combo con calma.',
     easy: "Evoca, attiva gli effetti e attacca, ma con scelte semplici e un po' a caso.",
-    normal: 'Sceglie i bersagli migliori, ti interrompe con hand trap e trappole, non fa attacchi suicidi.',
-    hard: 'Come Normale, ma prima di ogni mossa prova tutte le alternative sul motore e sceglie quella che a fine turno lascia il campo migliore. Ci mette un po\' a pensare.'
+    normal: 'Gioca prima i searcher e le carte che fanno partire la combo, cerca dal Deck le carte giuste, tiene gli hand trap per il tuo turno e li usa sulle tue giocate importanti, attacca per chiudere il duello.',
+    hard: 'Come Normale, ma prima di ogni scelta (mosse, carte da cercare, effetti) prova le alternative sul motore e sceglie quella che a fine turno lascia il campo migliore: fa combo complete. Pensa al massimo 2,5 secondi per mossa.'
   };
   const showAiInfo = () => { const b = $('#duelAi .on'); $('#duelAiInfo').textContent = AI_INFO[b ? b.dataset.ai : 'normal']; };
   showAiInfo();
