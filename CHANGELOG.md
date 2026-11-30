@@ -7,6 +7,11 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v86 — Duella: il cambio di fase aspetta il danno
+- Corretto: dopo un attacco il danno (per esempio −1500) a volte compariva dopo la scritta della fase successiva
+  (End Phase, Main Phase 2…), perché veniva messo in coda per ultimo. Ora il danno compare all'impatto e la
+  fase successiva arriva solo 1,5 secondi dopo, quando hai visto il numero e i Life Points sono scesi.
+
 ### v85 — Duella: catene numerate che si risolvono con calma
 - Mentre si forma una catena, ogni carta attivata riceve un **numero** (1, 2, 3…) sopra di sé: blu le tue, rosse
   quelle dell'avversario, e restano lì finché quell'anello non si risolve.

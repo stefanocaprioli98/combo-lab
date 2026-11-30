@@ -1364,7 +1364,14 @@ function render() {
   D.lpPend = D.lpPend || [0, 0];
   if (D.shownLp) for (const p of [0, 1]) {
     const d = D.lp[p] - D.shownLp[p];
-    if (d) { D.fx.push({ kind: d < 0 ? 'hit' : 'heal', player: p, amount: Math.abs(d), from: D.shownLp[p], to: D.lp[p] }); D.lpPend[p]++; }
+    if (d) {
+      const fxLp = { kind: d < 0 ? 'hit' : 'heal', player: p, amount: Math.abs(d), from: D.shownLp[p], to: D.lp[p] };
+      // in battaglia il danno va subito dopo il colpo, prima del cambio di fase e del resto
+      let at = -1;
+      for (let k = D.fx.length - 1; k >= 0; k--) if (D.fx[k].kind === 'strike') { at = k; break; }
+      if (at >= 0) D.fx.splice(at + 1, 0, fxLp); else D.fx.push(fxLp);
+      D.lpPend[p]++;
+    }
   }
   D.shownLp = [...D.lp];
   for (const p of [0, 1]) if (!D.lpPend[p] && !lpTw[p]) D.lpDisp[p] = D.lp[p];   // nulla in arrivo: valore esatto
@@ -1477,6 +1484,8 @@ function playFx() {
   for (const fx of list) {
     // al cambio di turno una piccola pausa in più, per capire che tocca all'altro giocatore
     if (fx.kind === 'banner' && fx.turn) cur += 450;
+    // il cambio di fase dopo una battaglia aspetta che il danno sia stato visto
+    if (fx.kind === 'banner' && battle) cur = Math.max(cur, battleMark + 1500);
     let delay = cur;
     if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
     else if (fx.kind === 'chain') cur += 1150;
@@ -1501,7 +1510,8 @@ function playFx() {
     }
     else if (fx.kind === 'atkcancel') cur += 300;
     // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
-    else if (fx.kind === 'hit' || fx.kind === 'heal') { if (battle) battleMark = cur; else cur += 700; }
+    // dopo il danno di una battaglia si lascia leggere il numero (e scendere i LP) prima di qualsiasi altra cosa
+    else if (fx.kind === 'hit' || fx.kind === 'heal') { if (battle) { battleMark = cur; cur += 1500; } else cur += 700; }
     else if (fx.kind !== 'sound') cur += 60;
     setTimeout(() => {
       if (!D) return;
