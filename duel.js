@@ -1254,7 +1254,7 @@ function playFx() {
   const v = view();
   const now = performance.now();
   // tutto in fila, nell'ordine in cui è successo: fasce delle fasi, catene, spostamenti, evocazioni…
-  let cur = Math.max(0, fxBusyUntil - now), moved = false;
+  let cur = Math.max(0, fxBusyUntil - now), moved = false, battle = false;
   for (const fx of list) {
     // al cambio di turno una piccola pausa in più, per capire che tocca all'altro giocatore
     if (fx.kind === 'banner' && fx.turn) cur += 450;
@@ -1263,7 +1263,9 @@ function playFx() {
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'negate') cur += 1900;
     else if (fx.kind === 'move') { cur += 110; moved = true; }
-    else if (fx.kind === 'attack') cur += ATK_T.hit + 350;   // distruzione e danni arrivano dopo l'impatto
+    else if (fx.kind === 'attack') { cur += ATK_T.hit + 550; battle = true; }   // distruzione e danni arrivano dopo l'impatto
+    // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
+    else if (fx.kind === 'hit' || fx.kind === 'heal') cur += battle ? 1500 : 700;
     else if (fx.kind !== 'sound') cur += 60;
     setTimeout(() => {
       if (!D) return;
@@ -1291,6 +1293,8 @@ function playFx() {
       if (fx.kind === 'chain') showChainCard(fx);
     }, delay);
   }
+  // dopo una battaglia, una piccola pausa prima dell'attacco successivo
+  if (battle) cur += 500;
   // le finestre di scelta (e la CPU) aspettano la fine di tutto
   if (list.length && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + cur + (moved ? 450 : 0));
 }

@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v67 — Duella: battaglie meno frettolose
+- Dopo l'impatto di un attacco c'è un attimo in più prima di distruzione e danni.
+- Il danno subito (o inflitto) resta in vista circa un secondo e mezzo prima che si vada avanti, e dopo ogni
+  battaglia c'è un'ulteriore piccola pausa: l'attacco successivo (tuo o della CPU) non parte più subito.
+- Fuori dalla battaglia (per esempio quando si pagano Life Points) la pausa dopo il numero è più breve.
+
 ### v66 — Duella: niente selezione del testo tenendo premuto
 - Durante il duello, tenendo premuto su carte, campo o finestre di scelta non si seleziona più il testo e non
   compare il menu dell'immagine (salva/condividi) del telefono.
