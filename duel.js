@@ -1381,7 +1381,7 @@ function render() {
   v.querySelector('.duel-body').innerHTML = `
     <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${lpShow(op) < 2000 ? ' low' : ''}" data-p="${op}">${lpShow(op)}</span><span class="dopphand">${oppHand}</span></div>
     <div class="dfield">${field}</div>
-    <div class="dphases">${phasesHTML(r)}</div>
+    <div class="dphases">${phasesHTML(r)}${atkTotalHTML()}</div>
     <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${lpShow(me) < 2000 ? ' low' : ''}" data-p="${me}">${lpShow(me)}</span></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
     <div class="dbar">${bar}</div>
@@ -1455,6 +1455,17 @@ function statLine(c, ci, t) {
   return one('ATK', atk, bA) + (t & T.LINK ? '' : ' / ' + one('DEF', def, bD));
 }
 
+/* Battle Phase: ATK totale dei mostri in Attacco di chi sta attaccando (e se basta per vincere) */
+function atkTotalHTML() {
+  if (!(D.phase & (8 | 16 | 32 | 64 | 128)) || !D.state) return '';
+  const p = D.tp, foe = 1 - p;
+  const mons = (D.state[p].m || []).filter(c => exists(c) && c.code && (c.position & 0x1));
+  if (!mons.length) return '';
+  const tot = mons.reduce((t, c) => t + (c.attack || 0), 0);
+  const foeEmpty = !(D.state[foe].m || []).some(c => exists(c) && (c.code || c.position));
+  const lethal = foeEmpty && tot >= D.lp[foe];
+  return `<span class="datk-total${p === D.me ? '' : ' opp'}${lethal ? ' lethal' : ''}" title="ATK totale dei mostri in Attacco">⚔ ${tot}${lethal ? ' <b>LETALE</b>' : ''}</span>`;
+}
 /* barra delle fasi: DP → SP → M1 → BP → M2 → EP; si toccano quelle a cui si può passare */
 const PHASES = [['DP', 'Draw Phase', 1], ['SP', 'Standby Phase', 2], ['M1', 'Main Phase 1', 4],
   ['BP', 'Battle Phase', 8 | 16 | 32 | 64 | 128], ['M2', 'Main Phase 2', 256], ['EP', 'End Phase', 512]];

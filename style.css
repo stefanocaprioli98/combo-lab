@@ -1915,3 +1915,14 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .rs-card em { font-style: normal; font-size: 11px; color: var(--muted); }
 @keyframes dRsIn { 0% { opacity: 0; transform: translate(-50%, -40%) scale(.9); } 12%, 85% { opacity: 1; transform: translate(-50%, -50%); } 100% { opacity: 0; transform: translate(-50%, -56%); } }
 @keyframes dRsNum { from { transform: scale(2.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ATK totale in Battle Phase: piccolo indicatore sopra la barra delle fasi */
+.dphases { position: relative; }
+.datk-total { position: absolute; right: 6px; top: -16px; z-index: 3; display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 9px; border-radius: 11px; font-size: 12px; font-weight: 900; letter-spacing: .3px; pointer-events: none;
+  color: #ffe3d6; background: rgba(120, 20, 20, .85); border: 1px solid rgba(255, 110, 90, .8); box-shadow: 0 0 10px rgba(255, 70, 50, .45);
+  animation: dAtkTot .35s cubic-bezier(.2, 1.5, .4, 1) both; }
+.datk-total.opp { color: #ffd9de; background: rgba(60, 10, 30, .85); border-color: rgba(255, 90, 130, .7); }
+.datk-total b { font-size: 10px; letter-spacing: 1px; color: #2a1300; background: #ffcf4a; border-radius: 6px; padding: 0 5px; }
+.datk-total.lethal { border-color: #ffcf4a; box-shadow: 0 0 14px rgba(255, 200, 80, .8); }
+@keyframes dAtkTot { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }

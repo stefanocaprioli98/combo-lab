@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v88 — Duella: ATK totale in Battle Phase
+- In Battle Phase, sopra la barra delle fasi a destra compare un piccolo indicatore **⚔ ATK totale** dei mostri in
+  Attacco di chi sta attaccando (rosso per te, rosa scuro per l'avversario). Si aggiorna quando i mostri cambiano
+  (boost, distruzioni…).
+- Se l'avversario non ha mostri e l'ATK totale basta a portare i suoi Life Points a 0, compare anche la targhetta
+  dorata **LETALE**.
+
 ### v87 — Duella: luce dell'Extra Deck più lenta
 - La luce che corre sul bordo dell'Extra Deck fa ora un giro ogni 3,2 secondi (prima 1,6).
 
