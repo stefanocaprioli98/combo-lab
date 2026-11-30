@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v81 — Duella: Extra Deck violaceo
+- L'Extra Deck (tuo e dell'avversario) ha ora un colore viola: sfondo, bordo e un leggero bagliore, con il retro
+  delle carte e il contatore in tinta, così si distingue al volo dal Deck.
+
 ### v80 — Duella: portale delle carte bandite più grande e più effettato
 - Il portale è circa il **60% più grande** (anche quello d'uscita sulla zona delle carte bandite) e ha molti più
   effetti: una **colonna di energia** viola che sale, un **cerchio di rune** che gira al contrario, **fulmini**
