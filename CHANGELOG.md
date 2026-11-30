@@ -7,6 +7,11 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v65 — Deck: tocco lungo senza selezione del testo (correzione)
+- Su iPhone la selezione partiva sulla carta appena aperta sotto il dito. Ora, finché tieni premuto, nessun testo
+  della pagina si può selezionare e un'eventuale selezione viene cancellata subito; tutto torna normale poco dopo
+  aver alzato il dito.
+
 ### v64 — Deck: il tocco lungo non seleziona più il testo
 - Tenendo premuto su una carta della ricerca, il telefono non evidenzia più il testo della pagina (nomi delle
   carte, scritte intorno): si apre solo la carta.

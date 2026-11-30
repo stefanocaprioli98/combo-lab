@@ -463,13 +463,14 @@ function openSearch(title, onPick, opts = {}) {
     const b = e.target.closest('.result');
     if (!b || e.button > 0) return;
     lpFired = false; lpXY = [e.clientX, e.clientY];
+    noSelect(true);
     clearTimeout(lpTimer);
     lpTimer = setTimeout(() => peekAt(b), 450);
   });
   out.addEventListener('pointermove', e => {
     if (lpXY && Math.hypot(e.clientX - lpXY[0], e.clientY - lpXY[1]) > 10) { clearTimeout(lpTimer); lpXY = null; }
   });
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => out.addEventListener(ev, () => { clearTimeout(lpTimer); lpXY = null; }));
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => out.addEventListener(ev, () => { clearTimeout(lpTimer); lpXY = null; noSelect(false); }));
   out.addEventListener('scroll', () => clearTimeout(lpTimer), { passive: true });
   // il tocco lungo non deve selezionare il testo della pagina
   out.addEventListener('selectstart', e => e.preventDefault());
@@ -1750,6 +1751,18 @@ function cardHeadHTML(c) {
     </div>`;
 }
 
+/* durante un tocco lungo nessun testo della pagina si può selezionare: su iPhone la selezione
+   partirebbe anche sulla carta che si apre sotto il dito */
+let noSelT = null;
+function clearSel() { try { const sl = window.getSelection(); if (sl && sl.rangeCount) sl.removeAllRanges(); } catch { /* niente */ } }
+document.addEventListener('selectionchange', () => { if (document.documentElement.classList.contains('no-select')) clearSel(); });
+function noSelect(on) {
+  clearTimeout(noSelT);
+  if (on) { document.documentElement.classList.add('no-select'); return; }
+  // resta attivo ancora un attimo: il sistema riconosce il tocco lungo poco dopo il rilascio
+  noSelT = setTimeout(() => document.documentElement.classList.remove('no-select'), 700);
+}
+
 /* carta aperta sopra la ricerca (tocco lungo): immagine grande ed effetto, poi Aggiungi o Chiudi */
 function openCardPeek(c, o = {}) {
   document.querySelectorAll('.cpeek').forEach(x => x.remove());
@@ -1766,6 +1779,9 @@ function openCardPeek(c, o = {}) {
       </div>
     </div>`;
   document.body.appendChild(el);
+  const release = () => { noSelect(false); document.removeEventListener('pointerup', release, true); document.removeEventListener('touchend', release, true); };
+  document.addEventListener('pointerup', release, true);
+  document.addEventListener('touchend', release, true);
   const showN = () => { const n = o.countFn ? o.countFn() : 0; const sm = el.querySelector('.pk-n'); if (sm) sm.textContent = n ? ` (nel deck: ${n})` : ''; };
   showN();
   requestAnimationFrame(() => el.classList.add('open'));
