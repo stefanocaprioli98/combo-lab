@@ -1579,7 +1579,7 @@ function showNegate(fx) {
     return `<i style="--sx:${Math.cos(ang) * dist}px;--sy:${Math.sin(ang) * dist}px;--sr:${Math.round(Math.random() * 360)}deg;animation-delay:${0.3 + Math.random() * 0.15}s"></i>`;
   }).join('');
   d.innerHTML = `<div class="dneg-card"><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'">
-      <div class="dneg-frost"></div><div class="dneg-cracks"></div><div class="dneg-shards">${shards}</div></div>
+      <div class="dneg-frost"></div><i class="fz-shine"></i><div class="dneg-shards">${shards}</div></div>
     <b class="dneg-word">NEGATE</b><small>${fx.act ? 'Attivazione annullata' : 'Effetto annullato'} · Catena ${fx.n} · ${esc(nameOf(fx.code))}</small>`;
   v.appendChild(d);
   // tutta la sequenza NEGATE va più veloce
@@ -1592,12 +1592,14 @@ function freezeCard(el) {
   const f = document.createElement('div');
   f.className = 'dfreeze';
   Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  f.innerHTML = '<i class="fz-frost"></i><i class="fz-cryst"></i><i class="fz-shine"></i>'
-    + Array.from({ length: 6 }, (_, k) => `<b style="--x:${10 + Math.random() * 80}%;--y:${10 + Math.random() * 80}%;--r:${Math.round(Math.random() * 180)}deg;--dl:${(k * 0.03).toFixed(2)}s"></b>`).join('');
+  // brina che avanza dai bordi verso il centro, soffio di gelo, scintille di ghiaccio, riflesso; poi si scioglie in polvere
+  f.innerHTML = '<i class="fz-ring"></i><i class="fz-frost"></i><i class="fz-shine"></i>'
+    + Array.from({ length: 7 }, () => `<b class="fz-spark" style="--x:${8 + Math.random() * 84}%;--y:${8 + Math.random() * 84}%;--dl:${(0.18 + Math.random() * 0.35).toFixed(2)}s;--s:${(0.6 + Math.random() * 0.7).toFixed(2)}"></b>`).join('')
+    + Array.from({ length: 10 }, () => `<b class="fz-dust" style="--x:${Math.random() * 100}%;--y:${20 + Math.random() * 70}%;--dx:${Math.round((Math.random() - 0.5) * 30)}px;--dl:${(Math.random() * 0.15).toFixed(2)}s"></b>`).join('');
   document.body.appendChild(f);
   el.classList.add('frozen');
-  setTimeout(() => f.classList.add('melt'), 1000);
-  setTimeout(() => { f.remove(); el.classList.remove('frozen'); }, 1350);
+  setTimeout(() => f.classList.add('melt'), 1050);
+  setTimeout(() => { f.remove(); el.classList.remove('frozen'); }, 1500);
 }
 
 /* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */

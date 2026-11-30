@@ -1320,9 +1320,7 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 @keyframes dFreezeImg { 0%, 15% { filter: none; } 45%, 100% { filter: saturate(.25) brightness(1.15) contrast(1.05); } }
 .dneg-frost {
   position: absolute; inset: 0; border-radius: 10px; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 50%, rgba(220, 245, 255, .15), rgba(150, 215, 255, .55) 70%, rgba(220, 245, 255, .85)),
-    repeating-linear-gradient(60deg, rgba(255, 255, 255, .0) 0 9px, rgba(255, 255, 255, .18) 9px 10px),
-    repeating-linear-gradient(-60deg, rgba(255, 255, 255, .0) 0 13px, rgba(255, 255, 255, .14) 13px 14px);
+  background: var(--frost-noise) 0 0 / 140px 140px, radial-gradient(ellipse at 50% 50%, rgba(220, 245, 255, .15), rgba(150, 215, 255, .55) 70%, rgba(220, 245, 255, .85));
   box-shadow: inset 0 0 30px rgba(255, 255, 255, .8), inset 0 0 6px rgba(160, 230, 255, 1);
   clip-path: circle(0% at 50% 50%); animation: dFrost .7s cubic-bezier(.3, .7, .3, 1) .15s forwards;
 }
@@ -1710,28 +1708,43 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .datk-aim.hold { animation: dAimHold .7s ease-in-out infinite alternate; }
 @keyframes dAimHold { from { filter: brightness(1); } to { filter: brightness(1.6) drop-shadow(0 0 6px rgba(255, 90, 60, .9)); } }
 
-/* carta negata: si congela in un attimo */
-.dc.frozen { filter: saturate(.3) brightness(1.15) hue-rotate(170deg); transition: filter .15s ease-out; }
-.dfreeze { position: fixed; z-index: 30; pointer-events: none; border-radius: 6px; overflow: hidden; }
+/* ---------- congelamento (carta negata): brina granulosa che avanza dai bordi, senza righe ---------- */
+:root { --frost-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .86 0 0 0 0 .95 0 0 0 0 1 0 0 0 1.6 -.62'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
+@property --fr { syntax: '<percentage>'; inherits: false; initial-value: -30%; }
+.dc.frozen { filter: saturate(.35) brightness(1.12) hue-rotate(165deg); transition: filter .18s ease-out; }
+.dfreeze { position: fixed; z-index: 30; pointer-events: none; border-radius: 6px; }
 .dfreeze i, .dfreeze b { position: absolute; display: block; }
-.dfreeze .fz-frost { inset: 0; background: radial-gradient(ellipse at 30% 20%, rgba(255, 255, 255, .85), rgba(190, 235, 255, .55) 45%, rgba(120, 190, 255, .35) 80%);
-  box-shadow: inset 0 0 14px rgba(255, 255, 255, .9), 0 0 0 2px rgba(170, 230, 255, .95), 0 0 16px rgba(120, 200, 255, .9);
-  animation: fzIn .2s ease-out both; mix-blend-mode: screen; }
-.dfreeze .fz-cryst { inset: 0; background:
-    repeating-linear-gradient(60deg, rgba(255, 255, 255, 0) 0 9px, rgba(255, 255, 255, .55) 9px 10px),
-    repeating-linear-gradient(-60deg, rgba(255, 255, 255, 0) 0 13px, rgba(220, 245, 255, .45) 13px 14px);
-  animation: fzCryst .22s ease-out both; }
-.dfreeze .fz-shine { top: -50%; bottom: -50%; width: 35%; left: -60%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .9), transparent);
-  transform: skewX(-15deg); animation: fzShine .45s ease-out .12s both; }
-.dfreeze b { left: var(--x); top: var(--y); width: 2px; height: 14px; margin: -7px -1px; background: #fff; box-shadow: 0 0 6px #bfe9ff;
-  transform: rotate(var(--r)) scaleY(0); animation: fzSpike .18s ease-out var(--dl) forwards; }
-.dfreeze b::after { content: ""; position: absolute; left: -6px; top: 6px; width: 14px; height: 2px; background: #fff; }
-.dfreeze.melt { animation: fzOut .35s ease-in forwards; }
-@keyframes fzIn { from { opacity: 0; transform: scale(1.15); } to { opacity: 1; transform: none; } }
-@keyframes fzCryst { from { opacity: 0; clip-path: circle(0% at 50% 50%); } to { opacity: 1; clip-path: circle(75% at 50% 50%); } }
-@keyframes fzShine { to { left: 130%; } }
-@keyframes fzSpike { to { transform: rotate(var(--r)) scaleY(1); } }
-@keyframes fzOut { 0% { opacity: 1; transform: none; } 40% { opacity: 1; transform: translate(-1px, 1px); } 100% { opacity: 0; transform: scale(.96); filter: blur(2px); } }
+.dfreeze .fz-frost { inset: 0; border-radius: 6px; overflow: hidden;
+  background: var(--frost-noise) 0 0 / 110px 110px, radial-gradient(ellipse at 50% 45%, rgba(210, 240, 255, .2), rgba(150, 210, 255, .5) 62%, rgba(235, 250, 255, .92));
+  box-shadow: inset 0 0 12px rgba(255, 255, 255, .95), 0 0 0 2px rgba(180, 235, 255, .95), 0 0 18px 2px rgba(120, 200, 255, .85);
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent var(--fr), #000 calc(var(--fr) + 28%));
+  mask-image: radial-gradient(ellipse at center, transparent var(--fr), #000 calc(var(--fr) + 28%));
+  animation: fzCreep .42s cubic-bezier(.25, .7, .3, 1) both; }
+@keyframes fzCreep { from { --fr: 85%; opacity: .3; filter: brightness(1.6); } to { --fr: -30%; opacity: 1; filter: none; } }
+/* soffio di gelo che si allarga intorno alla carta */
+.dfreeze .fz-ring { left: 50%; top: 50%; width: 170%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(.4); border-radius: 50%;
+  background: radial-gradient(circle, rgba(200, 240, 255, 0) 45%, rgba(200, 240, 255, .55) 58%, rgba(150, 215, 255, 0) 70%);
+  animation: fzRing .5s ease-out forwards; }
+@keyframes fzRing { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.4); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.3); } }
+/* riflesso che attraversa il ghiaccio */
+.dfreeze .fz-shine, .dneg-card .fz-shine { top: 0; bottom: 0; left: 0; right: 0; overflow: hidden; border-radius: 6px; }
+.dfreeze .fz-shine::before, .dneg-card .fz-shine::before { content: ""; position: absolute; top: -40%; bottom: -40%; width: 40%; left: -70%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .95), transparent); transform: skewX(-16deg); animation: fzShine .5s ease-out .38s both; }
+.dneg-card .fz-shine { position: absolute; border-radius: 10px; z-index: 2; }
+.dneg-card .fz-shine::before { animation-delay: .55s; }
+@keyframes fzShine { from { left: -70%; } to { left: 140%; } }
+/* scintille di ghiaccio (stelline che brillano) */
+.dfreeze .fz-spark { left: var(--x); top: var(--y); width: 12px; height: 12px; margin: -6px; transform: scale(0);
+  background: radial-gradient(circle, #fff 0 18%, rgba(190, 235, 255, .9) 30%, transparent 62%),
+    linear-gradient(90deg, transparent 44%, #fff 50%, transparent 56%), linear-gradient(0deg, transparent 44%, #fff 50%, transparent 56%);
+  filter: drop-shadow(0 0 4px #bfe9ff); animation: fzSpark .55s ease-out var(--dl) forwards; }
+@keyframes fzSpark { 0% { transform: scale(0) rotate(0); opacity: 1; } 45% { transform: scale(var(--s)) rotate(45deg); opacity: 1; } 100% { transform: scale(0) rotate(90deg); opacity: 0; } }
+/* quando si scioglie: polvere di ghiaccio che cade */
+.dfreeze .fz-dust { left: var(--x); top: var(--y); width: 3px; height: 3px; border-radius: 50%; background: #eaf8ff; box-shadow: 0 0 4px #9fdcff; opacity: 0; }
+.dfreeze.melt .fz-frost { animation: fzMelt .42s ease-in forwards; }
+.dfreeze.melt .fz-dust { animation: fzDust .45s ease-in var(--dl) forwards; }
+@keyframes fzMelt { from { --fr: -30%; opacity: 1; } to { --fr: 90%; opacity: 0; filter: brightness(1.4); } }
+@keyframes fzDust { 0% { opacity: 1; transform: translate(0, 0); } 100% { opacity: 0; transform: translate(var(--dx), 26px); } }
 
 /* tasto arancione ("No, continua" nelle catene) */
 .btn.btn-orange { background: #ff8a1f; border-color: #ff8a1f; color: #2a1300; font-weight: 800; }

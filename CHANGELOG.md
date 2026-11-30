@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v79 — Duella: congelamento della negazione senza righe
+- Tolte le righe (il reticolo di cristalli e le crepe) sia dalla carta grande del NEGATE sia dalla carta
+  congelata sul tavolo: ora è solo **brina granulosa**, come ghiaccio vero.
+- Nuova animazione di congelamento della carta negata: un **soffio di gelo** si allarga intorno, la **brina
+  avanza dai bordi verso il centro** in mezzo secondo, compaiono **stelline di ghiaccio** che brillano e passa un
+  **riflesso**; alla fine la brina si ritira e cade un po' di **polvere di ghiaccio**.
+
 ### v78 — Duella: tasto "No, continua" arancione
 - Nella finestra "Vuoi attivare qualcosa in catena?" il tasto **No, continua** è ora arancione, così si trova al volo.
 
