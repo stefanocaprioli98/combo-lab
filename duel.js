@@ -981,7 +981,7 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
   const faceup = loc === L.GRAVE || loc === L.REMOVED;
   const any = opts.act ? ' act' + (opts.glow ? ' ' + opts.glow : '') : '';
   const glow = D && D.drawGo && p === D.me && loc === L.DECK ? ' draw-glow' : '';
-  const rem = loc === L.REMOVED ? ' rem' : '';   // carte bandite: in orizzontale
+  const rem = loc === L.REMOVED ? ' rem' + (p === D.me ? ' mine' : '') : '';   // carte bandite: in orizzontale
   return `<button class="dpile${any}${glow}${rem}" data-pile="${p}|${loc}">
     ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
     <b>${count}</b><small>${label}</small></button>`;

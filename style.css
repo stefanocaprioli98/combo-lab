@@ -1378,5 +1378,7 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .th-card:disabled { opacity: .35; }
 
 /* zona delle carte bandite in orizzontale */
-.dfield .dpile.rem { aspect-ratio: 86 / 59; align-self: center; }   /* stessa larghezza delle altre zone, ma orizzontale */
+/* stessa grandezza di una carta, ma girata: sporge nello spazio vuoto accanto (verso il centro) */
+.dfield .dpile.rem { aspect-ratio: 86 / 59; width: 145.76%; align-self: center; justify-self: start; z-index: 1; }
+.dfield .dpile.rem.mine { justify-self: end; }
 .dpile.rem img, .dpile.rem .back { inset: auto; left: 50%; top: 50%; width: 69%; height: auto; aspect-ratio: 59 / 86; transform: translate(-50%, -50%) rotate(90deg); }
