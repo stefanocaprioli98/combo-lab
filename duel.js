@@ -347,7 +347,7 @@ function step(resumeSt) {
     if (!req) { console.warn('in attesa senza richiesta'); render(); return; }
     // rigioco dopo "Annulla": le risposte registrate vengono rimandate uguali
     if (D.replay && D.replay.length) { send(D.replay.shift()); continue; }
-    if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.prevHand = new Map(); D.silent = true; }
+    if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.lpDisp = [...D.lp]; D.lpPend = [0, 0]; D.prevHand = new Map(); D.silent = true; }
     const isCpu = req.player !== D.me;
     // pausa: la CPU si ferma prima della prossima mossa e riparte quando togli la pausa
     if (isCpu && D.paused && !D.sim) {
@@ -1146,13 +1146,23 @@ function render() {
   else if (r && D.mode === 'place') bar = `<span class="dhint">${esc(D.hint || 'Scegli una zona')} (${D.picks.length}/${r.count})</span><button class="btn" data-do="autoplace">Automatico</button>`;
   else if (r && D.minimized) bar = `<span class="dhint">Scelta in sospeso: ${esc(D.hint || 'devi fare una scelta')}</span>`;
 
+  // variazioni dei Life Points dall'ultimo disegno: il contatore scorrerà quando parte l'effetto del danno
+  if (!D.lpDisp) D.lpDisp = [...D.lp];
+  D.lpPend = D.lpPend || [0, 0];
+  if (D.shownLp) for (const p of [0, 1]) {
+    const d = D.lp[p] - D.shownLp[p];
+    if (d) { D.fx.push({ kind: d < 0 ? 'hit' : 'heal', player: p, amount: Math.abs(d), from: D.shownLp[p], to: D.lp[p] }); D.lpPend[p]++; }
+  }
+  D.shownLp = [...D.lp];
+  for (const p of [0, 1]) if (!D.lpPend[p] && !lpTw[p]) D.lpDisp[p] = D.lp[p];   // nulla in arrivo: valore esatto
+  const lpShow = p => D.lpDisp[p];
   const phase = PHASE_NAME[D.phase] || '';
   v.querySelector('.duel-status').innerHTML = `<b>Turno ${D.turn}${phase ? ' · ' + esc(phase) : ''}</b><small>${D.tp === me ? 'Tocca a te' : "Turno dell'avversario"}</small>`;
   v.querySelector('.duel-body').innerHTML = `
-    <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${D.lp[op] < 2000 ? ' low' : ''}" data-p="${op}">${D.lp[op]}</span><span class="dopphand">${oppHand}</span></div>
+    <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${lpShow(op) < 2000 ? ' low' : ''}" data-p="${op}">${lpShow(op)}</span><span class="dopphand">${oppHand}</span></div>
     <div class="dfield">${field}</div>
     <div class="dphases">${phasesHTML(r)}</div>
-    <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${D.lp[me] < 2000 ? ' low' : ''}" data-p="${me}">${D.lp[me]}</span></div>
+    <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${lpShow(me) < 2000 ? ' low' : ''}" data-p="${me}">${lpShow(me)}</span></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
     <div class="dbar">${bar}</div>
     ${r && D.minimized && D.mode !== 'place' ? `<button class="dresume" data-do="reopen"><span>▲</span> Riprendi la scelta<small>${esc(D.hint || '')}</small></button>` : ''}
@@ -1162,12 +1172,6 @@ function render() {
   if (lg) lg.scrollTop = lg.scrollHeight;
   D.prev = nextPrev;
   updateFieldArena();
-  // variazioni dei Life Points dall'ultimo disegno
-  if (D.shownLp) for (const p of [0, 1]) {
-    const d = D.lp[p] - D.shownLp[p];
-    if (d) D.fx.push({ kind: d < 0 ? 'hit' : 'heal', player: p, amount: Math.abs(d) });
-  }
-  D.shownLp = [...D.lp];
   playFx();
   pauseUI();
 }
@@ -1275,6 +1279,8 @@ function playFx() {
       sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
+        if (D.lpPend) D.lpPend[fx.player] = Math.max(0, D.lpPend[fx.player] - 1);
+        if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to);
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
         if (el) {
           pulse(el, 'fx-' + fx.kind, 700);
@@ -1297,6 +1303,34 @@ function playFx() {
   if (battle) cur += 500;
   // le finestre di scelta (e la CPU) aspettano la fine di tutto
   if (list.length && !reduceMotion()) fxBusyUntil = Math.max(fxBusyUntil, now + cur + (moved ? 450 : 0));
+}
+
+/* Life Points che scorrono come un contatore */
+const lpTw = {};
+function setLpText(p) {
+  const v = view(), el = v && v.querySelector(`.dlp[data-p="${p}"]`);
+  if (!el) return;
+  el.textContent = D.lpDisp[p];
+  el.classList.toggle('low', D.lpDisp[p] < 2000);
+}
+function tweenLp(p, from, to) {
+  if (!D.lpDisp) D.lpDisp = [...D.lp];
+  cancelAnimationFrame(lpTw[p]); lpTw[p] = 0;
+  if (reduceMotion() || from === to) { D.lpDisp[p] = to; return setLpText(p); }
+  const myD = D, t0 = performance.now();
+  const dur = Math.min(1500, 700 + Math.abs(to - from) * 0.25);
+  let lastTick = 0;
+  const frame = now => {
+    if (D !== myD) return;
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    D.lpDisp[p] = Math.round(from + (to - from) * e);
+    setLpText(p);
+    if (k < 1) {
+      if (now - lastTick > 70) { lastTick = now; sfx('tick'); }
+      lpTw[p] = requestAnimationFrame(frame);
+    } else { lpTw[p] = 0; D.lpDisp[p] = D.lpPend && D.lpPend[p] ? to : D.lp[p]; setLpText(p); }
+  };
+  lpTw[p] = requestAnimationFrame(frame);
 }
 
 /* negazione: la carta compare al centro, si spegne e le cade sopra un sigillo rosso */

@@ -7,6 +7,11 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v68 — Duella: i Life Points scorrono come un contatore
+- Quando un giocatore perde o guadagna Life Points, il numero accanto al nome non cambia più di colpo:
+  scorre fino al nuovo valore (da 0,7 a 1,5 secondi in base a quanto è grande la variazione), rallentando
+  verso la fine, con un leggero ticchettio. Parte insieme al numero grande del danno.
+
 ### v67 — Duella: battaglie meno frettolose
 - Dopo l'impatto di un attacco c'è un attimo in più prima di distruzione e danni.
 - Il danno subito (o inflitto) resta in vista circa un secondo e mezzo prima che si vada avanti, e dopo ogni

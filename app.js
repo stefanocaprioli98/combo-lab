@@ -712,6 +712,9 @@ function playSfx(name) {
     case 'hit':
       tone(140, 0, 0.42, { type: 'square', to: 45, gain: 0.16 }); noise(0, 0.3, { filter: 'lowpass', freq: 900, to: 200, gain: 0.32 });
       break;
+    case 'tick':     // scatto del contatore dei Life Points
+      tone(1900, 0, 0.025, { type: 'square', gain: 0.025, attack: 0.001 });
+      break;
     case 'crack':    // il vetro si incrina
       noise(0, 0.05, { filter: 'highpass', freq: 2500, gain: 0.4, attack: 0.001 });
       noise(0.02, 0.18, { filter: 'bandpass', freq: 5200, q: 3, gain: 0.12, attack: 0.002 });
