@@ -13,7 +13,7 @@ const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;
 const STR_URL = `${RAW}/Distribution/master/config/strings.conf`;
 const SCRIPT_URL = `${RAW}/CardScripts/master/`;
 const SQLJS = 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/';
-const ROOT_SCRIPTS = ['archetype_setcode_constants.lua', 'card_counter_constants.lua', 'cards_specific_functions.lua', 'chain.lua',
+const ROOT_SCRIPTS = ['proc_unofficial.lua', 'archetype_setcode_constants.lua', 'card_counter_constants.lua', 'cards_specific_functions.lua', 'chain.lua',
   'constant.lua', 'debug_utility.lua', 'deprecated_functions.lua', 'proc_equip.lua', 'proc_fusion.lua', 'proc_fusion_spell.lua',
   'proc_gemini.lua', 'proc_link.lua', 'proc_maximum.lua', 'proc_normal.lua', 'proc_pendulum.lua', 'proc_persistent.lua',
   'proc_ritual.lua', 'proc_rush.lua', 'proc_skill.lua', 'proc_spirit.lua', 'proc_synchro.lua', 'proc_union.lua',
@@ -87,8 +87,17 @@ async function loadData(progress) {
   const extras = await extraDbNames();
   const bufs = await Promise.all(extras.map(n => fetchOk(`${RAW}/BabelCDB/master/${n}`, 'buf').catch(() => null)));
   bufs.forEach(b => { if (b) { try { dbs.push(prep(new SQL.Database(new Uint8Array(b)))); } catch {} } });
-  E = { core, db, stCard, stSearch, sys, dbs };
+  E = { core, db, stCard, stSearch, sys, dbs, SQL, prep };
   return E;
+}
+/* carte non ufficiali (versioni pre-errata): il loro database si scarica solo se un deck le usa */
+async function loadUnofficial(progress) {
+  if (E.unofficial) return;
+  progress('Scarico le versioni originali (pre-errata) delle carte…');
+  const b = await fetchOk(`${RAW}/BabelCDB/master/cards-unofficial.cdb`, 'buf');
+  E.dbs.push(E.prep(new E.SQL.Database(new Uint8Array(b))));
+  E.unofficial = true;
+  cardCache.clear();
 }
 
 /* elenco dei database delle carte nuove (pre-release e release): li cambia Project Ignis a ogni set */
@@ -116,7 +125,11 @@ function idByName(name) {
 /* converte i codici del deck in quelli del motore; restituisce anche i nomi delle carte non trovate */
 function resolveDeck(deck) {
   const missing = [], map = new Map();
+  const versions = deck.versions || {};
   const conv = code => {
+    // versione scelta nel deck (per esempio l'effetto originale, pre-errata)
+    const ver = +versions[code];
+    if (ver && info(ver)) { imgId.set(ver, +code); return ver; }
     if (map.has(code)) return map.get(code);
     let out = code;
     if (!info(code)) {
@@ -229,7 +242,7 @@ async function fetchScripts(list) {
     while (i < todo.length) {
       const n = todo[i++];
       const isCard = /^c\d+\.lua$/.test(n);
-      const dirs = !isCard ? [''] : +n.slice(1, -4) >= 100000000 ? ['pre-release/', 'official/'] : ['official/', 'pre-release/'];
+      const dirs = !isCard ? ['', 'unofficial/'] : +n.slice(1, -4) >= 100000000 ? ['pre-release/', 'official/', 'pre-errata/'] : ['official/', 'pre-release/', 'pre-errata/'];
       let txt = null;
       for (const d of dirs) { try { txt = await fetchOk(SCRIPT_URL + d + n); break; } catch {} }
       scripts.set(n, txt);
@@ -2522,6 +2535,8 @@ async function start(cfg) {
   const progress = t => { steps.push(t); body.innerHTML = `<div class="dload"><i class="spin"></i>${steps.map(s => `<div>${esc(s)}</div>`).join('')}</div>`; };
   try {
     await loadData(progress);
+    const usesVersions = [cfg.mine, cfg.opp].some(x => x.versions && Object.keys(x.versions).length);
+    if (usesVersions) await loadUnofficial(progress);
     const rm = resolveDeck(cfg.mine), ro = resolveDeck(cfg.opp);
     cfg = Object.assign({}, cfg, { mine: Object.assign({}, cfg.mine, { cards: rm.cards, hand: rm.hand, board: rm.board }), opp: Object.assign({}, cfg.opp, { cards: ro.cards, hand: ro.hand, board: ro.board }) });
     const miss = [...new Set([...rm.missing, ...ro.missing])];

@@ -3,13 +3,13 @@
    - immagini carte: prima la cache (scaricate una sola volta)
    - API carte: prima la rete, poi la cache
    - librerie Firebase: prima la cache (così il login funziona anche offline) */
-const VERSION = 'v73';
+const VERSION = 'v74';
 const SHELL_CACHE = 'combolab-shell-' + VERSION;
 const IMG_CACHE = 'combolab-img';
 const API_CACHE = 'combolab-api';
 const LIB_CACHE = 'combolab-lib';   // librerie Firebase (versione fissa, non cambiano)
 const DUEL_CACHE = 'combolab-duel'; // database, testi ed effetti delle carte per il simulatore
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'errata.json',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

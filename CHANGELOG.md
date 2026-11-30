@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v74 — Deck e Duella: versioni originali (pre-errata) delle carte
+- 67 carte hanno ora anche la **versione originale, precedente alle errata** (per esempio Sangan, Witch of the
+  Black Forest, Brionac, Dark Magician of Chaos, Crush Card Virus, Necrovalley, Ring of Destruction, Imperial
+  Order, Catapult Turtle, Rescue Cat, Gilasaurus, Recycle, Ryko, Wulf, Sinister Serpent…).
+- Nel deck, toccando una di queste carte compare **"Versione dell'effetto nel duello"**: *Attuale* oppure
+  *Originale (pre-errata)*, con il testo originale (in inglese) da leggere prima di scegliere. Nei deck Edison
+  c'è un promemoria che nel 2010 valeva di solito il testo originale.
+- Le carte con la versione originale hanno il segno **PRE** nel deck e nel duello usano davvero l'effetto
+  originale (dati ed effetti della comunità EDOPro, scaricati solo se il deck li usa).
+- Duelli: ora viene caricato anche il file di supporto `proc_unofficial.lua` richiesto dal motore, che prima
+  mancava.
+
 ### v73 — Duella: Modalità Sperimentale
 - Nuova modalità **🔬 Sperimentale** nella preparazione del duello (accanto a Normale e Test): prepari la situazione
   di partenza per te e per l'avversario:
