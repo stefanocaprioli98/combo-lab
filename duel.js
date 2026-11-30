@@ -1540,7 +1540,7 @@ function playFx() {
         setTimeout(() => {
           if (D !== myD) return;
           if (D.lpPend) D.lpPend[fx.player] = Math.max(0, D.lpPend[fx.player] - 1);
-          if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to);
+          if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to, fx.to === 0 && fx.kind === 'hit' ? 2200 : 0);
         }, 280);
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
         if (el) {
@@ -1578,12 +1578,12 @@ function setLpText(p) {
   el.textContent = D.lpDisp[p];
   el.classList.toggle('low', D.lpDisp[p] < 2000);
 }
-function tweenLp(p, from, to) {
+function tweenLp(p, from, to, durOver) {
   if (!D.lpDisp) D.lpDisp = [...D.lp];
   cancelAnimationFrame(lpTw[p]); lpTw[p] = 0;
   if (reduceMotion() || from === to) { D.lpDisp[p] = to; return setLpText(p); }
   const myD = D, t0 = performance.now();
-  const dur = Math.min(1500, 700 + Math.abs(to - from) * 0.25);
+  const dur = durOver || Math.min(1500, 700 + Math.abs(to - from) * 0.25);
   let lastTick = 0;
   const frame = now => {
     if (D !== myD) return;
@@ -1721,9 +1721,9 @@ function hiddenFor(lp) {
    Se l'attacco viene fermato o l'attaccante lascia il campo, il colpo non parte. */
 const ATK_T = { lift: 420, wind: 280, dash: 200, back: 700 };
 // colpo finale (l'attacco porta i Life Points a 0): tutto più lento e più grande
-const LETHAL_T = { lift: 1100, wind: 750, dash: 260, back: 900 };
+const LETHAL_T = { lift: 2200, wind: 650, dash: 240, slow: 700, back: 900 };   // lift comprende le vignette manga
 const atkTimes = lethal => (lethal ? LETHAL_T : ATK_T);
-const atkImpactAt = lethal => atkTimes(lethal).wind + atkTimes(lethal).dash;
+const atkImpactAt = lethal => atkTimes(lethal).wind + atkTimes(lethal).dash + (atkTimes(lethal).slow || 0);
 
 /* geometria attaccante → bersaglio (attacco diretto: centro della metà campo avversaria) */
 function atkGeom(el, attacker, tkey) {
@@ -1752,7 +1752,7 @@ function atkGeom(el, attacker, tkey) {
 }
 const atkPose = (g, k, sc) => `translate(${g.dx * k}px, ${g.dy * k}px) rotate(${g.ang}deg) scale(${sc})`;
 const GLOW_A = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
-const glowB = lethal => lethal ? '0 0 0 3px #ffd27a, 0 0 50px 20px rgba(255, 120, 40, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
+const glowB = lethal => lethal ? '0 0 0 3px #d6efff, 0 0 50px 20px rgba(60, 150, 255, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
 const holdScale = lethal => (lethal ? 1.36 : 1.24);
 
 function declareAttack(fx) {
@@ -1779,7 +1779,11 @@ function declareAttack(fx) {
   document.body.appendChild(aim);
   aim.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: Math.min(500, T.lift), easing: 'ease-out', fill: 'forwards' });
   pose.aim = aim;
-  if (lethal && GFX !== 'low') pose.lethalFx = lethalHold(v, g);
+  if (lethal && GFX !== 'low') {
+    mangaCutIn(v, pose.code, fx.attacker === D.me);
+    const v0 = v, g0 = g;
+    setTimeout(() => { if (D && D.atkPose === pose) pose.lethalFx = lethalHold(v0, g0); }, 1650);
+  }
 }
 
 /* dopo un nuovo disegno del tavolo la carta viene ricreata: le si rimette la posa dell'attacco */
@@ -1819,7 +1823,8 @@ function strikeAttack(fx) {
   if (!g) return cancelAttack(false);
   D.atkPose = null;
   const lethal = !!(fx.lethal || p.lethal), T = atkTimes(lethal);
-  const total = T.wind + T.dash + T.back, at = ms => ms / total;
+  const SL = lethal ? (T.slow || 0) : 0;
+  const total = T.wind + T.dash + SL + T.back, at = ms => ms / total;
   const hold = atkPose(g, 0, holdScale(p.lethal));
   el.getAnimations().forEach(a => a.cancel());
   el.style.transform = ''; el.style.boxShadow = ''; el.style.zIndex = 8;
@@ -1827,9 +1832,14 @@ function strikeAttack(fx) {
   const anim = el.animate([
     { transform: hold, boxShadow: GLOW_A, easing: 'ease-in-out' },
     { transform: atkPose(g, lethal ? -0.14 : -0.09, lethal ? 1.42 : 1.28), boxShadow: glowB(lethal), offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
-    { transform: atkPose(g, g.reach, 1.16), boxShadow: glowB(lethal), offset: at(T.wind + T.dash), easing: 'ease-out' },
-    { transform: atkPose(g, g.reach - 0.12, 1.2), boxShadow: GLOW_A, offset: at(T.wind + T.dash + 160), easing: 'ease-in-out' },
-    { transform: atkPose(g, g.reach - 0.1, 1.2), boxShadow: GLOW_A, offset: at(T.wind + T.dash + 380), easing: 'cubic-bezier(.4, 0, .2, 1)' },
+    ...(SL ? [
+      // scatta fin quasi al bersaglio, poi il tempo quasi si ferma…
+      { transform: atkPose(g, g.reach * 0.8, 1.22), boxShadow: glowB(lethal), offset: at(T.wind + T.dash * 0.7), easing: 'linear' },
+      { transform: atkPose(g, g.reach * 0.88, 1.24), boxShadow: glowB(lethal), offset: at(T.wind + T.dash * 0.7 + SL), easing: 'cubic-bezier(.7, 0, 1, .5)' }
+    ] : []),
+    { transform: atkPose(g, g.reach, 1.16), boxShadow: glowB(lethal), offset: at(T.wind + T.dash + SL), easing: 'ease-out' },
+    { transform: atkPose(g, g.reach - 0.12, 1.2), boxShadow: GLOW_A, offset: at(T.wind + T.dash + SL + 160), easing: 'ease-in-out' },
+    { transform: atkPose(g, g.reach - 0.1, 1.2), boxShadow: GLOW_A, offset: at(T.wind + T.dash + SL + 380), easing: 'cubic-bezier(.4, 0, .2, 1)' },
     { transform: 'none', boxShadow: 'none' }
   ], { duration: total });
   const done = () => { el.style.zIndex = ''; };
@@ -1877,7 +1887,16 @@ function strikeAttack(fx) {
       { transform: `translate(${amp * 0.6}px, ${amp * 0.4}px)` }, { transform: `translate(${-amp * 0.4}px, ${-amp * 0.2}px)` }, { transform: `translate(${amp * 0.2}px, 0)` }, { transform: 'none' }],
       { duration: lethal ? 800 : 380, easing: 'ease-out' });
     sfx(lethal ? 'lethal' : 'hit');
-  }, T.wind + T.dash);
+  }, T.wind + T.dash + SL);
+  // rallentatore: colori spenti, tinta blu e vignetta per un attimo prima del boom
+  if (SL && GFX !== 'low') {
+    const body = v.querySelector('.duel-body');
+    setTimeout(() => {
+      if (body) body.classList.add('dl-slowmo');
+      const sm = document.createElement('div'); sm.className = 'dl-slowfx'; document.body.appendChild(sm);
+      setTimeout(() => { if (body) body.classList.remove('dl-slowmo'); sm.remove(); }, SL);
+    }, T.wind + T.dash * 0.7);
+  }
 }
 
 /* l'attacco appena dichiarato porterà i Life Points a 0? (ATK attuali sul tavolo; se poi
@@ -1892,6 +1911,29 @@ function predictLethal(m) {
     if (!t || !(t.position & 0x1) || t.attack == null) return false;   // solo mostri in Attacco scoperti
     return a.attack > t.attack && a.attack - t.attack >= D.lp[dp];
   } catch { return false; }
+}
+/* colpo finale, stile anime: lo schermo si divide in tre vignette manga inclinate con i dettagli
+   dell'illustrazione del mostro (volto, corpo, figura intera), fulmini blu nei bordi */
+function mangaCutIn(v, code, mine) {
+  if (!code) return;
+  const url = imgArt(code);
+  const d = document.createElement('div');
+  d.className = 'dmanga' + (mine ? '' : ' opp');
+  const panels = [
+    { cls: 'p1', pos: '50% 22%', size: '260%' },
+    { cls: 'p2', pos: '30% 55%', size: '190%' },
+    { cls: 'p3', pos: '50% 50%', size: 'cover' }
+  ];
+  d.innerHTML = '<div class="mg-gutter"></div>' + panels.map((pn, i) =>
+    `<div class="mg-panel ${pn.cls}" style="--dl:${i * 0.18}s"><div class="mg-art" style="background-image:url('${url}');background-position:${pn.pos};background-size:${pn.size}"></div><i class="mg-speed"></i></div>`).join('')
+    + `<svg class="mg-bolts" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <polyline points="0,41 14,38 22,42 36,35 47,39 60,33 72,36 86,30 100,29"/>
+        <polyline points="0,71 12,69 25,73 38,66 50,70 63,64 77,67 88,62 100,63"/></svg>
+      <i class="mg-flash"></i>`;
+  v.appendChild(d);
+  sfx('cutin');
+  setTimeout(() => d.classList.add('out'), 1350);
+  setTimeout(() => d.remove(), 1750);
 }
 /* colpo finale: lo schermo si scurisce (bande da cinema) e il mostro si carica di energia;
    restano così finché l'attacco non parte, poi le linee di velocità convergono sul bersaglio */

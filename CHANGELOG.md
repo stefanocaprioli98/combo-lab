@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v89 — Duella: Colpo Finale in stile anime, blu elettrico
+- Nuovo Colpo Finale (circa 5 secondi, senza scritte):
+  1. **tre vignette manga** inclinate entrano da lati opposti con i dettagli dell'illustrazione del mostro
+     (volto, corpo, figura intera), linee di velocità e **fulmini blu** che corrono nei tagli, poi un lampo;
+  2. il mostro si carica avvolto da energia **blu elettrico**, bande da cinema e bordi blu scuri;
+  3. scatta e, a un passo dal bersaglio, **rallentatore**: colori spenti, tinta blu e righe da schermo, il
+     mostro quasi fermo…
+  4. **boom**: lampo bianco-blu, raggi azzurri, quattro onde d'urto, pioggia di scintille elettriche,
+     scossone forte;
+  5. i Life Points dell'avversario **crollano lentamente fino a 0** (circa 2 secondi).
+- Con la grafica Bassa le vignette non compaiono.
+
 ### v88 — Duella: ATK totale in Battle Phase
 - In Battle Phase, sopra la barra delle fasi a destra compare un piccolo indicatore **⚔ ATK totale** dei mostri in
   Attacco di chi sta attaccando (rosso per te, rosa scuro per l'avversario). Si aggiorna quando i mostri cambiano

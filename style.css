@@ -1926,3 +1926,62 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .datk-total b { font-size: 10px; letter-spacing: 1px; color: #2a1300; background: #ffcf4a; border-radius: 6px; padding: 0 5px; }
 .datk-total.lethal { border-color: #ffcf4a; box-shadow: 0 0 14px rgba(255, 200, 80, .8); }
 @keyframes dAtkTot { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ================= Colpo Finale stile anime, blu elettrico ================= */
+/* vignette manga */
+.dmanga { position: absolute; inset: 0; z-index: 32; pointer-events: none; overflow: hidden; }
+.mg-gutter { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, #e8f6ff 0%, #5fb4ff 35%, #0a1c4a 80%); animation: mgBg .25s ease-out both; }
+.mg-panel { position: absolute; inset: 0; overflow: hidden; background: #050a18; animation: mgIn .38s cubic-bezier(.2, .9, .2, 1) var(--dl) both; }
+.mg-panel.p1 { clip-path: polygon(0 0, 100% 0, 100% 27%, 0 39%); --fx: -110%; }
+.mg-panel.p2 { clip-path: polygon(0 42%, 100% 30%, 100% 61%, 0 69%); --fx: 110%; }
+.mg-panel.p3 { clip-path: polygon(0 72%, 100% 64%, 100% 100%, 0 100%); --fx: -110%; }
+.mg-art { position: absolute; inset: -6%; background-repeat: no-repeat; filter: contrast(1.2) saturate(1.15); animation: mgPan 1.6s linear var(--dl) both; }
+.mg-panel.p1 .mg-art { inset: -6% -6% 55% -6%; }
+.mg-panel.p2 .mg-art { inset: 30% -6% 25% -6%; }
+.mg-panel.p3 .mg-art { inset: 58% -6% -6% -6%; }
+/* linee di velocità stile manga */
+.mg-speed { position: absolute; inset: -20%; mix-blend-mode: screen; opacity: .55;
+  background: repeating-conic-gradient(from 0deg at 50% 50%, rgba(220, 240, 255, .9) 0 1deg, transparent 1deg 7deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 30%, #000 70%); mask-image: radial-gradient(circle, transparent 30%, #000 70%);
+  animation: mgSpeed .12s steps(2) infinite; }
+.mg-bolts { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mg-bolts polyline { fill: none; stroke: #f2fbff; stroke-width: .7; vector-effect: non-scaling-stroke; stroke-linejoin: round;
+  filter: drop-shadow(0 0 3px #7fc6ff) drop-shadow(0 0 8px #2f8cff); stroke-dasharray: 400; stroke-dashoffset: 400;
+  animation: mgBolt .35s ease-out .45s forwards, mgFlick .09s steps(2) .8s infinite; }
+.mg-bolts polyline:last-child { animation-delay: .6s, .9s; }
+.mg-bolts polyline { stroke-width: 3px; }
+.mg-flash { position: absolute; inset: 0; background: #eaf6ff; opacity: 0; animation: mgFlash .3s ease-out 1.05s; }
+.dmanga.out { animation: mgOut .4s cubic-bezier(.6, 0, .9, .4) forwards; }
+@keyframes mgBg { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mgIn { from { transform: translateX(var(--fx)) skewX(-12deg); } to { transform: none; } }
+@keyframes mgPan { from { transform: scale(1.12) translateX(2%); } to { transform: scale(1.02) translateX(-2%); } }
+@keyframes mgSpeed { to { transform: rotate(3deg); } }
+@keyframes mgBolt { to { stroke-dashoffset: 0; } }
+@keyframes mgFlick { 50% { opacity: .35; } }
+@keyframes mgFlash { 0% { opacity: .95; } 100% { opacity: 0; } }
+@keyframes mgOut { 0% { transform: none; opacity: 1; filter: brightness(1); } 40% { filter: brightness(2.2); } 100% { transform: scale(1.25); opacity: 0; filter: brightness(3) blur(4px); } }
+
+/* rallentatore prima del boom */
+.duel-body.dl-slowmo { filter: saturate(.25) brightness(.85) contrast(1.2); transition: filter .15s; }
+.dl-slowfx { position: fixed; inset: 0; z-index: 35; pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(40, 120, 255, 0) 35%, rgba(5, 20, 70, .7) 100%);
+  animation: dlSlow .7s ease-in-out both; }
+.dl-slowfx::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(160, 210, 255, .06) 0 2px, transparent 2px 4px); }
+@keyframes dlSlow { 0% { opacity: 0; } 25%, 85% { opacity: 1; } 100% { opacity: .6; } }
+
+/* tutto il colpo finale in blu elettrico */
+.dl-vig { background: radial-gradient(ellipse at center, rgba(0, 10, 40, .1) 30%, rgba(0, 25, 90, .8) 100%); }
+.dl-aura i { border-color: rgba(140, 200, 255, .95); box-shadow: 0 0 22px rgba(60, 150, 255, .9), inset 0 0 22px rgba(60, 150, 255, .6); }
+.dl-aura i:nth-child(2) { border-color: rgba(230, 245, 255, .95); }
+.dl-aura i:nth-child(3) { background: radial-gradient(circle, rgba(90, 170, 255, .55), rgba(30, 80, 255, 0) 65%); }
+.dl-aura b { background: #eaf6ff; box-shadow: 0 0 8px #4aa3ff, 0 0 2px #fff; }
+.dl-speed { background: repeating-conic-gradient(from 0deg at var(--x) var(--y), rgba(255, 255, 255, 0) 0deg 4deg, rgba(190, 225, 255, .6) 4deg 4.6deg, rgba(255, 255, 255, 0) 4.6deg 9deg); }
+@keyframes dlFlash { 0% { background: rgba(255, 255, 255, 1); } 15% { background: rgba(225, 242, 255, .95); } 35% { background: rgba(90, 170, 255, .6); }
+  60% { background: rgba(20, 60, 200, .4); } 100% { background: rgba(0, 20, 90, 0); } }
+.dl-rays { background: repeating-conic-gradient(from 0deg at var(--x) var(--y), rgba(170, 215, 255, .6) 0deg 3deg, rgba(170, 215, 255, 0) 3deg 14deg); }
+.dl-wave::before { border-color: rgba(200, 230, 255, .95); box-shadow: 0 0 24px rgba(60, 150, 255, .95), inset 0 0 18px rgba(140, 200, 255, .8); }
+.dl-ember { background: radial-gradient(circle, #ffffff 0 30%, #8fd0ff 55%, rgba(40, 120, 255, 0) 75%); box-shadow: 0 0 10px #3c9bff; }
+.datk-burst.lethal .f { background: radial-gradient(circle, #fff 0%, rgba(200, 235, 255, .95) 18%, rgba(70, 150, 255, .6) 42%, rgba(30, 80, 255, 0) 70%); }
+.datk-burst.lethal .r { border-color: rgba(200, 235, 255, .95); box-shadow: 0 0 14px rgba(60, 150, 255, .9), inset 0 0 10px rgba(120, 190, 255, .7); }
+.datk-burst.lethal b { background: linear-gradient(#fff, #7cc4ff); box-shadow: 0 0 6px #3c9bff; }
+#duelView.gfx-low .dmanga { display: none; }
