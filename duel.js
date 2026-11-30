@@ -1661,7 +1661,7 @@ function barAction(what) {
 
 /* quando chiedere "vuoi attivare qualcosa in catena?" */
 const CHAIN_MODES = { auto: ['Auto', 'Ti chiedo di attivare carte solo quando l\'avversario evoca, attiva un effetto o attacca'],
-  always: ['Sempre', 'Ti chiedo a ogni occasione in cui puoi attivare una carta (anche a ogni fase)'],
+  always: ['Manuale', 'Come la modalità manuale di Master Duel: mi fermo a ogni occasione in cui puoi rispondere (attivazioni, anche le tue, evocazioni, attacchi, cambi di fase)'],
   never: ['Mai', 'Non ti chiedo mai di rispondere in catena (gli effetti obbligatori restano)'] };
 const chainMode = () => (CHAIN_MODES[settings.chainMode] ? settings.chainMode : 'auto');
 function chainBtnHTML() { return `<span>⛓</span>${CHAIN_MODES[chainMode()][0]}`; }

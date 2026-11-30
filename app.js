@@ -664,6 +664,9 @@ function renderDuelSetup() {
       ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
       <label class="lbl">Chi inizia</label>
       ${seg('duelFirst', 'f', [['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']], ds.first || 'me')}
+      <label class="lbl">Risposte in catena</label>
+      ${seg('duelChain', 'cm', [['auto', 'Auto'], ['always', 'Manuale'], ['never', 'Mai']], ['auto', 'always', 'never'].includes(settings.chainMode) ? settings.chainMode : 'auto')}
+      <p class="muted small" id="duelChainInfo"></p>
     </div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
     <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
@@ -683,6 +686,21 @@ function renderDuelSetup() {
     [...$('#duelArena').children].forEach(x => x.classList.toggle('on', x === b));
     settings.duel = Object.assign({}, settings.duel, { arena: b.dataset.arena });
     saveJSON(KEY_SETTINGS, settings);
+  };
+  const CHAIN_INFO = {
+    auto: "Ti chiedo di rispondere solo quando l'avversario evoca, attiva un effetto o attacca (e per i tuoi effetti innescati).",
+    always: 'Come la modalità manuale di Master Duel: mi fermo a ogni occasione in cui puoi rispondere, anche alle tue attivazioni e a ogni fase.',
+    never: 'Non ti chiedo mai di rispondere in catena (gli effetti obbligatori restano).'
+  };
+  const showChainInfo = () => { $('#duelChainInfo').textContent = CHAIN_INFO[$('#duelChain .on') ? $('#duelChain .on').dataset.cm : 'auto']; };
+  showChainInfo();
+  $('#duelChain').onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [...$('#duelChain').children].forEach(x => x.classList.toggle('on', x === b));
+    settings.chainMode = b.dataset.cm;
+    saveJSON(KEY_SETTINGS, settings);
+    showChainInfo();
   };
   ['#duelAi', '#duelSpeed', '#duelFirst'].forEach(sel => {
     $(sel).onclick = e => {

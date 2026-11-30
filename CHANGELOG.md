@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v43 — Duella: modalità Manuale come in Master Duel
+- La modalità delle catene "Sempre" si chiama ora **Manuale**, come in Master Duel: ti fermi a ogni occasione
+  in cui puoi rispondere (attivazioni, anche le tue, evocazioni, attacchi, cambi di fase).
+- Le modalità **Auto / Manuale / Mai** si scelgono anche nella schermata di inizio duello, con la spiegazione;
+  durante il duello si cambiano col pulsante ⛓ in alto.
+
 ### v42 — Duella: regole Edison più fedeli al TCG
 - Le regole Edison usavano la "Master Rule 1" di EDOPro, che include una regola valida solo in Giappone (OCG).
   Edison è un formato TCG, quindi quella regola è stata tolta; le altre restano uguali.
