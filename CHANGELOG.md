@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v78 — Duella: tasto "No, continua" arancione
+- Nella finestra "Vuoi attivare qualcosa in catena?" il tasto **No, continua** è ora arancione, così si trova al volo.
+
 ### v77 — Duella: attacco in attesa delle risposte, danno immediato, negazione che congela
 - **Attacco in due tempi**, come in Master Duel: alla dichiarazione il mostro si solleva, si gira e la traccia
   rossa punta il bersaglio, e **resta così in attesa** finché l'avversario risponde (o no). Il colpo parte solo

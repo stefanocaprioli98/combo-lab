@@ -2234,7 +2234,7 @@ function askInner(req) {
     openSheet(`<h2>${req.forced ? 'Scegli quale effetto attivare' : 'Vuoi attivare qualcosa in catena?'}</h2>
       <div class="dlist">${req.selects.map((c, i) => `<button class="dchain" data-o="${i}"><img src="${imgS(c.code)}" alt="" onerror="this.classList.add('noimg')">
         <span><b>${esc(nameOf(c.code))}</b><small>${esc(descText(c.description, c.code))}</small></span></button>`).join('')}</div>
-      ${req.forced ? '' : '<div class="row-btns"><button class="btn" data-no>No, continua</button></div>'}`, { onClose });
+      ${req.forced ? '' : '<div class="row-btns"><button class="btn btn-orange" data-no>No, continua</button></div>'}`, { onClose });
     document.querySelectorAll('#sheet [data-o]').forEach(b => { b.onclick = () => answer({ type: 8, index: +b.dataset.o }); });
     const no = document.querySelector('#sheet [data-no]');
     if (no) no.onclick = () => answer({ type: 8, index: null });
