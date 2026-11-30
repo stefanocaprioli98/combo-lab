@@ -1376,3 +1376,7 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .th-card em { position: absolute; top: 6px; right: 6px; font-style: normal; font-size: 10px; font-weight: 800; background: rgba(0, 0, 0, .75); color: #fff; padding: 1px 5px; border-radius: 8px; }
 .th-card span { font-size: 10px; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .th-card:disabled { opacity: .35; }
+
+/* zona delle carte bandite in orizzontale: occupa due colonne nella riga delle Extra Monster Zone */
+.dfield .dpile.rem { grid-column: span 2; aspect-ratio: auto; }
+.dpile.rem img, .dpile.rem .back { inset: auto; left: 50%; top: 50%; width: 69%; height: auto; aspect-ratio: 59 / 86; transform: translate(-50%, -50%) rotate(90deg); }

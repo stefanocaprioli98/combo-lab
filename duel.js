@@ -981,7 +981,8 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
   const faceup = loc === L.GRAVE || loc === L.REMOVED;
   const any = opts.act ? ' act' + (opts.glow ? ' ' + opts.glow : '') : '';
   const glow = D && D.drawGo && p === D.me && loc === L.DECK ? ' draw-glow' : '';
-  return `<button class="dpile${any}${glow}" data-pile="${p}|${loc}">
+  const rem = loc === L.REMOVED ? ' rem' : '';   // carte bandite: in orizzontale
+  return `<button class="dpile${any}${glow}${rem}" data-pile="${p}|${loc}">
     ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
     <b>${count}</b><small>${label}</small></button>`;
 }
@@ -1030,8 +1031,8 @@ function render() {
     ${rev.map(i => cell(op, L.MZONE, i)).join('')}
     ${cell(op, L.SZONE, 5)}
     ${pileHTML('Bandite', op, L.REMOVED, S[op].rem, S[op].rem.length, { act: hasAct(op, L.REMOVED, S[op].rem), glow: glowOf(pileActs(op, L.REMOVED, S[op].rem)) })}
-    ${D.cfg.rules === 'edison' ? '<div class="dgap"></div><div class="dgap"></div><div class="dgap"></div><div class="dgap"></div><div class="dgap"></div>'
-      : `<div class="dgap"></div>${emz(0)}<div class="dgap"></div>${emz(1)}<div class="dgap"></div>`}
+    ${D.cfg.rules === 'edison' ? '<div class="dgap"></div><div class="dgap"></div><div class="dgap"></div>'
+      : `${emz(0)}<div class="dgap"></div>${emz(1)}`}
     ${pileHTML('Bandite', me, L.REMOVED, S[me].rem, S[me].rem.length, { act: hasAct(me, L.REMOVED, S[me].rem), glow: glowOf(pileActs(me, L.REMOVED, S[me].rem)) })}
     ${cell(me, L.SZONE, 5)}
     ${fwd.map(i => cell(me, L.MZONE, i)).join('')}

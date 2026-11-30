@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v49 — Duella: carte bandite in orizzontale
+- La zona delle carte bandite è ora orizzontale: occupa due colonne ai lati della riga delle Extra Monster Zone,
+  con l'ultima carta bandita girata di lato.
+
 ### v48 — Duella: Modalità Test (scegli le mani)
 - Nella schermata di inizio, **Modalità: Normale / 🧪 Test**. In Test, prima del duello si scelgono fino a 5
   carte della **tua mano iniziale** e fino a 5 di quella **dell'avversario**, prese dai rispettivi Main Deck
