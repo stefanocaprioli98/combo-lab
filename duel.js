@@ -509,6 +509,7 @@ function onMsg(m) {
     case 74: D.chainBy = null; break;
     case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); D.fx.push({ kind: 'banner', turn: D.turn, mine: m.player === D.me }); break;
     case 41:
+      if (D.atkPose || D.fx.some(f => f.kind === 'attack')) D.fx.push({ kind: 'atkcancel' });   // fase finita: niente colpo in sospeso
       D.phase = m.phase;
       if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' });
       if (PHASE_BANNER[m.phase]) D.fx.push({ kind: 'banner', phase: m.phase, mine: D.tp === D.me });
@@ -548,6 +549,8 @@ function onMsg(m) {
         tkey: m.target ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null, attacker: m.card.controller,
         lethal: predictLethal(m) });
       break;
+    case 113: D.fx.push({ kind: 'strike' }); break;          // DAMAGE_STEP_START: l'attacco va a segno
+    case 112: D.fx.push({ kind: 'atkcancel' }); break;       // ATTACK_DISABLED: attacco annullato
     case 31: // CONFIRM_CARDS: carte rivelate
       if (m.player === D.me && m.cards.some(c => c.controller !== D.me)) {
         const t = 'Carte rivelate: ' + m.cards.map(c => nameOf(c.code)).join(', ');
@@ -1373,6 +1376,7 @@ function render() {
   if (lg) lg.scrollTop = lg.scrollHeight;
   D.prev = nextPrev;
   updateFieldArena();
+  holdAttackPose();
   playFx();
   pauseUI();
 }
@@ -1467,16 +1471,24 @@ function playFx() {
     let delay = cur;
     if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
     else if (fx.kind === 'chain') cur += 1150;
-    else if (fx.kind === 'negate') cur += 1900;
+    else if (fx.kind === 'negate') cur += 1250;
     else if (fx.kind === 'move') {
       const ban = GFX !== 'low' && (fx.to.location & 0x3ff) === L.REMOVED && (fx.from.location & 0x3ff) !== L.REMOVED;
       cur += ban ? 650 : 110; moved = true;
     }
     else if (fx.kind === 'summon' && gfxHigh()) cur += isBoss(fx.code) ? 1500 : 380;   // grafica Alta: c'è l'effetto da vedere
     else if (fx.kind === 'attack') {
+      // dichiarazione: il mostro si solleva e punta il bersaglio, poi si aspettano le risposte
       fx.lethal = fx.lethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
-      cur += (fx.lethal ? LETHAL_T.hit + 80 : ATK_T.hit + 40); battle = true; battleMark = cur;   // il danno arriva all'impatto
-    }   // distruzione e danni arrivano dopo l'impatto
+      D.declLethal = fx.lethal;
+      cur += atkTimes(fx.lethal).lift + 60; battle = true;
+    }
+    else if (fx.kind === 'strike') {
+      // colpo: il danno (numero grande) compare esattamente all'impatto
+      fx.lethal = !!D.declLethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
+      cur += atkImpactAt(fx.lethal); battle = true; battleMark = cur;
+    }
+    else if (fx.kind === 'atkcancel') cur += 300;
     // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
     else if (fx.kind === 'hit' || fx.kind === 'heal') { if (battle) battleMark = cur; else cur += 700; }
     else if (fx.kind !== 'sound') cur += 60;
@@ -1485,7 +1497,7 @@ function playFx() {
       if (fx.kind === 'sound') return sfx(fx.name);
       if (fx.kind === 'banner') return showBanner(fx);
       if (fx.kind === 'negate') return showNegate(fx);
-      sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
+      if (fx.kind !== 'strike' && fx.kind !== 'atkcancel') sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fly(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
         // prima compare il numero grande (es. −2000), subito dopo i Life Points scendono
@@ -1508,7 +1520,9 @@ function playFx() {
         return;
       }
       const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
-      if (el && fx.kind === 'attack') return attackAnim(el, fx);
+      if (fx.kind === 'attack') return declareAttack(fx);
+      if (fx.kind === 'strike') return strikeAttack(fx);
+      if (fx.kind === 'atkcancel') return cancelAttack(true);
       if (el) pulse(el, 'fx-' + fx.kind, fx.kind === 'chain' ? 1500 : 900);
       if (el && fx.kind === 'summon' && gfxHigh()) { summonFx(el, fx); if (isBoss(fx.code)) cutIn(fx); }
       if (fx.kind === 'chain') showChainCard(fx);
@@ -1556,6 +1570,7 @@ function showNegate(fx) {
   if (el) pulse(el, 'fx-negated', 1300);
   sfx('negate');
   if (reduceMotion()) return;
+  if (el && !el.classList.contains('empty')) freezeCard(el);
   const d = document.createElement('div');
   d.className = 'dneg' + (fx.mine ? ' mine' : '');
   // effetto "congelamento" come in Master Duel: la carta si copre di ghiaccio e compare NEGATE
@@ -1567,7 +1582,22 @@ function showNegate(fx) {
       <div class="dneg-frost"></div><div class="dneg-cracks"></div><div class="dneg-shards">${shards}</div></div>
     <b class="dneg-word">NEGATE</b><small>${fx.act ? 'Attivazione annullata' : 'Effetto annullato'} · Catena ${fx.n} · ${esc(nameOf(fx.code))}</small>`;
   v.appendChild(d);
-  setTimeout(() => d.remove(), 2100);
+  // tutta la sequenza NEGATE va più veloce
+  d.getAnimations({ subtree: true }).forEach(a => { a.playbackRate = 1.6; });
+  setTimeout(() => d.remove(), 1350);
+}
+/* la carta negata sul tavolo si congela in un attimo: brina, cristalli, poi si incrina e torna normale */
+function freezeCard(el) {
+  const r = el.getBoundingClientRect();
+  const f = document.createElement('div');
+  f.className = 'dfreeze';
+  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  f.innerHTML = '<i class="fz-frost"></i><i class="fz-cryst"></i><i class="fz-shine"></i>'
+    + Array.from({ length: 6 }, (_, k) => `<b style="--x:${10 + Math.random() * 80}%;--y:${10 + Math.random() * 80}%;--r:${Math.round(Math.random() * 180)}deg;--dl:${(k * 0.03).toFixed(2)}s"></b>`).join('');
+  document.body.appendChild(f);
+  el.classList.add('frozen');
+  setTimeout(() => f.classList.add('melt'), 1000);
+  setTimeout(() => { f.remove(); el.classList.remove('frozen'); }, 1350);
 }
 
 /* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */
@@ -1635,88 +1665,151 @@ function hiddenFor(lp) {
   const loc = lp.location & 0x3ff;
   return loc === L.HAND || loc === L.DECK || ((loc === L.MZONE || loc === L.SZONE || loc === L.EXTRA) && (lp.position & 0xA));
 }
-/* attacco in stile Master Duel (circa 1,9 s):
-   1) il mostro si solleva, si illumina e si gira verso il bersaglio, mentre una traccia rossa lo punta;
-   2) carica all'indietro; 3) scatta in avanti lasciando una scia; 4) impatto: lampo, onda d'urto,
-   scintille, il bersaglio trema e il campo sobbalza; 5) torna lentamente al suo posto */
-const ATK_T = { lift: 420, wind: 700, hit: 900, total: 1900 };
+/* attacco in stile Master Duel, in due momenti:
+   - DICHIARAZIONE: il mostro si solleva, si illumina e si gira verso il bersaglio, la traccia lo punta
+     e resta così, in attesa delle risposte dell'avversario (per esempio una Forza Specchio);
+   - COLPO (quando il motore entra davvero nel Damage Step): carica all'indietro, scatta con la scia,
+     impatto con lampo, onda d'urto e scintille, poi torna al suo posto.
+   Se l'attacco viene fermato o l'attaccante lascia il campo, il colpo non parte. */
+const ATK_T = { lift: 420, wind: 280, dash: 200, back: 700 };
 // colpo finale (l'attacco porta i Life Points a 0): tutto più lento e più grande
-const LETHAL_T = { lift: 1100, wind: 1900, hit: 2150, total: 3600 };
-function attackAnim(el, fx) {
+const LETHAL_T = { lift: 1100, wind: 750, dash: 260, back: 900 };
+const atkTimes = lethal => (lethal ? LETHAL_T : ATK_T);
+const atkImpactAt = lethal => atkTimes(lethal).wind + atkTimes(lethal).dash;
+
+/* geometria attaccante → bersaglio (attacco diretto: centro della metà campo avversaria) */
+function atkGeom(el, attacker, tkey) {
   const v = view();
-  let tgt = fx.tkey && v.querySelector(`.dc[data-k="${fx.tkey}"]`);
-  const direct = !tgt;
-  const lpEl = v.querySelector(`.dlp[data-p="${1 - fx.attacker}"]`);
+  const tgt = tkey && v.querySelector(`.dc[data-k="${tkey}"]`);
   const fieldEl = v.querySelector('.dfield');
-  if ((!tgt && !fieldEl) || reduceMotion()) return pulse(el, 'fx-attack', 900);
-  // attacco diretto: punta al centro della metà campo dell'avversario
+  if (!tgt && !fieldEl) return null;
+  const direct = !tgt;
   let b;
   if (direct) {
     const f = fieldEl.getBoundingClientRect();
-    b = { left: f.left + f.width / 2, top: fx.attacker === D.me ? f.top + f.height * 0.2 : f.bottom - f.height * 0.2, width: 0, height: 0 };
+    b = { left: f.left + f.width / 2, top: attacker === D.me ? f.top + f.height * 0.2 : f.bottom - f.height * 0.2, width: 0, height: 0 };
   } else b = tgt.getBoundingClientRect();
+  // con l'attaccante già sollevato, la sua posizione "a riposo" è quella della cella senza trasformazioni
+  const prev = el.style.transform;
+  el.style.transform = 'none';
   const a = el.getBoundingClientRect();
+  el.style.transform = prev;
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
   const dx = bx - ax, dy = by - ay;
-  // angolo rispetto alla direzione "in avanti" del mostro (in alto per me, in basso per l'avversario)
-  const forward = fx.attacker === D.me ? -Math.PI / 2 : Math.PI / 2;
+  const forward = attacker === D.me ? -Math.PI / 2 : Math.PI / 2;
   let ang = (Math.atan2(dy, dx) - forward) * 180 / Math.PI;
   ang = ((ang + 540) % 360) - 180;
   ang = Math.max(-60, Math.min(60, ang));
-  const reach = direct ? 0.78 : 0.74;   // contro un mostro arriva quasi a toccarlo
-  const lethal = !!fx.lethal;
-  const T = lethal ? LETHAL_T : ATK_T, at = ms => ms / T.total;
-  const glowA = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
-  const glowB = lethal ? '0 0 0 3px #ffd27a, 0 0 50px 20px rgba(255, 120, 40, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
-  const pose = (k, sc) => `translate(${dx * k}px, ${dy * k}px) rotate(${ang}deg) scale(${sc})`;
+  return { tgt, direct, a, b, ax, ay, bx, by, dx, dy, ang, reach: direct ? 0.78 : 0.74 };
+}
+const atkPose = (g, k, sc) => `translate(${g.dx * k}px, ${g.dy * k}px) rotate(${g.ang}deg) scale(${sc})`;
+const GLOW_A = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
+const glowB = lethal => lethal ? '0 0 0 3px #ffd27a, 0 0 50px 20px rgba(255, 120, 40, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
+const holdScale = lethal => (lethal ? 1.36 : 1.24);
+
+function declareAttack(fx) {
+  cancelAttack(false);
+  const v = view();
+  const el = v.querySelector(`.dc[data-k="${fx.key}"]`);
+  if (!el || reduceMotion()) return;
+  const g = atkGeom(el, fx.attacker, fx.tkey);
+  if (!g) return;
+  const lethal = !!fx.lethal, T = atkTimes(lethal);
+  const cell = cardAt(fx.key);
+  const pose = { key: fx.key, tkey: fx.tkey, attacker: fx.attacker, lethal, code: cell && cell.c ? cell.c.code : 0, hold: atkPose(g, 0, holdScale(lethal)) };
+  D.atkPose = pose;
   el.style.zIndex = 8;
+  el.animate([
+    { transform: 'none', boxShadow: 'none' },
+    { transform: pose.hold, boxShadow: GLOW_A }
+  ], { duration: T.lift, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'forwards' });
+  // la traccia resta puntata sul bersaglio finché l'attacco non parte (o viene fermato)
+  const aim = document.createElement('div');
+  aim.className = 'datk-aim hold';
+  const dist = Math.hypot(g.dx, g.dy);
+  Object.assign(aim.style, { left: g.ax + 'px', top: g.ay + 'px', width: dist + 'px', transform: `rotate(${Math.atan2(g.dy, g.dx)}rad)` });
+  document.body.appendChild(aim);
+  aim.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: Math.min(500, T.lift), easing: 'ease-out', fill: 'forwards' });
+  pose.aim = aim;
+  if (lethal && GFX !== 'low') pose.lethalFx = lethalHold(v, g);
+}
+
+/* dopo un nuovo disegno del tavolo la carta viene ricreata: le si rimette la posa dell'attacco */
+function holdAttackPose() {
+  const p = D && D.atkPose;
+  if (!p) return;
+  const el = view().querySelector(`.dc[data-k="${p.key}"]`);
+  const cell = cardAt(p.key);
+  if (!el || el.classList.contains('empty') || !cell || !cell.c || (p.code && cell.c.code !== p.code)) return cancelAttack(false);
+  if (!el.getAnimations().length) { el.style.transform = p.hold; el.style.boxShadow = GLOW_A; el.style.zIndex = 8; }
+}
+
+/* attacco fermato (o finito senza colpo): la traccia sparisce e il mostro torna giù */
+function cancelAttack(animate) {
+  const p = D && D.atkPose;
+  if (!p) return;
+  D.atkPose = null;
+  if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }); setTimeout(() => aim.remove(), 260); }
+  if (p.lethalFx) lethalDrop(p.lethalFx);
+  const el = view() && view().querySelector(`.dc[data-k="${p.key}"]`);
+  if (!el) return;
+  const clear = () => { el.style.transform = ''; el.style.boxShadow = ''; el.style.zIndex = ''; el.getAnimations().forEach(a => a.cancel()); };
+  if (!animate || el.classList.contains('empty')) return clear();
+  el.getAnimations().forEach(a => a.cancel());
+  const anim = el.animate([{ transform: p.hold, boxShadow: GLOW_A }, { transform: 'none', boxShadow: 'none' }], { duration: 380, easing: 'ease-in-out' });
+  el.style.transform = ''; el.style.boxShadow = '';
+  anim.onfinish = clear; anim.oncancel = clear;
+}
+
+function strikeAttack(fx) {
+  const p = D.atkPose;
+  if (!p || reduceMotion()) { if (p) cancelAttack(false); return; }
+  const v = view();
+  const el = v.querySelector(`.dc[data-k="${p.key}"]`);
+  if (!el || el.classList.contains('empty')) return cancelAttack(false);
+  const g = atkGeom(el, p.attacker, p.tkey);
+  if (!g) return cancelAttack(false);
+  D.atkPose = null;
+  const lethal = !!(fx.lethal || p.lethal), T = atkTimes(lethal);
+  const total = T.wind + T.dash + T.back, at = ms => ms / total;
+  const hold = atkPose(g, 0, holdScale(p.lethal));
+  el.getAnimations().forEach(a => a.cancel());
+  el.style.transform = ''; el.style.boxShadow = ''; el.style.zIndex = 8;
+  sfx('attack');
   const anim = el.animate([
-    { transform: 'none', boxShadow: 'none', easing: 'cubic-bezier(.2, .8, .3, 1)' },
-    { transform: pose(0, lethal ? 1.36 : 1.24), boxShadow: glowA, offset: at(T.lift), easing: 'ease-in-out' },
-    { transform: pose(lethal ? -0.14 : -0.09, lethal ? 1.42 : 1.28), boxShadow: glowB, offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
-    { transform: pose(reach, 1.16), boxShadow: glowB, offset: at(T.hit), easing: 'ease-out' },
-    { transform: pose(reach - 0.12, 1.2), boxShadow: glowA, offset: at(T.hit + 160), easing: 'ease-in-out' },
-    { transform: pose(reach - 0.1, 1.2), boxShadow: glowA, offset: at(T.hit + 380), easing: 'cubic-bezier(.4, 0, .2, 1)' },
+    { transform: hold, boxShadow: GLOW_A, easing: 'ease-in-out' },
+    { transform: atkPose(g, lethal ? -0.14 : -0.09, lethal ? 1.42 : 1.28), boxShadow: glowB(lethal), offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
+    { transform: atkPose(g, g.reach, 1.16), boxShadow: glowB(lethal), offset: at(T.wind + T.dash), easing: 'ease-out' },
+    { transform: atkPose(g, g.reach - 0.12, 1.2), boxShadow: GLOW_A, offset: at(T.wind + T.dash + 160), easing: 'ease-in-out' },
+    { transform: atkPose(g, g.reach - 0.1, 1.2), boxShadow: GLOW_A, offset: at(T.wind + T.dash + 380), easing: 'cubic-bezier(.4, 0, .2, 1)' },
     { transform: 'none', boxShadow: 'none' }
-  ], { duration: T.total });
+  ], { duration: total });
   const done = () => { el.style.zIndex = ''; };
   anim.onfinish = done; anim.oncancel = done;
-
-  if (lethal && GFX !== 'low') lethalIntro(v, el, a, b, T);
-
-  // traccia che punta il bersaglio
-  const aim = document.createElement('div');
-  aim.className = 'datk-aim';
-  const dist = Math.hypot(dx, dy);
-  Object.assign(aim.style, { left: ax + 'px', top: ay + 'px', width: dist + 'px', transform: `rotate(${Math.atan2(dy, dx)}rad)` });
-  document.body.appendChild(aim);
-  aim.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)', offset: 0.45 }, { opacity: 1, clipPath: 'inset(0 0 0 0)', offset: 0.8 }, { opacity: 0, clipPath: 'inset(0 0 0 0)' }],
-    { duration: T.hit, easing: 'ease-out', fill: 'forwards' });
-  setTimeout(() => aim.remove(), T.hit + 50);
-
-  // scia durante lo scatto: copie sbiadite che seguono il mostro
+  // la traccia si "consuma" durante lo scatto
+  if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.wind + T.dash, fill: 'forwards' }); setTimeout(() => aim.remove(), T.wind + T.dash + 50); }
+  if (p.lethalFx) lethalGo(p.lethalFx, g, T);
+  // scia durante lo scatto
   setTimeout(() => {
     if (!el.isConnected) return;
     const NG = GFX === 'low' ? 0 : lethal ? (GFX === 'high' ? 10 : 8) : (GFX === 'high' ? 5 : 4);
-    for (let g = 1; g <= NG; g++) {
+    for (let k = 1; k <= NG; k++) {
       const ghost = el.cloneNode(true);
       ghost.classList.add('datk-ghost');
       ghost.removeAttribute('data-k');
-      Object.assign(ghost.style, { position: 'fixed', left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px', margin: 0 });
+      Object.assign(ghost.style, { position: 'fixed', left: g.a.left + 'px', top: g.a.top + 'px', width: g.a.width + 'px', height: g.a.height + 'px', margin: 0, transform: '', boxShadow: '' });
       document.body.appendChild(ghost);
-      const dly = g * 28;
-      ghost.animate([{ transform: pose(-0.09, 1.28), opacity: 0 }, { transform: pose(reach * 0.5, 1.22), opacity: Math.max(0.08, 0.5 - g * (lethal ? 0.05 : 0.08)), offset: 0.4 }, { transform: pose(reach, 1.16), opacity: 0 }],
-        { duration: T.hit - T.wind + 60, delay: dly, easing: 'cubic-bezier(.55, 0, 1, .6)', fill: 'both' });
-      setTimeout(() => ghost.remove(), T.hit - T.wind + 140 + dly);
+      const dly = k * 24;
+      ghost.animate([{ transform: atkPose(g, -0.09, 1.28), opacity: 0 }, { transform: atkPose(g, g.reach * 0.5, 1.22), opacity: Math.max(0.08, 0.5 - k * (lethal ? 0.05 : 0.08)), offset: 0.4 }, { transform: atkPose(g, g.reach, 1.16), opacity: 0 }],
+        { duration: T.dash + 60, delay: dly, easing: 'cubic-bezier(.55, 0, 1, .6)', fill: 'both' });
+      setTimeout(() => ghost.remove(), T.dash + 140 + dly);
     }
   }, T.wind);
-
   // impatto
   setTimeout(() => {
-    if (!direct && !tgt.isConnected) return;
-    const ix = direct ? bx : ax + dx * (reach + 0.12), iy = direct ? by : ay + dy * (reach + 0.12);
+    const ix = g.direct ? g.bx : g.ax + g.dx * (g.reach + 0.12), iy = g.direct ? g.by : g.ay + g.dy * (g.reach + 0.12);
     const burst = document.createElement('div');
-    burst.className = 'datk-burst' + (direct ? ' direct' : '') + (lethal ? ' lethal' : '');
+    burst.className = 'datk-burst' + (g.direct ? ' direct' : '') + (lethal ? ' lethal' : '');
     burst.style.left = ix + 'px'; burst.style.top = iy + 'px';
     const NS = lethal ? 28 : 12;
     burst.innerHTML = '<i class="f"></i><i class="r"></i><i class="r r2"></i>' + (lethal ? '<i class="r r3"></i>' : '') +
@@ -1724,18 +1817,19 @@ function attackAnim(el, fx) {
     document.body.appendChild(burst);
     setTimeout(() => burst.remove(), lethal ? 1500 : 900);
     if (lethal) lethalImpact(v);
-    if (!direct) {
-      tgt.animate([{ transform: 'none', filter: 'none' }, { transform: `translate(${dx > 0 ? 7 : -7}px, ${dy > 0 ? 6 : -6}px) rotate(${dx > 0 ? 4 : -4}deg)`, filter: 'brightness(2.2) saturate(.6)', offset: 0.12 },
+    const tgt = !g.direct && v.querySelector(`.dc[data-k="${p.tkey}"]`);
+    if (tgt && !tgt.classList.contains('empty')) {
+      tgt.animate([{ transform: 'none', filter: 'none' }, { transform: `translate(${g.dx > 0 ? 7 : -7}px, ${g.dy > 0 ? 6 : -6}px) rotate(${g.dx > 0 ? 4 : -4}deg)`, filter: 'brightness(2.2) saturate(.6)', offset: 0.12 },
         { transform: 'translate(-4px, 2px) rotate(-2deg)', filter: 'brightness(1.4)', offset: 0.3 }, { transform: 'translate(3px, -1px)', offset: 0.5 }, { transform: 'translate(-1px, 0)', offset: 0.7 }, { transform: 'none', filter: 'none' }],
         { duration: 560, easing: 'ease-out' });
-    } else if (lpEl) pulse(lpEl, 'fx-hit', 700);
+    } else if (g.direct) { const lpEl = v.querySelector(`.dlp[data-p="${1 - p.attacker}"]`); if (lpEl) pulse(lpEl, 'fx-hit', 700); }
     const body = v.querySelector('.duel-body');
-    const amp = lethal ? 18 : direct ? 9 : 6;
+    const amp = lethal ? 18 : g.direct ? 9 : 6;
     if (body) body.animate([{ transform: 'none' }, { transform: `translate(${amp}px, ${-amp * 0.6}px)` }, { transform: `translate(${-amp * 0.8}px, ${amp * 0.5}px)` },
       { transform: `translate(${amp * 0.6}px, ${amp * 0.4}px)` }, { transform: `translate(${-amp * 0.4}px, ${-amp * 0.2}px)` }, { transform: `translate(${amp * 0.2}px, 0)` }, { transform: 'none' }],
       { duration: lethal ? 800 : 380, easing: 'ease-out' });
     sfx(lethal ? 'lethal' : 'hit');
-  }, T.hit);
+  }, T.wind + T.dash);
 }
 
 /* l'attacco appena dichiarato porterà i Life Points a 0? (ATK attuali sul tavolo; se poi
@@ -1751,33 +1845,37 @@ function predictLethal(m) {
     return a.attack > t.attack && a.attack - t.attack >= D.lp[dp];
   } catch { return false; }
 }
-/* colpo finale: lo schermo si scurisce (bande da cinema), il mostro si carica di energia
-   e durante lo scatto partono le linee di velocità verso il bersaglio */
-function lethalIntro(v, el, a, b, T) {
+/* colpo finale: lo schermo si scurisce (bande da cinema) e il mostro si carica di energia;
+   restano così finché l'attacco non parte, poi le linee di velocità convergono sul bersaglio */
+function lethalHold(v, g) {
   const ov = document.createElement('div');
   ov.className = 'dlethal';
   ov.innerHTML = '<div class="dl-vig"></div><div class="dl-bars"><i></i><i></i></div>';
   v.appendChild(ov);
   sfx('charge');
-  setTimeout(() => ov.classList.add('go'), T.wind - 150);           // la scritta esce prima dello scatto
-  setTimeout(() => ov.remove(), T.hit + 900);
-  // aura di energia intorno all'attaccante
   const aura = document.createElement('div');
   aura.className = 'dl-aura';
-  Object.assign(aura.style, { left: a.left + a.width / 2 + 'px', top: a.top + a.height / 2 + 'px', width: a.width * 2.4 + 'px', height: a.width * 2.4 + 'px' });
+  Object.assign(aura.style, { left: g.ax + 'px', top: g.ay + 'px', width: g.a.width * 2.4 + 'px', height: g.a.width * 2.4 + 'px' });
   aura.innerHTML = '<i></i><i></i><i></i>';
   document.body.appendChild(aura);
-  setTimeout(() => aura.classList.add('out'), T.wind);
-  setTimeout(() => aura.remove(), T.wind + 400);
-  // linee di velocità che convergono sul bersaglio
+  return { ov, aura };
+}
+function lethalGo(h, g, T) {
+  setTimeout(() => h.ov.classList.add('go'), Math.max(0, T.wind - 150));
+  setTimeout(() => h.ov.remove(), T.wind + T.dash + 900);
+  setTimeout(() => { h.aura.classList.add('out'); setTimeout(() => h.aura.remove(), 400); }, T.wind);
   setTimeout(() => {
     const sp = document.createElement('div');
     sp.className = 'dl-speed';
-    sp.style.setProperty('--x', b.left + b.width / 2 + 'px');
-    sp.style.setProperty('--y', b.top + b.height / 2 + 'px');
+    sp.style.setProperty('--x', g.bx + 'px');
+    sp.style.setProperty('--y', g.by + 'px');
     document.body.appendChild(sp);
-    setTimeout(() => sp.remove(), T.hit - T.wind + 450);
-  }, T.wind - 60);
+    setTimeout(() => sp.remove(), T.dash + 450);
+  }, Math.max(0, T.wind - 60));
+}
+function lethalDrop(h) {
+  h.ov.classList.add('go'); setTimeout(() => h.ov.remove(), 900);
+  h.aura.classList.add('out'); setTimeout(() => h.aura.remove(), 400);
 }
 /* all'impatto del colpo finale: lampo bianco che vira al rosso su tutto lo schermo */
 function lethalImpact(v) {

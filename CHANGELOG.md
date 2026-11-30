@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v77 — Duella: attacco in attesa delle risposte, danno immediato, negazione che congela
+- **Attacco in due tempi**, come in Master Duel: alla dichiarazione il mostro si solleva, si gira e la traccia
+  rossa punta il bersaglio, e **resta così in attesa** finché l'avversario risponde (o no). Il colpo parte solo
+  quando il duello entra davvero nel Damage Step. Se l'attacco viene fermato (per esempio con Forza Specchio,
+  o se l'attaccante viene distrutto o l'attacco annullato) il mostro **non colpisce**: torna giù oppure viene
+  distrutto, e la traccia sparisce.
+- **Danno senza attese**: il numero grande (per esempio −2000) compare esattamente nell'istante dell'impatto,
+  e i Life Points scendono subito dopo.
+- **Negazione**: la carta negata sul tavolo (o in mano) **si congela al volo** — brina, cristalli e un riflesso
+  in 0,2 secondi — poi si incrina e torna normale; la sequenza NEGATE al centro è più rapida (1,3 secondi
+  invece di 2).
+
 ### v76 — Duella: danno all'impatto
 - Quando un mostro colpisce, il danno compare **subito, all'impatto** (il numero grande in rosso, per esempio
   −2000) e un attimo dopo (0,3 s) i Life Points iniziano a scendere.
