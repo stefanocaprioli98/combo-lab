@@ -1872,13 +1872,13 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   filter: drop-shadow(0 0 5px #9d6bff) drop-shadow(0 0 9px #6aa8ff);
-  animation: xRun 1.6s linear infinite; }
+  animation: xRun 3.2s linear infinite; }
 /* seconda luce più tenue che corre a metà giro di distanza */
 .dpile.extra.x-ready::after { content: ""; position: absolute; inset: -3px; padding: 3px; border-radius: 9px; pointer-events: none; z-index: 2;
   background: conic-gradient(from calc(var(--xa) + 180deg), transparent 0deg, transparent 280deg, rgba(201, 164, 255, .7) 340deg, #fff 356deg, transparent 360deg);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  filter: drop-shadow(0 0 4px #b98cff); animation: xRun 1.6s linear infinite; opacity: .8; }
+  filter: drop-shadow(0 0 4px #b98cff); animation: xRun 3.2s linear infinite; opacity: .8; }
 @keyframes xRun { to { --xa: 360deg; } }
 #duelView.gfx-low .dpile.extra.x-ready::before, #duelView.gfx-low .dpile.extra.x-ready::after { animation: none; }
 .dpile.extra.x-ready::before { inset: -4px; padding: 4px; filter: drop-shadow(0 0 6px #9d6bff) drop-shadow(0 0 12px #6aa8ff) brightness(1.25); }

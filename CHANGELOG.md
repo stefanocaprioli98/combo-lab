@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v87 — Duella: luce dell'Extra Deck più lenta
+- La luce che corre sul bordo dell'Extra Deck fa ora un giro ogni 3,2 secondi (prima 1,6).
+
 ### v86 — Duella: il cambio di fase aspetta il danno
 - Corretto: dopo un attacco il danno (per esempio −1500) a volte compariva dopo la scritta della fase successiva
   (End Phase, Main Phase 2…), perché veniva messo in coda per ultimo. Ora il danno compare all'impatto e la
