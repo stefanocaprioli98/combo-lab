@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v61 — Duella: bersagli da toccare sul campo, attacco diretto verso il centro
+- Quando un effetto chiede di scegliere carte che stanno sul campo (per esempio il bersaglio di
+  Tifone Spaziale Mistico), ora le tocchi **direttamente sul tavolo**: le carte sceglibili hanno un **mirino
+  rosso** che gira e pulsa. Se ne serve una sola, il tocco conferma subito; se ne servono di più, le tocchi
+  una per una e premi Conferma. Il tasto **Lista** in basso apre comunque l'elenco classico.
+- Attacco diretto: lo scatto e l'impatto ora puntano al **centro della metà campo dell'avversario** (non più
+  verso la scritta dei Life Points); contro un mostro l'attacco resta diretto verso quel mostro.
+
 ### v60 — Duella: attacchi più lenti e in stile Master Duel
 - L'attacco ora dura circa 2 secondi ed è diviso in fasi: il mostro **si solleva** illuminandosi di rosso e si
   gira verso il bersaglio mentre una **traccia** lo punta, **carica** all'indietro, **scatta** in avanti lasciando

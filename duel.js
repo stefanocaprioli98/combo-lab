@@ -442,7 +442,7 @@ function answer(resp) {
   if (!D || !D.req) return;
   dismissSheet();
   closeZoom();
-  D.mode = null; D.picks = []; D.hint = '';
+  D.mode = null; D.picks = []; D.hint = ''; D.tsel = null;
   send(resp);
   step();
 }
@@ -972,6 +972,45 @@ function glowOf(list) {
 }
 
 /* zone selezionabili durante SELECT_PLACE */
+/* scelta di carte che stanno tutte sul campo (es. bersaglio di Tifone Spaziale Mistico):
+   si toccano direttamente sul tavolo; "Lista" apre comunque l'elenco */
+function fieldPickable(req) {
+  if (!req || req.player !== D.me || (req.type !== 15 && req.type !== 26)) return null;
+  const list = req.type === 15 ? req.selects : [...req.select_cards, ...req.unselect_cards];
+  if (!list.length) return null;
+  const m = new Map();
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    const loc = c.location & 0xff;
+    if ((loc !== L.MZONE && loc !== L.SZONE) || (c.location & L.OVERLAY)) return null;
+    const k = keyOf(c.controller, loc, c.sequence);
+    if (m.has(k)) return null;
+    m.set(k, i);
+  }
+  return m;
+}
+function targetSet() {
+  return D.req && D.mode === 'target' ? fieldPickable(D.req) || new Map() : new Map();
+}
+function targetDone() {
+  const req = D.req, sel = [...D.tsel].sort((a, b) => a - b);
+  answer({ type: 5, indicies: sel });
+}
+function onTarget(k) {
+  const req = D.req, i = targetSet().get(k);
+  if (i === undefined) return false;
+  sfx('tap');
+  if (req.type === 26) { answer({ type: 7, index: i }); return true; }
+  if (D.tsel.has(i)) D.tsel.delete(i);
+  else {
+    if (D.tsel.size >= req.max) { if (req.max === 1) D.tsel.clear(); else return true; }
+    D.tsel.add(i);
+  }
+  // una sola carta da scegliere: si conferma subito
+  if (req.min === req.max && D.tsel.size === req.max && req.max === 1) { targetDone(); return true; }
+  render();
+  return true;
+}
 function placeSet() {
   const s = new Map();
   if (D.req && D.mode === 'place') for (const z of zoneList(D.req)) s.set(keyOf(z.player, z.location, z.sequence), z);
@@ -986,6 +1025,7 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   if (opts.glow) cls.push(opts.glow);
   if (opts.place) cls.push('place');
   if (opts.picked) cls.push('picked');
+  if (opts.tgt) cls.push(opts.tgt);
   if (opts.enter && !D.silent) cls.push('enter');
   if (!exists(c)) {
     return `<div class="${cls.join(' ')} empty" data-k="${k}"></div>`;
@@ -1024,6 +1064,7 @@ function render() {
   const me = D.me, op = 1 - me;
   const acts = actionMap();
   const places = placeSet();
+  const targets = targetSet();
   D.state = {};
   for (const p of [0, 1]) {
     D.state[p] = {
@@ -1043,7 +1084,9 @@ function render() {
     const sig = exists(c) ? `${c.code}|${c.position}` : '';
     const enter = sig && D.prev.get(k) !== sig && !(D.prev.get(k) || '').startsWith(c.code + '|');
     nextPrev.set(k, sig);
-    return cardHTML(c, p, loc, seq, { act: acts.has(k), glow: glowOf(acts.get(k)), place: places.has(k), picked, enter });
+    const ti = targets.get(k);
+    const tgt = ti === undefined ? '' : (D.tsel && D.tsel.has(ti)) || (D.req.type === 26 && ti >= D.req.select_cards.length) ? 'tgt tsel' : 'tgt';
+    return cardHTML(c, p, loc, seq, { act: acts.has(k), glow: glowOf(acts.get(k)), place: places.has(k), picked, enter, tgt });
   };
   const emz = side => { // side 0 = sinistra, 1 = destra (dal mio punto di vista)
     const mySeq = 5 + side, opSeq = 6 - side;
@@ -1093,6 +1136,13 @@ function render() {
   if (D.over) bar = `<button class="btn primary" data-do="again">Rigioca</button><button class="btn" data-do="exit">Esci</button>`;
   else if (r && r.type === 11) bar = `<span class="dhint">Tocca una carta illuminata, oppure una fase per andare avanti</span>`;
   else if (r && r.type === 10) bar = `<span class="dhint">Tocca un mostro per attaccare, oppure una fase</span>`;
+  else if (r && D.mode === 'target') {
+    const n = D.tsel ? D.tsel.size : 0;
+    const multi = r.type === 15 && !(r.min === 1 && r.max === 1);
+    const okAll = r.type === 15 && n >= Math.max(1, r.min) && n <= r.max;
+    bar = `<span class="dhint">🎯 ${esc(D.hint || 'Tocca la carta sul campo')}${multi ? ` (${n}/${r.max})` : ''}</span>
+      <button class="btn" data-do="tlist">Lista</button>${r.type === 15 && r.can_cancel || r.type === 26 && r.can_cancel ? '<button class="btn" data-do="tcancel">Annulla</button>' : ''}${r.type === 26 && r.can_finish ? '<button class="btn primary" data-do="tfinish">Fine</button>' : ''}${multi ? `<button class="btn primary" data-do="tok"${okAll ? '' : ' disabled'}>Conferma</button>` : ''}`;
+  }
   else if (r && D.mode === 'place') bar = `<span class="dhint">${esc(D.hint || 'Scegli una zona')} (${D.picks.length}/${r.count})</span><button class="btn" data-do="autoplace">Automatico</button>`;
   else if (r && D.minimized) bar = `<span class="dhint">Scelta in sospeso: ${esc(D.hint || 'devi fare una scelta')}</span>`;
 
@@ -1340,9 +1390,16 @@ function attackAnim(el, fx) {
   const v = view();
   let tgt = fx.tkey && v.querySelector(`.dc[data-k="${fx.tkey}"]`);
   const direct = !tgt;
-  if (!tgt) tgt = v.querySelector(`.dlp[data-p="${1 - fx.attacker}"]`);
-  if (!tgt || reduceMotion()) return pulse(el, 'fx-attack', 900);
-  const a = el.getBoundingClientRect(), b = tgt.getBoundingClientRect();
+  const lpEl = v.querySelector(`.dlp[data-p="${1 - fx.attacker}"]`);
+  const fieldEl = v.querySelector('.dfield');
+  if ((!tgt && !fieldEl) || reduceMotion()) return pulse(el, 'fx-attack', 900);
+  // attacco diretto: punta al centro della metà campo dell'avversario
+  let b;
+  if (direct) {
+    const f = fieldEl.getBoundingClientRect();
+    b = { left: f.left + f.width / 2, top: fx.attacker === D.me ? f.top + f.height * 0.2 : f.bottom - f.height * 0.2, width: 0, height: 0 };
+  } else b = tgt.getBoundingClientRect();
+  const a = el.getBoundingClientRect();
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2, bx = b.left + b.width / 2, by = b.top + b.height / 2;
   const dx = bx - ax, dy = by - ay;
   // angolo rispetto alla direzione "in avanti" del mostro (in alto per me, in basso per l'avversario)
@@ -1350,7 +1407,7 @@ function attackAnim(el, fx) {
   let ang = (Math.atan2(dy, dx) - forward) * 180 / Math.PI;
   ang = ((ang + 540) % 360) - 180;
   ang = Math.max(-60, Math.min(60, ang));
-  const reach = direct ? 0.55 : 0.74;   // contro un mostro arriva quasi a toccarlo
+  const reach = direct ? 0.78 : 0.74;   // contro un mostro arriva quasi a toccarlo
   const T = ATK_T, at = ms => ms / T.total;
   const glowA = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
   const glowB = '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
@@ -1396,9 +1453,8 @@ function attackAnim(el, fx) {
 
   // impatto
   setTimeout(() => {
-    if (!tgt.isConnected) return;
-    const r = tgt.getBoundingClientRect();
-    const ix = direct ? r.left + r.width / 2 : ax + dx * (reach + 0.12), iy = direct ? r.top + r.height / 2 : ay + dy * (reach + 0.12);
+    if (!direct && !tgt.isConnected) return;
+    const ix = direct ? bx : ax + dx * (reach + 0.12), iy = direct ? by : ay + dy * (reach + 0.12);
     const burst = document.createElement('div');
     burst.className = 'datk-burst' + (direct ? ' direct' : '');
     burst.style.left = ix + 'px'; burst.style.top = iy + 'px';
@@ -1406,11 +1462,11 @@ function attackAnim(el, fx) {
       Array.from({ length: 12 }, (_, k) => `<b style="--a:${(k / 12) * 360 + Math.random() * 20}deg;--d:${60 + Math.random() * 60}px"></b>`).join('');
     document.body.appendChild(burst);
     setTimeout(() => burst.remove(), 900);
-    if (tgt.classList.contains('dc')) {
+    if (!direct) {
       tgt.animate([{ transform: 'none', filter: 'none' }, { transform: `translate(${dx > 0 ? 7 : -7}px, ${dy > 0 ? 6 : -6}px) rotate(${dx > 0 ? 4 : -4}deg)`, filter: 'brightness(2.2) saturate(.6)', offset: 0.12 },
         { transform: 'translate(-4px, 2px) rotate(-2deg)', filter: 'brightness(1.4)', offset: 0.3 }, { transform: 'translate(3px, -1px)', offset: 0.5 }, { transform: 'translate(-1px, 0)', offset: 0.7 }, { transform: 'none', filter: 'none' }],
         { duration: 560, easing: 'ease-out' });
-    } else pulse(tgt, 'fx-hit', 700);
+    } else if (lpEl) pulse(lpEl, 'fx-hit', 700);
     const body = v.querySelector('.duel-body');
     const amp = direct ? 9 : 6;
     if (body) body.animate([{ transform: 'none' }, { transform: `translate(${amp}px, ${-amp * 0.6}px)` }, { transform: `translate(${-amp * 0.8}px, ${amp * 0.5}px)` },
@@ -1568,7 +1624,7 @@ function onPile(pk) {
 function ask(req) {
   askInner(req);
   const sh = document.getElementById('sheet');
-  if (D && D.req === req && D.mode !== 'place' && !sh.hidden && !sh.querySelector('.dmin')) {
+  if (D && D.req === req && D.mode !== 'place' && (D.mode !== 'target' || D.forceList) && !sh.hidden && !sh.querySelector('.dmin')) {
     const body = sh.querySelector('.sheet-body');
     if (body) {
       const b = document.createElement('button');
@@ -1635,6 +1691,7 @@ function askInner(req) {
     document.querySelectorAll('#sheet [data-o]').forEach(b => { b.onclick = () => answer({ type: 11, position: +b.dataset.o }); });
     return;
   }
+  if ((t === 15 || t === 26) && !D.forceList && fieldPickable(req)) { D.mode = 'target'; D.tsel = new Set(); render(); return; }
   if (t === 15 || t === 20 || t === 23) return askCards(req, onClose);
   if (t === 26) return askUnselect(req, onClose);
   if (t === 140 || t === 141) return askBits(req, onClose);
@@ -1787,6 +1844,13 @@ function showLog() {
 }
 
 function barAction(what) {
+  if (D && D.mode === 'target' && D.req) {
+    const r = D.req;
+    if (what === 'tlist') { D.forceList = true; ask(r); D.forceList = false; return; }
+    if (what === 'tok') return targetDone();
+    if (what === 'tcancel') return answer(r.type === 15 ? { type: 5, indicies: null } : { type: 7, index: null });
+    if (what === 'tfinish') return answer({ type: 7, index: null });
+  }
   const r = D && D.req;
   switch (what) {
     case 'bp': return answer({ type: 1, action: 6, index: null });
@@ -2031,6 +2095,7 @@ function ensureView() {
       setPreview(card.dataset.k);
       if (card.classList.contains('empty') && D.mode !== 'place') return;
       if (D.mode === 'place') return onCard(card.dataset.k);
+      if (D.mode === 'target' && onTarget(card.dataset.k)) return;
       pulse(card, 'tap', 260);
       sfx('tap');
       setTimeout(() => onCard(card.dataset.k, card), 140);

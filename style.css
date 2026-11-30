@@ -1443,3 +1443,17 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 @keyframes dAtkFlash { 0% { transform: scale(.2); opacity: 1; } 40% { opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
 @keyframes dAtkRing { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(2.8); opacity: 0; } }
 @keyframes dAtkSpark { 0% { transform: rotate(var(--a)) translateY(-6px) scaleY(1); opacity: 1; } 100% { transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scaleY(.3); opacity: 0; } }
+
+/* bersagli da toccare sul campo: mirino rosso che pulsa; selezionato = pieno */
+.dc.tgt { cursor: pointer; z-index: 3; box-shadow: 0 0 0 2px #ff4d6d, 0 0 14px 3px rgba(255, 77, 109, .55); animation: dTgt 1.1s ease-in-out infinite; }
+.dc.tgt::after { content: ""; position: absolute; left: 50%; top: 50%; width: 64%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+  border: 2px solid rgba(255, 90, 120, .95); box-shadow: 0 0 8px rgba(255, 77, 109, .9), inset 0 0 6px rgba(255, 77, 109, .6);
+  background: radial-gradient(circle, rgba(255, 90, 120, .9) 0 7%, transparent 8%),
+    linear-gradient(rgba(255, 90, 120, .9), rgba(255, 90, 120, .9)) center / 2px 26% no-repeat,
+    linear-gradient(90deg, rgba(255, 90, 120, .9), rgba(255, 90, 120, .9)) center / 26% 2px no-repeat;
+  animation: dTgtRot 2.4s linear infinite; }
+.dc.tgt.tsel { box-shadow: 0 0 0 3px #ff2d55, 0 0 22px 6px rgba(255, 45, 85, .8); }
+.dc.tgt.tsel::after { background-color: rgba(255, 45, 85, .25); animation: none; }
+.dc.tgt.empty::after { display: none; }
+@keyframes dTgt { 50% { box-shadow: 0 0 0 2px #ff4d6d, 0 0 22px 7px rgba(255, 77, 109, .8); } }
+@keyframes dTgtRot { 0% { transform: translate(-50%, -50%) rotate(0) scale(1); } 50% { transform: translate(-50%, -50%) rotate(180deg) scale(.86); } 100% { transform: translate(-50%, -50%) rotate(360deg) scale(1); } }
