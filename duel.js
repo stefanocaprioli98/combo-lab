@@ -28,8 +28,11 @@ const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 1024 | 2048 | 65536 | 8388608 | 104
 const T = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, NORMAL: 0x10, EFFECT: 0x20, FUSION: 0x40, RITUAL: 0x80, SYNCHRO: 0x2000,
   TOKEN: 0x4000, XYZ: 0x800000, PENDULUM: 0x1000000, LINK: 0x4000000 };
 const isExtraType = t => (t & (T.FUSION | T.SYNCHRO | T.XYZ | T.LINK)) !== 0;
-const imgS = code => `https://images.ygoprodeck.com/images/cards_small/${code}.jpg`;
-const imgL = code => `https://images.ygoprodeck.com/images/cards/${code}.jpg`;
+/* immagini da YGOPRODeck: per le carte nuove il motore usa un numero provvisorio (pre-release),
+   quindi per l'immagine si usa il numero ufficiale della carta del deck */
+const imgId = new Map();
+const imgS = code => `https://images.ygoprodeck.com/images/cards_small/${imgId.get(+code) || code}.jpg`;
+const imgL = code => `https://images.ygoprodeck.com/images/cards/${imgId.get(+code) || code}.jpg`;
 
 /* ---------- dati (caricati una volta) ---------- */
 let E = null;            // { core, db, stCard, stSearch, sys }
@@ -114,7 +117,7 @@ function resolveDeck(deck) {
   const cards = deck.cards.map(code => {
     if (info(code)) return code;
     const names = [].concat((deck.names && deck.names[code]) || []);
-    for (const n of names) { const id = idByName(n); if (id) return id; }
+    for (const n of names) { const id = idByName(n); if (id) { imgId.set(+id, +code); return id; } }
     missing.push(names[0] || `#${code}`);
     return code;
   });

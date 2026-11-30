@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v47 — Duella: immagini delle carte nuove
+- Le carte appena uscite (es. Angelechy Endgame Problem), che il motore conosce con un numero provvisorio
+  "pre-release", ora mostrano l'artwork: per l'immagine si usa il numero ufficiale della carta del deck.
+
 ### v46 — Duella: pescata dal Deck, NEGATE "congelato", CPU più lenta
 - Pescata manuale: niente più schermo scurito; si illumina solo il **Deck** (con la scritta "Pesca")
   e si pesca **toccando il Deck**. La carta esce con un leggero zoom, si gira e va in mano.
