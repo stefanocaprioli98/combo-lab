@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 30 novembre 2026
 
+### v73 — Duella: Modalità Sperimentale
+- Nuova modalità **🔬 Sperimentale** nella preparazione del duello (accanto a Normale e Test): prepari la situazione
+  di partenza per te e per l'avversario:
+  - **Life Points** iniziali (scritti a mano o con i tasti rapidi 8000 / 4000 / 2000 / 1000 / 500 / 100);
+  - **mano** esatta, fino a 10 carte (se non scegli niente se ne pescano 5 a caso);
+  - **mostri sul campo** nelle 5 zone, anche dall'Extra Deck, in Attacco, Difesa o coperti;
+  - **Magie e Trappole** nelle 5 zone, scoperte o coperte, e la **Magia Terreno** nella sua zona;
+  - carte nel **Cimitero** (fino a 20).
+- Le carte vengono dai due deck (con il numero di copie disponibili) e quelle messe in campo o nel Cimitero
+  vengono tolte dal Deck. Le carte già in campo applicano subito i loro effetti continui (per esempio una Magia
+  Terreno che potenzia i mostri). Tutto resta salvato per la coppia di deck; 🧹 Pulisci svuota il lato scelto.
+
 ### v72 — Duella: qualità grafica Alta / Media / Bassa
 - Nella preparazione del duello si sceglie la **qualità grafica**.
 - **Alta** (nuova):

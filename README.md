@@ -57,6 +57,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Qualità grafica** Alta / Media / Bassa: in Alta effetti per ogni tipo di evocazione, striscia con l'illustrazione dei mostri importanti e carte che si spezzano.
 - **Bersagli sul campo**: quando un effetto sceglie carte sul campo le tocchi direttamente sul tavolo (mirino rosso).
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario (restano salvate per ogni deck; 🧹 Pulisci le toglie in un colpo).
+- **Modalità Sperimentale**: Life Points iniziali, mano (fino a 10), mostri, Magie/Trappole, Magia Terreno e Cimitero già pronti per te e per l'avversario.
 - **Campi di battaglia** animati: Vulcano, Abisso, Foresta, Ghiacciaio, Tempesta, Cosmo, Deserto.
 - Opzione per far diventare lo sfondo l'illustrazione della **Magia Terreno** attiva (due metà unite da una fascia di nuvole se ce ne sono due); quando lascia il campo si crepa e si frantuma come vetro.
 - Chi inizia: tu, l'avversario o **Roll the Dice**; animazioni e suoni (regolabili nelle impostazioni).

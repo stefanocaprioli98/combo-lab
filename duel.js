@@ -130,7 +130,13 @@ function resolveDeck(deck) {
   };
   const cards = deck.cards.map(conv);
   const hand = (deck.hand || []).map(conv);
-  return { cards, missing: [...new Set(missing)], hand };
+  // Modalità Sperimentale: carte già sul campo e nel Cimitero
+  let board = null;
+  if (deck.board) {
+    const b = deck.board, z = x => (x && x.id ? { id: conv(+x.id), pos: x.pos } : null);
+    board = { lp: b.lp, mz: (b.mz || []).map(z), sz: (b.sz || []).map(z), fz: z(b.fz), gy: (b.gy || []).map(id => conv(+id)) };
+  }
+  return { cards, missing: [...new Set(missing)], hand, board };
 }
 
 /* dati di una carta dal database (con nome, testo e stringhe degli effetti) */
@@ -263,7 +269,13 @@ function createDuel(cfg, first, setup) {
   const me = setup ? setup.me : first === 'opp' ? 1 : 0;
   const seed = setup ? setup.seed : [r64(), r64(), r64(), r64()];
   const orders = setup ? setup.orders : {};
-  const team = { drawCountPerTurn: 1, startingDrawCount: 5, startingLP: 8000 };
+  // Life Points e carte in mano iniziali (Modalità Sperimentale: per giocatore)
+  const boardOf = p => (p === me ? cfg.mine.board : cfg.opp.board) || null;
+  const teamOf = p => {
+    const b = boardOf(p), hand = (p === me ? cfg.mine.hand : cfg.opp.hand) || [];
+    const lp = b && b.lp > 0 ? Math.min(999999, Math.round(b.lp)) : 8000;
+    return { drawCountPerTurn: 1, startingDrawCount: cfg.sandbox && hand.length ? Math.min(10, hand.length) : 5, startingLP: lp };
+  };
   const missing = new Set();
   const h = core.createDuel({
     // Edison: regole del 2010 (Master Rule 1 di EDOPro) senza la regola solo-OCG "OCG_OBSOLETE_IGNITION" (0x100),
@@ -271,7 +283,7 @@ function createDuel(cfg, first, setup) {
     // niente Extra Monster Zone né Zone Pendulum. Altrimenti le regole attuali (Master Rule 5).
     flags: cfg.rules === 'edison' ? (OcgDuelMode.MODE_MR1 & ~0x100n) : OcgDuelMode.MODE_MR5,
     seed,
-    team1: team, team2: team,
+    team1: teamOf(0), team2: teamOf(1),
     cardReader: code => { const c = info(code); return c ? c.data : null; },
     scriptReader: name => {
       const key = name.replace(/^.*[\\/]/, '');
@@ -295,10 +307,18 @@ function createDuel(cfg, first, setup) {
         (isExtraType(c.data.type) ? extra : main).push(c.data.code);
       }
       shuffle(main);
+      // le carte messe sul campo o nel Cimitero non stanno più nel Deck
+      const b = boardOf(p);
+      if (b) for (const x of [...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id).concat(b.gy)) {
+        let i = main.indexOf(+x);
+        if (i >= 0) { main.splice(i, 1); continue; }
+        i = extra.indexOf(+x);
+        if (i >= 0) extra.splice(i, 1);
+      }
       const wanted = (p === me ? cfg.mine.hand : cfg.opp.hand) || [];
       if (wanted.length) {
         const top = [];
-        for (const code of wanted.slice(0, 5)) {
+        for (const code of wanted.slice(0, 10)) {
           const i = main.indexOf(+code);
           if (i >= 0) top.push(main.splice(i, 1)[0]);
         }
@@ -312,7 +332,18 @@ function createDuel(cfg, first, setup) {
   };
   addDeck(me, cfg.mine.cards);
   addDeck(1 - me, cfg.opp.cards);
-  D = { h, me, cfg, fx: [], prev: new Map(), prevHand: new Map(), lp: [8000, 8000], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
+  // Modalità Sperimentale: carte già sul campo (mostri, Magie/Trappole, Terreno) e nel Cimitero
+  for (const p of [0, 1]) {
+    const b = boardOf(p);
+    if (!b) continue;
+    const put = (code, location, sequence, position) => { if (code && info(code)) core.duelNewCard(h, { team: p, duelist: 0, code: +code, controller: p, location, sequence, position }); };
+    b.mz.forEach((x, i) => x && put(x.id, L.MZONE, i, x.pos || 1));
+    b.sz.forEach((x, i) => x && put(x.id, L.SZONE, i, x.pos || 0xA));
+    if (b.fz) put(b.fz.id, L.SZONE, 5, b.fz.pos || 1);
+    b.gy.forEach(id => put(id, L.GRAVE, 0, 1));
+  }
+  const lp0 = teamOf(0).startingLP, lp1 = teamOf(1).startingLP;
+  D = { h, me, cfg, fx: [], prev: new Map(), prevHand: new Map(), lp: [lp0, lp1], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
     mode: null, picks: [], minimized: false, botRetry: 0, missing, busy: false,
     setup: { me, seed, orders }, history: [], checkpoints: [], chainLinks: {} };
   core.startDuel(h);
@@ -2492,7 +2523,7 @@ async function start(cfg) {
   try {
     await loadData(progress);
     const rm = resolveDeck(cfg.mine), ro = resolveDeck(cfg.opp);
-    cfg = Object.assign({}, cfg, { mine: Object.assign({}, cfg.mine, { cards: rm.cards, hand: rm.hand }), opp: Object.assign({}, cfg.opp, { cards: ro.cards, hand: ro.hand }) });
+    cfg = Object.assign({}, cfg, { mine: Object.assign({}, cfg.mine, { cards: rm.cards, hand: rm.hand, board: rm.board }), opp: Object.assign({}, cfg.opp, { cards: ro.cards, hand: ro.hand, board: ro.board }) });
     const miss = [...new Set([...rm.missing, ...ro.missing])];
     if (miss.length) toast(`Carte non ancora disponibili nel motore: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}`);
     progress('Preparo gli effetti delle carte…');

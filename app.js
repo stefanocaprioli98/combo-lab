@@ -866,6 +866,140 @@ function pickTestHands(mine, opp) {
   });
 }
 
+/* ---------- Modalità Sperimentale: Life Points, mano, campo e Cimitero di partenza ---------- */
+const SB_EMPTY = () => ({ lp: 8000, hand: [], mz: [null, null, null, null, null], sz: [null, null, null, null, null], fz: null, gy: [] });
+function pickSandbox(mine, opp) {
+  return new Promise(resolve => {
+    const pool = d => {
+      const out = [];
+      for (const [sec] of [['main'], ['extra']]) for (const e of (d[sec] || [])) if (e.qty > 0) out.push({ card: e.card, qty: e.qty, extra: sec === 'extra' });
+      return out;
+    };
+    const pools = { mine: pool(mine), opp: pool(opp) };
+    const key = `${mine.id}|${opp.id}`;
+    const saved = (settings.sandbox || {})[key];
+    const B = { mine: Object.assign(SB_EMPTY(), saved && saved.mine), opp: Object.assign(SB_EMPTY(), saved && saved.opp) };
+    // tolgo le carte che non sono più nei deck
+    for (const s of ['mine', 'opp']) {
+      const ids = new Set(pools[s].map(e => +e.card.id));
+      const ok = x => x && ids.has(+x.id) ? x : null;
+      B[s].hand = B[s].hand.filter(id => ids.has(+id)); B[s].gy = B[s].gy.filter(id => ids.has(+id));
+      B[s].mz = B[s].mz.map(ok); B[s].sz = B[s].sz.map(ok); B[s].fz = ok(B[s].fz);
+    }
+    let side = 'mine', sec = 'hand', sel = null;
+    const kind = c => {
+      const t = String(c.type || '') + ' ' + String(c.frame || '');
+      return /field spell/i.test(t) ? 'field' : /spell/i.test(t) ? 'spell' : /trap/i.test(t) ? 'trap' : 'monster';
+    };
+    const cardOf = (s, id) => (pools[s].find(e => +e.card.id === +id) || {}).card || { id, name: '?', small: '' };
+    const used = (s, id) => {
+      const b = B[s];
+      return [...b.hand, ...b.gy, ...[...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id)].filter(x => +x === +id).length;
+    };
+    const POS_M = [[1, 'ATK'], [4, 'DEF'], [8, 'COP']], POS_S = [[1, 'SCO'], [0xA, 'COP']];
+    const posLabel = (x, isMon) => ((isMon ? POS_M : POS_S).find(([v]) => v === x.pos) || [0, '?'])[1];
+    const save = () => {
+      settings.sandbox = Object.assign({}, settings.sandbox, { [key]: { mine: B.mine, opp: B.opp } });
+      saveJSON(KEY_SETTINGS, settings);
+    };
+    openSheet(`<h2>🔬 Modalità Sperimentale</h2>
+      <p class="muted small" style="margin-top:0">Prepara la situazione di partenza per te e per l'avversario: Life Points, carte in mano, carte sul campo e nel Cimitero. Le carte vengono dai due deck. Se non scegli la mano, se ne pescano 5 a caso. Tutto resta salvato per questa coppia di deck.</p>
+      <div class="seg" id="sbSide"><button data-s="mine" class="on">Tu</button><button data-s="opp">Avversario</button></div>
+      <div class="sb-lp"><label>Life Points <input id="sbLp" type="number" inputmode="numeric" min="1" max="999999" step="100"></label>
+        <div class="sb-lpq">${[8000, 4000, 2000, 1000, 500, 100].map(v => `<button data-lp="${v}">${v}</button>`).join('')}</div></div>
+      <div class="seg sb-sec" id="sbSec"><button data-c="hand" class="on">Mano</button><button data-c="mz">Mostri</button><button data-c="sz">Magie/Trap.</button><button data-c="gy">Cimitero</button></div>
+      <div id="sbZones"></div>
+      <p class="muted small" id="sbHint"></p>
+      <div class="th-grid" id="sbGrid"></div>
+      <div class="row-btns"><button class="btn" id="sbClear">🧹 Pulisci</button><button class="btn primary" id="sbGo">Inizia il duello</button></div>`,
+      { tall: true, onClose: () => resolve(null) });
+    const draw = () => {
+      const b = B[side];
+      [...$('#sbSide').children].forEach(x => x.classList.toggle('on', x.dataset.s === side));
+      [...$('#sbSec').children].forEach(x => x.classList.toggle('on', x.dataset.c === sec));
+      $('#sbLp').value = b.lp;
+      const img = id => `<img src="${esc(cardOf(side, id).small || '')}" alt="">`;
+      let z = '', hint = '';
+      if (sec === 'hand' || sec === 'gy') {
+        const list = b[sec], max = sec === 'hand' ? 10 : 20;
+        z = `<div class="sb-list">${list.map((id, i) => `<button class="th-slot full" data-rm="${i}">${img(id)}<span>✕</span></button>`).join('') || `<p class="muted small">${sec === 'hand' ? 'Mano: nessuna carta scelta (5 a caso)' : 'Cimitero vuoto'}</p>`}</div>`;
+        hint = sec === 'hand' ? `Mano: ${list.length}/${max}. Tocca una carta qui sotto per aggiungerla.` : `Cimitero: ${list.length}/${max}.`;
+      } else {
+        const slots = sec === 'mz' ? b.mz : b.sz, isMon = sec === 'mz';
+        const slot = (x, i) => x
+          ? `<div class="sb-slot full${sel === i ? ' sel' : ''}" data-z="${i}">${img(x.id)}<b class="sb-pos${x.pos === 8 || x.pos === 0xA ? ' fd' : ''}">${posLabel(x, isMon)}</b><span data-zx="${i}">✕</span></div>`
+          : `<div class="sb-slot${sel === i ? ' sel' : ''}" data-z="${i}"><i>${isMon ? 'Mostro' : 'M/T'} ${typeof i === 'number' ? i + 1 : ''}</i></div>`;
+        z = `<div class="sb-zones">${slots.map(slot).join('')}${isMon ? '' : `<div class="sb-fz">${b.fz
+          ? `<div class="sb-slot full field${sel === 'fz' ? ' sel' : ''}" data-z="fz">${img(b.fz.id)}<b class="sb-pos">TERRENO</b><span data-zx="fz">✕</span></div>`
+          : `<div class="sb-slot field${sel === 'fz' ? ' sel' : ''}" data-z="fz"><i>Magia Terreno</i></div>`}</div>`}</div>`;
+        hint = isMon ? 'Tocca una zona e poi un mostro (anche dell\'Extra Deck). Tocca un mostro già messo per cambiare posizione: ATK, DEF, coperto.'
+          : 'Tocca una zona e poi una Magia o Trappola; la zona Terreno accetta le Magie Terreno. Tocca una carta messa per scoperta/coperta.';
+      }
+      $('#sbZones').innerHTML = z;
+      $('#sbHint').textContent = hint;
+      // carte disponibili per la sezione
+      const fits = e => {
+        const k = kind(e.card);
+        if (sec === 'hand') return !e.extra;
+        if (sec === 'gy') return true;
+        if (sec === 'mz') return k === 'monster';
+        return sel === 'fz' ? k === 'field' : (k === 'spell' || k === 'trap' || k === 'field');
+      };
+      $('#sbGrid').innerHTML = pools[side].filter(fits).map(e => {
+        const left = e.qty - used(side, e.card.id);
+        return `<button class="th-card${left ? '' : ' none'}" data-id="${e.card.id}"${left ? '' : ' disabled'}>
+          <img src="${esc(e.card.small)}" alt="" loading="lazy"><em>${left}/${e.qty}</em><span>${esc(e.card.name)}</span></button>`;
+      }).join('') || '<p class="muted small">Nessuna carta adatta in questo deck.</p>';
+    };
+    const place = id => {
+      const b = B[side], c = cardOf(side, id), k = kind(c);
+      if (sec === 'hand') { if (b.hand.length < 10) b.hand.push(+id); else toast('Al massimo 10 carte in mano'); return; }
+      if (sec === 'gy') { if (b.gy.length < 20) b.gy.push(+id); return; }
+      if (sec === 'mz') {
+        const i = typeof sel === 'number' ? sel : b.mz.findIndex(x => !x);
+        if (i < 0) return toast('Zone dei mostri piene');
+        b.mz[i] = { id: +id, pos: 1 }; sel = null; return;
+      }
+      if (k === 'field') { b.fz = { id: +id, pos: 1 }; sel = null; return; }   // le Magie Terreno vanno nella loro zona
+      const i = typeof sel === 'number' ? sel : b.sz.findIndex(x => !x);
+      if (i < 0) return toast('Zone Magie/Trappole piene');
+      const cont = /continuous|equip/i.test(String(c.type || ''));
+      b.sz[i] = { id: +id, pos: k === 'trap' || !cont ? 0xA : 1 }; sel = null;
+    };
+    $('#sbSide').onclick = e => { const b = e.target.closest('button'); if (b) { side = b.dataset.s; sel = null; draw(); } };
+    $('#sbSec').onclick = e => { const b = e.target.closest('button'); if (b) { sec = b.dataset.c; sel = null; draw(); } };
+    $('#sbLp').onchange = () => { const v = Math.round(+$('#sbLp').value); B[side].lp = v > 0 ? Math.min(999999, v) : 8000; save(); draw(); };
+    document.querySelector('#sheet .sb-lpq').onclick = e => { const b = e.target.closest('[data-lp]'); if (b) { B[side].lp = +b.dataset.lp; save(); draw(); } };
+    $('#sbZones').onclick = e => {
+      const b = B[side];
+      const rm = e.target.closest('[data-rm]');
+      if (rm) { b[sec].splice(+rm.dataset.rm, 1); save(); return draw(); }
+      const zx = e.target.closest('[data-zx]');
+      if (zx) { const k = zx.dataset.zx; if (k === 'fz') b.fz = null; else (sec === 'mz' ? b.mz : b.sz)[+k] = null; sel = null; save(); return draw(); }
+      const zEl = e.target.closest('[data-z]');
+      if (!zEl) return;
+      const k = zEl.dataset.z, i = k === 'fz' ? 'fz' : +k;
+      const x = i === 'fz' ? b.fz : (sec === 'mz' ? b.mz : b.sz)[i];
+      if (x && i !== 'fz') {                      // cambia posizione
+        const P = sec === 'mz' ? POS_M : POS_S;
+        const j = P.findIndex(([v]) => v === x.pos);
+        x.pos = P[(j + 1) % P.length][0];
+        save(); return draw();
+      }
+      sel = sel === i ? null : i;
+      draw();
+    };
+    $('#sbGrid').onclick = e => {
+      const b = e.target.closest('.th-card');
+      if (!b || b.disabled) return;
+      place(b.dataset.id); save(); draw();
+    };
+    $('#sbClear').onclick = () => { B[side] = Object.assign(SB_EMPTY(), { lp: B[side].lp }); sel = null; save(); draw(); toast(side === 'mine' ? 'Il tuo lato è vuoto' : "Il lato dell'avversario è vuoto"); };
+    $('#sbGo').onclick = () => { save(); dismissSheet(); resolve({ mine: B.mine, opp: B.opp }); };
+    draw();
+  });
+}
+
 /* le regole del duello seguono il formato del tuo deck */
 function rulesNote(mine, opp) {
   const ed = fmtOf(mine) === 'edison';
@@ -920,7 +1054,8 @@ function renderDuelSetup() {
       <label class="lbl">Chi inizia</label>
       ${seg('duelFirst', 'f', [['me', 'Tu'], ['opp', 'Avversario'], ['random', '🎲 Roll the Dice']], ds.first || 'me')}
       <label class="lbl">Modalità</label>
-      ${seg('duelMode', 'md', [['normal', 'Normale'], ['test', '🧪 Test: scegli le mani']], ds.mode || 'normal')}
+      ${seg('duelMode', 'md', [['normal', 'Normale'], ['test', '🧪 Test: mani'], ['sandbox', '🔬 Sperimentale']], ds.mode || 'normal')}
+      <p class="muted small" id="duelModeInfo"></p>
       <label class="lbl">Pescata nella Draw Phase</label>
       ${seg('duelDraw', 'dr', [['manual', '👆 Tocca per pescare'], ['auto', 'Automatica']], settings.manualDraw === false ? 'auto' : 'manual')}
       <label class="lbl">Risposte in catena</label>
@@ -960,12 +1095,20 @@ function renderDuelSetup() {
   };
   const showChainInfo = () => { $('#duelChainInfo').textContent = CHAIN_INFO[$('#duelChain .on') ? $('#duelChain .on').dataset.cm : 'auto']; };
   showChainInfo();
+  const MODE_INFO = {
+    normal: 'Duello normale: mani pescate a caso, 8000 Life Points.',
+    test: "Scegli le 5 carte della tua mano iniziale e di quella dell'avversario.",
+    sandbox: "Prepari tutto: Life Points di partenza, carte in mano (fino a 10), mostri, Magie/Trappole e Magia Terreno già sul campo, carte nel Cimitero, per te e per l'avversario."
+  };
+  const showModeInfo = () => { const b = $('#duelMode .on'); $('#duelModeInfo').textContent = MODE_INFO[b ? b.dataset.md : 'normal'] || ''; };
+  showModeInfo();
   $('#duelMode').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
     [...$('#duelMode').children].forEach(x => x.classList.toggle('on', x === b));
     settings.duel = Object.assign({}, settings.duel, { mode: b.dataset.md });
     saveJSON(KEY_SETTINGS, settings);
+    showModeInfo();
   };
   $('#duelDraw').onclick = e => {
     const b = e.target.closest('button');
@@ -1040,18 +1183,25 @@ function renderDuelSetup() {
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
-    const testMode = $('#duelMode .on') && $('#duelMode .on').dataset.md === 'test';
-    settings.duel.mode = testMode ? 'test' : 'normal';
+    const modeSel = $('#duelMode .on') ? $('#duelMode .on').dataset.md : 'normal';
+    const testMode = modeSel === 'test', sandbox = modeSel === 'sandbox';
+    settings.duel.mode = modeSel;
     saveJSON(KEY_SETTINGS, settings);
-    let hands = { mine: [], opp: [] };
+    let hands = { mine: [], opp: [] }, boards = { mine: null, opp: null };
     if (testMode) {
       hands = await pickTestHands(mine, opp);
       if (!hands) return;
     }
+    if (sandbox) {
+      const sb = await pickSandbox(mine, opp);
+      if (!sb) return;
+      hands = { mine: sb.mine.hand, opp: sb.opp.hand };
+      boards = { mine: sb.mine, opp: sb.opp };
+    }
     btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ test: testMode, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp }, first: firstSel, ai, speed, arena, gfx, fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine, board: boards.mine }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp, board: boards.opp }, first: firstSel, ai, speed, arena, gfx, fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');
