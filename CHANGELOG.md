@@ -7,6 +7,17 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 1 dicembre 2026
 
+### v97 — Duella: Colpo Finale "Sfera del Vuoto", esagerato
+- Nuovo Colpo Finale (circa 5 secondi):
+  1. il campo si spegne quasi in bianco e nero; ai lati del mostro compaiono una **sfera blu** che risucchia
+     particelle e una **sfera rossa** che le spara fuori;
+  2. le due sfere girano una attorno all'altra sempre più veloci e si **fondono in una sfera viola**, con lampo,
+     onda d'urto e scossone;
+  3. all'attacco la sfera viola vola sul bersaglio ingrandendosi e lascia un **solco viola-nero** lungo la strada;
+  4. all'impatto una **cupola viola** esplode e riempie lo schermo, poi onde d'urto, scintille e scossone forte;
+  5. i LP di chi perde scendono grandi al centro fino a 0.
+- Tutto il resto del Colpo Finale (bagliore della carta, lampo, scintille) passa dall'oro al viola.
+
 ### v96 — Duella: Colpo Finale senza effetti anime
 - Tolte dal Colpo Finale la **fascia obliqua con l'illustrazione** e le **linee di velocità**. Restano la carica
   dorata con il campo scurito, lo scatto, il lampo d'impatto e i LP che scendono a 0. La carica dura un po' meno (1,5 s).
