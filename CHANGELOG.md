@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 1 dicembre 2026
 
+### v93 — Duella: campo in prospettiva, particelle d'ambiente, ATK animato, carte che bruciano
+- **Campo in prospettiva**: il tavolo è leggermente inclinato in 3D, come visto da seduti, con le ombre sotto le carte.
+- **Particelle d'ambiente**: piccole luci dorate galleggiano lente sul campo e brillano piano.
+- **ATK/DEF che cambiano**: il numero scorre fino al nuovo valore, la carta si illumina e sopra compare
+  **▲ +500** in verde o **▼ −1000** in rosso.
+- **Distruzione per effetto** (non in battaglia): la carta **brucia** a partire da un punto, con il bordo
+  incandescente che si allarga, la parte rimasta che si annerisce, braci che salgono e cenere che cade.
+- Con la grafica Bassa campo piatto e niente particelle, fiamme o scritte dell'ATK.
+
 ### v92 — Duella: carte che si girano in 3D, attivazioni colorate, tributi che si sciolgono in luce
 - **Carte coperte che si scoprono** (Evocazione di Scoperta, Trappola attivata, mostro girato da un effetto): la
   carta si solleva e **ruota in 3D**, dal dorso al fronte, con un riflesso di luce che la attraversa.

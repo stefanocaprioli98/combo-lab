@@ -2045,3 +2045,48 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .dfx-card.trap img { box-shadow: 0 0 0 2px #e0a8ff, 0 0 40px 12px rgba(196, 92, 255, .5); }
 /* dissolvenza: alla fine sparisce del tutto */
 @keyframes dDissolve { 0% { --dsv: 0%; transform: translateY(0); opacity: 1; } 75% { opacity: 1; } 100% { --dsv: 100%; transform: translateY(-14px); opacity: 0; } }
+
+/* ================= campo in prospettiva ================= */
+#duelView .duel-body { position: relative; z-index: 1; }
+#duelView:not(.gfx-low) .duel-body { perspective: 1000px; perspective-origin: 50% 20%; }
+#duelView:not(.gfx-low) .dfield { rotate: x 11deg; transform-origin: 50% 100%; }
+#duelView:not(.gfx-low) .dfield .dc:not(.empty), #duelView:not(.gfx-low) .dfield .dpile {
+  box-shadow: 0 6px 9px -3px rgba(0, 0, 0, .65), 0 2px 3px rgba(0, 0, 0, .35); }
+
+/* ================= particelle d'ambiente ================= */
+.dambient { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.dambient i { position: absolute; width: calc(3px * var(--s)); height: calc(3px * var(--s)); border-radius: 50%;
+  background: radial-gradient(circle, #fffbe8 0 30%, rgba(255, 220, 150, .55) 55%, rgba(255, 200, 120, 0) 72%);
+  box-shadow: 0 0 calc(5px * var(--s)) rgba(255, 215, 140, .55); opacity: 0;
+  animation: ambFloat var(--d) linear var(--dl) infinite, ambTwinkle var(--tw) ease-in-out var(--dl) infinite alternate; }
+@keyframes ambFloat { 0% { transform: translate(0, 0); } 100% { transform: translate(var(--dx), -38vh); } }
+@keyframes ambTwinkle { 0% { opacity: .1; } 100% { opacity: .75; } }
+
+/* ================= ATK/DEF che cambiano ================= */
+.dstatfx { position: fixed; z-index: 34; pointer-events: none; transform: translate(-50%, -100%); white-space: nowrap;
+  font-family: var(--font-name); font-weight: 800; font-size: 17px; letter-spacing: .5px;
+  animation: statFx 1.5s cubic-bezier(.2, .8, .3, 1) forwards; }
+.dstatfx i { font-style: normal; font-size: 11px; margin-right: 3px; vertical-align: 2px; }
+.dstatfx small { font-size: 10px; opacity: .85; }
+.dstatfx.up { color: #6dffaa; text-shadow: 0 0 10px rgba(60, 255, 140, .8), 0 2px 4px #000; }
+.dstatfx.down { color: #ff6b6b; text-shadow: 0 0 10px rgba(255, 70, 70, .8), 0 2px 4px #000; }
+@keyframes statFx { 0% { opacity: 0; transform: translate(-50%, -60%) scale(.6); } 15% { opacity: 1; transform: translate(-50%, -110%) scale(1.15); }
+  30% { transform: translate(-50%, -110%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -170%); } }
+
+/* ================= distruzione per effetto: la carta brucia ================= */
+@property --bn { syntax: '<percentage>'; inherits: true; initial-value: 0%; }
+.dburn { position: fixed; z-index: 30; pointer-events: none; border-radius: 5px; overflow: hidden; --bn: 0%;
+  animation: dBurn 1.4s cubic-bezier(.35, .1, .6, 1) forwards; }
+.dburn img, .dburn .back { width: 100%; height: 100%; object-fit: cover; display: block;
+  -webkit-mask-image: radial-gradient(circle at var(--ox) var(--oy), transparent var(--bn), #000 calc(var(--bn) + 4%));
+  mask-image: radial-gradient(circle at var(--ox) var(--oy), transparent var(--bn), #000 calc(var(--bn) + 4%));
+  animation: dBurnChar 1.4s ease-in forwards; }
+.bn-edge { position: absolute; inset: 0; mix-blend-mode: screen;
+  background: radial-gradient(circle at var(--ox) var(--oy), transparent calc(var(--bn) - 1%), #fff6c8 var(--bn), #ffb03a calc(var(--bn) + 2.5%),
+    #ff4d12 calc(var(--bn) + 5%), rgba(120, 20, 0, .6) calc(var(--bn) + 9%), transparent calc(var(--bn) + 15%)); }
+@keyframes dBurn { 0% { --bn: -6%; transform: none; } 15% { transform: scale(1.03) rotate(-1deg); } 100% { --bn: 135%; transform: scale(.94) rotate(1.5deg) translateY(-6px); } }
+@keyframes dBurnChar { 0% { filter: none; } 40% { filter: sepia(.5) brightness(.85) contrast(1.1); } 100% { filter: sepia(1) brightness(.35) contrast(1.3); } }
+.dbrace { position: fixed; width: calc(4px * var(--s)); height: calc(4px * var(--s)); margin: calc(-2px * var(--s)); border-radius: 50%; z-index: 31; pointer-events: none;
+  background: radial-gradient(circle, #fff3c0 0 30%, #ff9a2e 60%, rgba(255, 70, 10, 0) 75%); box-shadow: 0 0 7px #ff7a1f; }
+.dash { position: fixed; width: calc(4px * var(--s)); height: calc(3px * var(--s)); z-index: 31; pointer-events: none; border-radius: 1px;
+  background: #3b3634; box-shadow: 0 0 2px rgba(0, 0, 0, .6); }

@@ -1398,6 +1398,8 @@ function render() {
   updateFieldArena();
   holdAttackPose();
   playFx();
+  statChanges(v);
+  ambient(v);
   pauseUI();
 }
 
@@ -1514,7 +1516,8 @@ function playFx() {
         const next = list.slice(list.indexOf(fx) + 1).find(f => f.kind === 'summon');
         fx.toKey = next ? next.key : null; fx.dissolve = true;
         cur += 380;
-      } else cur += ban ? 650 : 110;
+      } else if (isBurn(fx) && !ban && GFX !== 'low') { fx.burn = true; cur += 420; }
+      else cur += ban ? 650 : 110;
       moved = true;
     }
     else if (fx.kind === 'summon' && gfxHigh()) cur += isBoss(fx.code) ? 1500 : 380;   // grafica Alta: c'è l'effetto da vedere
@@ -1544,7 +1547,7 @@ function playFx() {
       if (fx.kind === 'resolved') return dropChainBadge(fx.n);
       if (fx.kind === 'chainend') return clearChainBadges();
       if (fx.kind !== 'strike' && fx.kind !== 'atkcancel') sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
-      if (fx.kind === 'move') return fx.dissolve ? dissolveCard(fx) : fly(fx);
+      if (fx.kind === 'move') return fx.dissolve ? dissolveCard(fx) : fx.burn ? burnCard(fx) : fly(fx);
       if (fx.kind === 'flip') return flipCard(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
         // prima compare il numero grande (es. −2000), subito dopo i Life Points scendono
@@ -2249,6 +2252,120 @@ function showResolve(fx) {
   v.appendChild(d);
   setTimeout(() => d.remove(), 1800);
 }
+/* ---------- particelle di luce che galleggiano sul campo ---------- */
+function ambient(v) {
+  const on = GFX !== 'low' && !reduceMotion();
+  let a = v.querySelector('.dambient');
+  if (!on) { if (a) a.remove(); return; }
+  const n = gfxHigh() ? 26 : 14;
+  if (a && +a.dataset.n === n) return;
+  if (a) a.remove();
+  a = document.createElement('div');
+  a.className = 'dambient';
+  a.dataset.n = n;
+  a.innerHTML = Array.from({ length: n }, () => {
+    const s = (0.5 + Math.random() * 1.3).toFixed(2), d = (9 + Math.random() * 12).toFixed(1), dl = (-Math.random() * 20).toFixed(1);
+    const tw = (2 + Math.random() * 3).toFixed(1), dx = Math.round(Math.random() * 80 - 40);
+    return `<i style="left:${(Math.random() * 100).toFixed(1)}%;top:${(15 + Math.random() * 80).toFixed(1)}%;--s:${s};--d:${d}s;--dl:${dl}s;--tw:${tw}s;--dx:${dx}px"></i>`;
+  }).join('');
+  const art = v.querySelector('.darena');
+  if (art && art.parentNode === v) art.after(a); else v.prepend(a);
+}
+
+/* ---------- ATK/DEF che cambiano: il numero scorre e compare +500 / −500 ---------- */
+function statChanges(v) {
+  const seen = D.statSeen || (D.statSeen = new Map());
+  const now = new Map(), changes = [];
+  v.querySelectorAll('.dfield .dc[data-k]').forEach(el => {
+    const k = el.dataset.k;
+    if (!k.includes(`|${L.MZONE}|`) || !el.querySelector('.stat')) return;
+    const { c } = cardAt(k);
+    if (!c || !c.code) return;
+    const cur = { code: c.code, atk: c.attack, def: c.defense };
+    now.set(k, cur);
+    const old = seen.get(k);
+    if (old && old.code === cur.code && (old.atk !== cur.atk || old.def !== cur.def)) changes.push({ k, old, cur });
+  });
+  D.statSeen = now;
+  if (!changes.length || D.silent || reduceMotion()) return;
+  // fino al momento giusto si vedono ancora i valori vecchi
+  const setVals = (el, atk, def) => { const is = el.querySelectorAll('.stat i'); if (is[0]) is[0].textContent = atk; if (is[1]) is[1].textContent = def; };
+  changes.forEach(ch => { const el = v.querySelector(`.dc[data-k="${ch.k}"]`); if (el) setVals(el, ch.old.atk, ch.old.def); });
+  const wait = Math.max(0, fxBusyUntil - performance.now() - 350);
+  const myD = D;
+  setTimeout(() => {
+    if (D !== myD) return;
+    changes.forEach((ch, i) => setTimeout(() => {
+      const el = view().querySelector(`.dc[data-k="${ch.k}"]`);
+      if (!el) return;
+      const dA = ch.cur.atk - ch.old.atk, dD = ch.cur.def - ch.old.def;
+      const delta = dA || dD, up = delta > 0;
+      // numero che scorre
+      const t0 = performance.now(), dur = 650;
+      const tick = t => {
+        const e = view().querySelector(`.dc[data-k="${ch.k}"]`);
+        if (!e || D !== myD) return;
+        const k = Math.min(1, (t - t0) / dur), q = 1 - Math.pow(1 - k, 3);
+        setVals(e, Math.round(ch.old.atk + dA * q), Math.round(ch.old.def + dD * q));
+        if (k < 1) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      // bagliore della carta e scritta che sale
+      el.animate([{ filter: 'none' }, { filter: `brightness(1.35) drop-shadow(0 0 8px ${up ? '#4dff9a' : '#ff5a5a'})`, offset: 0.3 }, { filter: 'none' }], { duration: 900 });
+      const r = el.getBoundingClientRect();
+      const tag = document.createElement('div');
+      tag.className = 'dstatfx ' + (up ? 'up' : 'down');
+      tag.innerHTML = `<i>${up ? '▲' : '▼'}</i>${up ? '+' : '−'}${Math.abs(delta)}${dA ? '' : ' <small>DEF</small>'}`;
+      Object.assign(tag.style, { left: r.left + r.width / 2 + 'px', top: r.top + 'px' });
+      document.body.appendChild(tag);
+      setTimeout(() => tag.remove(), 1500);
+      if (i === 0) sfx(up ? 'heal' : 'move');
+    }, i * 140));
+  }, wait);
+}
+
+/* ---------- carta distrutta da un effetto: brucia e diventa cenere ---------- */
+const isBurn = fx => {
+  const fl = fx.from.location & 0x3ff, tl = fx.to.location & 0x3ff;
+  return (fl === L.MZONE || fl === L.SZONE) && (tl === L.GRAVE || tl === L.REMOVED) && fx.reason
+    && (fx.reason & 0x1) && (fx.reason & 0x40) && !(fx.reason & 0x20) && fx.rect && fx.rect.width;
+};
+function burnCard(fx) {
+  if (reduceMotion()) return;
+  const a = fx.rect;
+  const ox = 20 + Math.random() * 60, oy = 25 + Math.random() * 55;
+  const c = document.createElement('div');
+  c.className = 'dburn';
+  Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  c.style.setProperty('--ox', ox + '%'); c.style.setProperty('--oy', oy + '%');
+  c.innerHTML = (fx.code ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>') + '<i class="bn-edge"></i>';
+  document.body.appendChild(c);
+  setTimeout(() => c.remove(), 1550);
+  sfx('move');
+  // braci che salgono e cenere che cade, dal fronte del fuoco
+  const N = gfxHigh() ? 22 : 12;
+  for (let k = 0; k < N; k++) {
+    const ash = k % 3 === 2;
+    const p = document.createElement('div');
+    p.className = ash ? 'dash' : 'dbrace';
+    const t = k / N;
+    const ang = Math.random() * Math.PI * 2, rad = (0.15 + t * 0.7) * Math.max(a.width, a.height);
+    const sx = a.left + a.width * ox / 100 + Math.cos(ang) * rad * 0.6, sy = a.top + a.height * oy / 100 + Math.sin(ang) * rad * 0.6;
+    if (sx < a.left - 4 || sx > a.left + a.width + 4 || sy < a.top - 4 || sy > a.top + a.height + 4) continue;
+    Object.assign(p.style, { left: sx + 'px', top: sy + 'px' });
+    p.style.setProperty('--s', (0.6 + Math.random() * 0.9).toFixed(2));
+    document.body.appendChild(p);
+    const dx = (Math.random() * 2 - 1) * 26, dy = ash ? 20 + Math.random() * 30 : -(40 + Math.random() * 60);
+    const dl = t * 950, dur = 700 + Math.random() * 500;
+    p.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 0 },
+      { transform: `translate(${dx * 0.3}px, ${dy * 0.25}px) scale(1)`, opacity: 1, offset: 0.15 },
+      { transform: `translate(${dx}px, ${dy}px) scale(.4) rotate(${ash ? 180 : 0}deg)`, opacity: 0 }
+    ], { duration: dur, delay: dl, easing: 'cubic-bezier(.2, .6, .4, 1)', fill: 'both' });
+    setTimeout(() => p.remove(), dur + dl + 20);
+  }
+}
+
 /* ---------- carta coperta che si gira in 3D ---------- */
 function pushFlip(key, code) {
   if (D.sim || D.fx.some(f => f.kind === 'flip' && f.key === key)) return;
