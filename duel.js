@@ -526,7 +526,11 @@ function onMsg(m) {
     case 60: case 62: case 64:
       if (m.controller !== D.me) D.oppEvent = true;
       log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
+      if (m.type === 64) pushFlip(keyOf(m.controller, m.location, m.sequence), m.code);
       D.fx.push({ kind: 'summon', key: keyOf(m.controller, m.location, m.sequence), code: m.code, how: m.type, mine: m.controller === D.me });
+      break;
+    case 53: // POS_CHANGE: una carta coperta viene scoperta: si gira in 3D
+      if ((m.location === L.MZONE || m.location === L.SZONE) && (m.prev_position & 0xA) && (m.position & 0x5)) pushFlip(keyOf(m.controller, m.location, m.sequence), m.code);
       break;
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
@@ -568,7 +572,7 @@ function onMsg(m) {
       const { from, to } = m;
       if (!from || !to || !from.location || !to.location) break;
       const el = locEl(from);
-      if (el) D.fx.push({ kind: 'move', code: m.card, from, to, rect: cardRect(el) });
+      if (el) D.fx.push({ kind: 'move', code: m.card, from, to, rect: cardRect(el), reason: m.reason });
       if ((to.location === L.GRAVE || to.location === L.REMOVED) && from.location !== to.location && m.card)
         log(`${nameOf(m.card)} → ${to.location === L.GRAVE ? 'Cimitero' : 'bandita'}`);
       break;
@@ -1505,7 +1509,13 @@ function playFx() {
     else if (fx.kind === 'negate') cur += 1250;
     else if (fx.kind === 'move') {
       const ban = GFX !== 'low' && (fx.to.location & 0x3ff) === L.REMOVED && (fx.from.location & 0x3ff) !== L.REMOVED;
-      cur += ban ? 650 : 110; moved = true;
+      // tributo / materiale: si scioglie in luce che va verso il mostro evocato subito dopo
+      if (isTribute(fx) && GFX !== 'low') {
+        const next = list.slice(list.indexOf(fx) + 1).find(f => f.kind === 'summon');
+        fx.toKey = next ? next.key : null; fx.dissolve = true;
+        cur += 380;
+      } else cur += ban ? 650 : 110;
+      moved = true;
     }
     else if (fx.kind === 'summon' && gfxHigh()) cur += isBoss(fx.code) ? 1500 : 380;   // grafica Alta: c'è l'effetto da vedere
     else if (fx.kind === 'attack') {
@@ -1520,6 +1530,7 @@ function playFx() {
       cur += atkImpactAt(fx.lethal); battle = true; battleMark = cur;
     }
     else if (fx.kind === 'atkcancel') cur += 300;
+    else if (fx.kind === 'flip') { if (GFX !== 'low') { flipCover(fx, delay); cur += 620; } else cur += 60; }
     // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
     // dopo il danno di una battaglia si lascia leggere il numero (e scendere i LP) prima di qualsiasi altra cosa
     else if (fx.kind === 'hit' || fx.kind === 'heal') { if (battle) { battleMark = cur; cur += 1500; } else cur += 700; }
@@ -1533,7 +1544,8 @@ function playFx() {
       if (fx.kind === 'resolved') return dropChainBadge(fx.n);
       if (fx.kind === 'chainend') return clearChainBadges();
       if (fx.kind !== 'strike' && fx.kind !== 'atkcancel') sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
-      if (fx.kind === 'move') return fly(fx);
+      if (fx.kind === 'move') return fx.dissolve ? dissolveCard(fx) : fly(fx);
+      if (fx.kind === 'flip') return flipCard(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
         // prima compare il numero grande (es. −2000), subito dopo i Life Points scendono
         const myD = D;
@@ -1562,7 +1574,7 @@ function playFx() {
       if (fx.kind === 'atkcancel') return cancelAttack(true);
       if (el) pulse(el, 'fx-' + fx.kind, fx.kind === 'chain' ? 1500 : 900);
       if (el && fx.kind === 'summon' && gfxHigh()) { summonFx(el, fx); if (isBoss(fx.code)) cutIn(fx); }
-      if (fx.kind === 'chain') { showChainCard(fx); addChainBadge(fx); }
+      if (fx.kind === 'chain') { if (el && GFX !== 'low') activateFx(el, fx); showChainCard(fx); addChainBadge(fx); }
     }, delay);
   }
   // dopo una battaglia, una piccola pausa prima dell'attacco successivo
@@ -2237,10 +2249,133 @@ function showResolve(fx) {
   v.appendChild(d);
   setTimeout(() => d.remove(), 1800);
 }
+/* ---------- carta coperta che si gira in 3D ---------- */
+function pushFlip(key, code) {
+  if (D.sim || D.fx.some(f => f.kind === 'flip' && f.key === key)) return;
+  D.fx.push({ kind: 'flip', key, code });
+}
+/* finché non tocca a lei, la carta resta "coperta": un dorso sopra la carta già scoperta */
+function flipCover(fx, delay) {
+  if (reduceMotion()) return;
+  const el = view().querySelector(`.dc[data-k="${fx.key}"]`);
+  if (!el || el.classList.contains('empty')) return;
+  const r = el.getBoundingClientRect();
+  const ov = document.createElement('div');
+  ov.className = 'dflipov' + (el.classList.contains('def') ? ' def' : '');
+  Object.assign(ov.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  ov.innerHTML = '<span class="back"></span>';
+  document.body.appendChild(ov);
+  el.style.visibility = 'hidden';
+  fx.cover = ov;
+  // sicurezza: se qualcosa va storto il dorso sparisce comunque
+  setTimeout(() => { if (ov.isConnected) { ov.remove(); const e = view().querySelector(`.dc[data-k="${fx.key}"]`); if (e) e.style.visibility = ''; } }, delay + 2500);
+}
+function flipCard(fx) {
+  const ov = fx.cover;
+  const el = view().querySelector(`.dc[data-k="${fx.key}"]`);
+  if (!el || !ov || !ov.isConnected) { if (ov) ov.remove(); if (el) el.style.visibility = ''; return; }
+  const r = el.getBoundingClientRect();
+  Object.assign(ov.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  el.style.visibility = 'hidden';
+  sfx('move');
+  // il dorso si solleva e ruota fino a taglio…
+  ov.animate([
+    { transform: 'perspective(700px) translateZ(0) rotateY(0deg)', filter: 'brightness(1)' },
+    { transform: 'perspective(700px) translateZ(40px) rotateY(90deg)', filter: 'brightness(1.6)' }
+  ], { duration: 260, easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'forwards' });
+  setTimeout(() => {
+    ov.remove();
+    const e = view().querySelector(`.dc[data-k="${fx.key}"]`);
+    if (!e) return;
+    e.style.visibility = '';
+    e.style.zIndex = 6;
+    // …e dall'altra parte compare il fronte, con un riflesso di luce che lo attraversa
+    const a = e.animate([
+      { transform: 'perspective(700px) translateZ(40px) rotateY(-90deg)', filter: 'brightness(1.9)' },
+      { transform: 'perspective(700px) translateZ(14px) rotateY(10deg)', filter: 'brightness(1.3)', offset: 0.6 },
+      { transform: 'perspective(700px) translateZ(0) rotateY(0deg)', filter: 'brightness(1)' }
+    ], { duration: 380, easing: 'cubic-bezier(.2, .7, .3, 1)' });
+    a.onfinish = a.oncancel = () => { e.style.zIndex = ''; };
+    const sh = document.createElement('i');
+    sh.className = 'dflip-shine';
+    e.appendChild(sh);
+    setTimeout(() => sh.remove(), 800);
+  }, 250);
+}
+
+/* ---------- attivazione di una Magia (verde) o Trappola (viola) ---------- */
+function activateFx(el, fx) {
+  const ci = info(fx.code);
+  if (!ci) return;
+  const t = ci.data.type;
+  const kind = t & T.SPELL ? 'spell' : t & T.TRAP ? 'trap' : '';
+  if (!kind) return;
+  const col = kind === 'spell' ? '#3fe0a6' : '#d06bff';
+  const r = el.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'dact ' + kind;
+  const sz = Math.max(r.width, r.height) * 2.2;
+  Object.assign(d.style, { left: r.left + r.width / 2 + 'px', top: r.top + r.height / 2 + 'px' });
+  d.style.setProperty('--sz', sz + 'px');
+  d.innerHTML = '<i class="ac-glow"></i><i class="ac-ring"></i><i class="ac-ring r2"></i><i class="ac-pillar"></i>' +
+    Array.from({ length: gfxHigh() ? 18 : 12 }, (_, k) => `<b style="--x:${(Math.random() * 2 - 1).toFixed(2)};--dl:${(k * 0.05 + Math.random() * 0.12).toFixed(2)}s;--h:${(0.7 + Math.random() * 0.6).toFixed(2)}"></b>`).join('');
+  view().appendChild(d);   // sotto la carta grande della catena
+  setTimeout(() => d.remove(), 1600);
+  // la carta si solleva un poco, con il bagliore del suo colore
+  el.animate([
+    { scale: '1', filter: 'none' },
+    { scale: '1.16', filter: `brightness(1.3) drop-shadow(0 0 10px ${col})`, offset: 0.22 },
+    { scale: '1.12', filter: `brightness(1.1) drop-shadow(0 0 7px ${col})`, offset: 0.7 },
+    { scale: '1', filter: 'none' }
+  ], { duration: 1300, easing: 'cubic-bezier(.3, .8, .3, 1)' });
+}
+
+/* ---------- tributo / materiale: la carta si scioglie in luce ---------- */
+const isTribute = fx => (fx.from.location & 0x3ff) === L.MZONE && (fx.reason & (0x2 | 0x8)) && fx.code
+  && ((fx.to.location & 0x3ff) === L.GRAVE || (fx.to.location & 0x3ff) === L.REMOVED || (fx.to.location & 0x80));
+function dissolveCard(fx) {
+  if (reduceMotion()) return;
+  const a = fx.rect;
+  if (!a || !a.width) return;
+  const cx = a.left + a.width / 2, cy = a.top + a.height / 2;
+  // la carta diventa luce dorata e si dissolve dal basso verso l'alto
+  const c = document.createElement('div');
+  c.className = 'ddissolve';
+  Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  c.innerHTML = `<img src="${imgS(fx.code)}" alt=""><i></i>`;
+  document.body.appendChild(c);
+  setTimeout(() => c.remove(), 1000);
+  // dove va la luce: verso il mostro appena evocato (o verso l'alto)
+  const tEl = fx.toKey && view().querySelector(`.dc[data-k="${fx.toKey}"]`);
+  const tr = tEl && tEl.getBoundingClientRect();
+  const tx = tr ? tr.left + tr.width / 2 : cx, ty = tr ? tr.top + tr.height / 2 : cy - 140;
+  const N = gfxHigh() ? 26 : 16;
+  for (let k = 0; k < N; k++) {
+    const p = document.createElement('div');
+    p.className = 'dmote';
+    const sx = a.left + Math.random() * a.width, sy = a.top + a.height * (0.15 + Math.random() * 0.8);
+    Object.assign(p.style, { left: sx + 'px', top: sy + 'px' });
+    p.style.setProperty('--s', (0.6 + Math.random() * 0.9).toFixed(2));
+    document.body.appendChild(p);
+    // prima sale e si allarga, poi converge sul bersaglio
+    const ox = (Math.random() * 2 - 1) * a.width * 0.9, oy = -30 - Math.random() * 50;
+    const dl = 120 + Math.random() * 380, dur = 720 + Math.random() * 280;
+    p.animate([
+      { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+      { transform: `translate(${ox}px, ${oy}px) scale(1)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${tx - sx}px, ${ty - sy}px) scale(.3)`, opacity: tr ? 0.9 : 0 }
+    ], { duration: dur, delay: dl, easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'both' });
+    setTimeout(() => p.remove(), dur + dl + 20);
+  }
+  // all'arrivo, un piccolo bagliore sul mostro nuovo
+  if (tEl) setTimeout(() => { const e = view().querySelector(`.dc[data-k="${fx.toKey}"]`); if (e) e.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.8) drop-shadow(0 0 12px #ffd27a)' }, { filter: 'brightness(1)' }], { duration: 600 }); }, 950);
+}
+
 function showChainCard(fx) {
   const v = view();
   const d = document.createElement('div');
-  d.className = 'dfx-card' + (fx.mine ? '' : ' opp');
+  const ct = info(fx.code) ? info(fx.code).data.type : 0;
+  d.className = 'dfx-card' + (fx.mine ? '' : ' opp') + (ct & T.SPELL ? ' spell' : ct & T.TRAP ? ' trap' : '');
   d.innerHTML = `<div class="dfx-glow"></div><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'"><span>Catena ${fx.n} · ${esc(nameOf(fx.code))}</span>`;
   v.appendChild(d);
   setTimeout(() => d.remove(), 1800);

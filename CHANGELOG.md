@@ -7,6 +7,16 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 1 dicembre 2026
 
+### v92 — Duella: carte che si girano in 3D, attivazioni colorate, tributi che si sciolgono in luce
+- **Carte coperte che si scoprono** (Evocazione di Scoperta, Trappola attivata, mostro girato da un effetto): la
+  carta si solleva e **ruota in 3D**, dal dorso al fronte, con un riflesso di luce che la attraversa.
+- **Attivazione di Magie e Trappole**: la carta si solleva con un bagliore, sotto compare un **cerchio runico**
+  che gira, sale una colonna di luce con particelle. **Verde** per le Magie, **viola** per le Trappole; anche la
+  carta grande della catena al centro prende lo stesso colore.
+- **Tributi e materiali** (Evocazione Tributo, Synchro, Xyz, Link, Fusione…): il mostro usato si **dissolve in
+  luce dorata** dal basso verso l'alto e le particelle volano verso il mostro appena evocato, che si illumina.
+- Con la grafica Bassa questi effetti non compaiono.
+
 ### v91 — Duella: nuovo Colpo Finale, pulito e solenne (oro e bianco)
 - Rifatto da zero il Colpo Finale, con pochi effetti uno dopo l'altro invece che tutti insieme:
   1. **carica** (1 s): il campo si scurisce, bande da cinema, la carta si solleva avvolta da luce dorata;
