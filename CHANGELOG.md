@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 1 dicembre 2026
 
+### v95 — Duella: scritta "Suoni attivi / Suoni spenti" su PC
+- Su schermi larghi (PC) il pulsante dei suoni nella barra del duello mostra anche la scritta, oltre all'altoparlante.
+
 ### v94 — Duella: pulsante per disattivare i suoni dal campo
 - Nella barra in alto del duello c'è un **altoparlante**: toccalo per disattivare o riattivare i suoni senza uscire
   dalla partita. È la stessa impostazione di "Suoni del duello" nelle Impostazioni, e resta salvata.

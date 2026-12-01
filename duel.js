@@ -2864,10 +2864,10 @@ const SND_SVG = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9
   ? '<path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
   : '<path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
 function soundOn() { try { return soundCfg().on; } catch { return true; } }
-function soundBtnHTML() { return SND_SVG(soundOn()); }
+function soundBtnHTML() { return SND_SVG(soundOn()) + `<span class="snd-lbl">${soundOn() ? 'Suoni attivi' : 'Suoni spenti'}</span>`; }
 function setSoundBtn(b) {
   const on = soundOn();
-  b.innerHTML = SND_SVG(on);
+  b.innerHTML = soundBtnHTML();
   b.classList.toggle('off', !on);
   b.setAttribute('aria-label', on ? 'Disattiva i suoni' : 'Attiva i suoni');
   b.title = on ? 'Suoni attivi: tocca per disattivarli' : 'Suoni disattivati: tocca per attivarli';

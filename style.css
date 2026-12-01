@@ -2094,3 +2094,9 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 /* pulsante suoni nella barra del duello */
 .snd-btn svg { width: 18px; height: 18px; }
 .snd-btn.off { color: var(--muted); opacity: .75; }
+.snd-lbl { display: none; }
+/* su PC c'è spazio: accanto all'altoparlante anche la scritta */
+@media (min-width: 900px) {
+  .snd-btn { width: auto; padding: 0 12px 0 9px; border-radius: 17px; gap: 6px; display: inline-flex; align-items: center; }
+  .snd-lbl { display: inline; font-size: 12px; font-weight: 700; white-space: nowrap; }
+}
