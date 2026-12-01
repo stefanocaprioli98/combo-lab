@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 1 dicembre 2026
 
+### v96 — Duella: Colpo Finale senza effetti anime
+- Tolte dal Colpo Finale la **fascia obliqua con l'illustrazione** e le **linee di velocità**. Restano la carica
+  dorata con il campo scurito, lo scatto, il lampo d'impatto e i LP che scendono a 0. La carica dura un po' meno (1,5 s).
+
 ### v95 — Duella: scritta "Suoni attivi / Suoni spenti" su PC
 - Su schermi larghi (PC) il pulsante dei suoni nella barra del duello mostra anche la scritta, oltre all'altoparlante.
 

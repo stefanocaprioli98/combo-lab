@@ -1740,7 +1740,7 @@ function hiddenFor(lp) {
    Se l'attacco viene fermato o l'attaccante lascia il campo, il colpo non parte. */
 const ATK_T = { lift: 420, wind: 280, dash: 200, back: 700 };
 // colpo finale (l'attacco porta i Life Points a 0): tutto più lento e più grande
-const LETHAL_T = { lift: 2200, wind: 300, dash: 260, back: 900 };   // lift: carica (1 s) + fascia con l'illustrazione (1,2 s)
+const LETHAL_T = { lift: 1500, wind: 300, dash: 260, back: 900 };   // lift: il mostro si carica di luce dorata
 const atkTimes = lethal => (lethal ? LETHAL_T : ATK_T);
 const atkImpactAt = lethal => atkTimes(lethal).wind + atkTimes(lethal).dash + (atkTimes(lethal).slow || 0);
 
@@ -1799,12 +1799,8 @@ function declareAttack(fx) {
   document.body.appendChild(aim);
   aim.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: Math.min(500, T.lift), easing: 'ease-out', fill: 'forwards' });
   pose.aim = aim;
-  // colpo finale: il campo si scurisce e la carta si carica di luce dorata, poi passa la fascia con l'illustrazione
-  if (lethal && GFX !== 'low') {
-    pose.lethalFx = lethalHold(v, g);
-    const mine = fx.attacker === D.me;
-    setTimeout(() => { if (D && D.atkPose === pose) lethalBand(v, pose.code, mine); }, 1000);
-  }
+  // colpo finale: il campo si scurisce e la carta si carica di luce dorata
+  if (lethal && GFX !== 'low') pose.lethalFx = lethalHold(v, g);
 }
 
 /* dopo un nuovo disegno del tavolo la carta viene ricreata: le si rimette la posa dell'attacco */
@@ -1924,16 +1920,6 @@ function predictLethal(m) {
     return a.attack > t.attack && a.attack - t.attack >= D.lp[dp];
   } catch { return false; }
 }
-/* colpo finale: fascia obliqua dorata che attraversa lo schermo con l'illustrazione del mostro */
-function lethalBand(v, code, mine) {
-  if (!code) return;
-  const d = document.createElement('div');
-  d.className = 'dlband' + (mine ? '' : ' opp');
-  d.innerHTML = `<div class="lb-strip"><div class="lb-art" style="background-image:url('${imgArt(code)}')"></div><i class="lb-lines"></i><i class="lb-shine"></i></div>`;
-  v.appendChild(d);
-  sfx('cutin');
-  setTimeout(() => d.remove(), 1250);
-}
 /* colpo finale: lo schermo si scurisce (bande da cinema) e il mostro si carica di energia;
    restano così finché l'attacco non parte, poi le linee di velocità convergono sul bersaglio */
 function lethalHold(v, g) {
@@ -1963,14 +1949,6 @@ function lethalGo(h, g, T) {
   setTimeout(() => h.ov.classList.add('go'), Math.max(0, T.wind - 150));
   setTimeout(() => h.ov.remove(), T.wind + T.dash + 900);
   setTimeout(() => { h.aura.classList.add('out'); setTimeout(() => h.aura.remove(), 400); }, T.wind);
-  setTimeout(() => {
-    const sp = document.createElement('div');
-    sp.className = 'dl-speed';
-    sp.style.setProperty('--x', g.bx + 'px');
-    sp.style.setProperty('--y', g.by + 'px');
-    document.body.appendChild(sp);
-    setTimeout(() => sp.remove(), T.dash + 450);
-  }, Math.max(0, T.wind - 60));
 }
 function lethalDrop(h) {
   if (h.field) h.field.classList.remove('dl-zoom');
