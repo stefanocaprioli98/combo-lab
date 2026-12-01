@@ -456,7 +456,9 @@ function pauseUI() {
   const v = view();
   if (!v) return;
   const on = !!(D && D.paused && !D.over);
-  const b = v.querySelector('.pause-btn');
+  const sb = v.querySelector('.snd-btn');
+  if (sb && sb.classList.contains('off') === soundOn()) setSoundBtn(sb);   // allineato alle Impostazioni
+  const b = v.querySelector('.pause-btn:not(.snd-btn)');
   if (b) {
     b.innerHTML = on ? PLAY_SVG : PAUSE_SVG;
     b.classList.toggle('on', on);
@@ -2857,6 +2859,29 @@ const chainMode = () => (CHAIN_MODES[settings.chainMode] ? settings.chainMode : 
 function chainBtnHTML() { return `<span>⛓</span>${CHAIN_MODES[chainMode()][0]}`; }
 
 /* suoni: il motore audio è in app.js (playSfx), con volume e on/off nelle impostazioni */
+/* suoni attivi/disattivati direttamente dal campo (stessa impostazione delle Impostazioni) */
+const SND_SVG = on => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/>${on
+  ? '<path d="M16 8.5a4.5 4.5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+  : '<path d="M16.5 9.5l5 5M21.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
+function soundOn() { try { return soundCfg().on; } catch { return true; } }
+function soundBtnHTML() { return SND_SVG(soundOn()); }
+function setSoundBtn(b) {
+  const on = soundOn();
+  b.innerHTML = SND_SVG(on);
+  b.classList.toggle('off', !on);
+  b.setAttribute('aria-label', on ? 'Disattiva i suoni' : 'Attiva i suoni');
+  b.title = on ? 'Suoni attivi: tocca per disattivarli' : 'Suoni disattivati: tocca per attivarli';
+}
+function toggleSound(b) {
+  settings.sound = Object.assign(soundCfg(), { on: !soundOn() });
+  saveJSON(KEY_SETTINGS, settings);
+  setSoundBtn(b);
+  if (settings.sound.on) { try { unlockAudio(); } catch {} sfx('tap'); }
+  // tiene allineata anche la schermata Impostazioni, se è già stata aperta
+  const seg = document.getElementById('soundSeg');
+  if (seg) [...seg.children].forEach(x => x.classList.toggle('on', x.dataset.s === (settings.sound.on ? '1' : '0')));
+  const vr = document.querySelector('.vol-row'); if (vr) vr.hidden = !settings.sound.on;
+}
 const sfx = name => { try { if (typeof playSfx === 'function') playSfx(name); } catch {} };
 
 /* Roll the Dice: ognuno lancia un dado, chi fa di più inizia (in caso di pari si rilancia) */
@@ -3039,6 +3064,7 @@ function ensureView() {
   v.innerHTML = `<header class="topbar">
       <button class="icon-btn" data-do="quit" aria-label="Esci dal duello">${icon('close')}</button>
       <div class="duel-status"></div>
+      <button class="pause-btn snd-btn${soundOn() ? '' : ' off'}" data-do="sound" aria-label="${soundOn() ? 'Disattiva i suoni' : 'Attiva i suoni'}">${soundBtnHTML()}</button>
       <button class="pause-btn" data-do="pause" aria-label="Pausa" title="Pausa: ferma la CPU">${PAUSE_SVG}</button>
       <button class="undo-btn" data-do="undo" aria-label="Annulla l'ultima mossa" title="Annulla l'ultima mossa">↶</button>
       <button class="chainmode" data-do="chainmode" aria-label="Quando chiedere le catene">${chainBtnHTML()}</button>
@@ -3066,6 +3092,7 @@ function ensureView() {
       if (b.dataset.do === 'log') return showLog();
       if (b.dataset.do === 'undo') return undo();
       if (b.dataset.do === 'pause') return togglePause();
+      if (b.dataset.do === 'sound') return toggleSound(b);
       if (b.dataset.do === 'chainmode') {
         const order = ['auto', 'always', 'never'];
         settings.chainMode = order[(order.indexOf(chainMode()) + 1) % 3];

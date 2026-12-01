@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 1 dicembre 2026
 
+### v94 — Duella: pulsante per disattivare i suoni dal campo
+- Nella barra in alto del duello c'è un **altoparlante**: toccalo per disattivare o riattivare i suoni senza uscire
+  dalla partita. È la stessa impostazione di "Suoni del duello" nelle Impostazioni, e resta salvata.
+
 ### v93 — Duella: campo in prospettiva, particelle d'ambiente, ATK animato, carte che bruciano
 - **Campo in prospettiva**: il tavolo è leggermente inclinato in 3D, come visto da seduti, con le ombre sotto le carte.
 - **Particelle d'ambiente**: piccole luci dorate galleggiano lente sul campo e brillano piano.

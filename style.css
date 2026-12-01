@@ -2090,3 +2090,7 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
   background: radial-gradient(circle, #fff3c0 0 30%, #ff9a2e 60%, rgba(255, 70, 10, 0) 75%); box-shadow: 0 0 7px #ff7a1f; }
 .dash { position: fixed; width: calc(4px * var(--s)); height: calc(3px * var(--s)); z-index: 31; pointer-events: none; border-radius: 1px;
   background: #3b3634; box-shadow: 0 0 2px rgba(0, 0, 0, .6); }
+
+/* pulsante suoni nella barra del duello */
+.snd-btn svg { width: 18px; height: 18px; }
+.snd-btn.off { color: var(--muted); opacity: .75; }
