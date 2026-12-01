@@ -1540,12 +1540,14 @@ function playFx() {
         setTimeout(() => {
           if (D !== myD) return;
           if (D.lpPend) D.lpPend[fx.player] = Math.max(0, D.lpPend[fx.player] - 1);
-          if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to, fx.to === 0 && fx.kind === 'hit' ? 2200 : 0);
+          if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to, fx.to === 0 && fx.kind === 'hit' ? 1800 : 0);
         }, 280);
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
         if (el) {
           pulse(el, 'fx-' + fx.kind, 700);
         }
+        // colpo finale: al posto del numero del danno, i LP grandi al centro che scendono fino a 0
+        if (fx.kind === 'hit' && fx.to === 0 && fx.from > 0) { const myD = D; setTimeout(() => { if (D === myD) lpKo(v, fx.player, fx.from); }, 350); return; }
         // numero grande: in basso al centro per me, in alto al centro per l'avversario
         const big = document.createElement('div');
         big.className = `dlpbig ${fx.kind} ${fx.player === D.me ? 'me' : 'opp'}`;
@@ -1721,7 +1723,7 @@ function hiddenFor(lp) {
    Se l'attacco viene fermato o l'attaccante lascia il campo, il colpo non parte. */
 const ATK_T = { lift: 420, wind: 280, dash: 200, back: 700 };
 // colpo finale (l'attacco porta i Life Points a 0): tutto più lento e più grande
-const LETHAL_T = { lift: 2200, wind: 650, dash: 240, slow: 700, back: 900 };   // lift comprende le vignette manga
+const LETHAL_T = { lift: 2200, wind: 300, dash: 260, back: 900 };   // lift: carica (1 s) + fascia con l'illustrazione (1,2 s)
 const atkTimes = lethal => (lethal ? LETHAL_T : ATK_T);
 const atkImpactAt = lethal => atkTimes(lethal).wind + atkTimes(lethal).dash + (atkTimes(lethal).slow || 0);
 
@@ -1752,7 +1754,8 @@ function atkGeom(el, attacker, tkey) {
 }
 const atkPose = (g, k, sc) => `translate(${g.dx * k}px, ${g.dy * k}px) rotate(${g.ang}deg) scale(${sc})`;
 const GLOW_A = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
-const glowB = lethal => lethal ? '0 0 0 3px #d6efff, 0 0 50px 20px rgba(60, 150, 255, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
+const GLOW_L = '0 0 0 3px #fff4d0, 0 0 30px 10px rgba(255, 200, 90, .85)';
+const glowB = lethal => lethal ? '0 0 0 3px #fffaf0, 0 0 50px 20px rgba(255, 205, 100, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
 const holdScale = lethal => (lethal ? 1.36 : 1.24);
 
 function declareAttack(fx) {
@@ -1769,7 +1772,7 @@ function declareAttack(fx) {
   el.style.zIndex = 8;
   el.animate([
     { transform: 'none', boxShadow: 'none' },
-    { transform: pose.hold, boxShadow: GLOW_A }
+    { transform: pose.hold, boxShadow: lethal ? GLOW_L : GLOW_A }
   ], { duration: T.lift, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'forwards' });
   // la traccia resta puntata sul bersaglio finché l'attacco non parte (o viene fermato)
   const aim = document.createElement('div');
@@ -1779,10 +1782,11 @@ function declareAttack(fx) {
   document.body.appendChild(aim);
   aim.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: Math.min(500, T.lift), easing: 'ease-out', fill: 'forwards' });
   pose.aim = aim;
+  // colpo finale: il campo si scurisce e la carta si carica di luce dorata, poi passa la fascia con l'illustrazione
   if (lethal && GFX !== 'low') {
-    mangaCutIn(v, pose.code, fx.attacker === D.me);
-    const v0 = v, g0 = g;
-    setTimeout(() => { if (D && D.atkPose === pose) pose.lethalFx = lethalHold(v0, g0); }, 1650);
+    pose.lethalFx = lethalHold(v, g);
+    const mine = fx.attacker === D.me;
+    setTimeout(() => { if (D && D.atkPose === pose) lethalBand(v, pose.code, mine); }, 1000);
   }
 }
 
@@ -1793,7 +1797,7 @@ function holdAttackPose() {
   const el = view().querySelector(`.dc[data-k="${p.key}"]`);
   const cell = cardAt(p.key);
   if (!el || el.classList.contains('empty') || !cell || !cell.c || (p.code && cell.c.code !== p.code)) return cancelAttack(false);
-  if (!el.getAnimations().length) { el.style.transform = p.hold; el.style.boxShadow = GLOW_A; el.style.zIndex = 8; }
+  if (!el.getAnimations().length) { el.style.transform = p.hold; el.style.boxShadow = p.lethal ? GLOW_L : GLOW_A; el.style.zIndex = 8; }
 }
 
 /* attacco fermato (o finito senza colpo): la traccia sparisce e il mostro torna giù */
@@ -1830,7 +1834,7 @@ function strikeAttack(fx) {
   el.style.transform = ''; el.style.boxShadow = ''; el.style.zIndex = 8;
   sfx('attack');
   const anim = el.animate([
-    { transform: hold, boxShadow: GLOW_A, easing: 'ease-in-out' },
+    { transform: hold, boxShadow: lethal ? GLOW_L : GLOW_A, easing: 'ease-in-out' },
     { transform: atkPose(g, lethal ? -0.14 : -0.09, lethal ? 1.42 : 1.28), boxShadow: glowB(lethal), offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
     ...(SL ? [
       // scatta fin quasi al bersaglio, poi il tempo quasi si ferma…
@@ -1882,23 +1886,12 @@ function strikeAttack(fx) {
         { duration: 560, easing: 'ease-out' });
     } else if (g.direct) { const lpEl = v.querySelector(`.dlp[data-p="${1 - p.attacker}"]`); if (lpEl) pulse(lpEl, 'fx-hit', 700); }
     const body = v.querySelector('.duel-body');
-    const amp = lethal ? 18 : g.direct ? 9 : 6;
+    const amp = lethal ? 11 : g.direct ? 9 : 6;
     if (body) body.animate([{ transform: 'none' }, { transform: `translate(${amp}px, ${-amp * 0.6}px)` }, { transform: `translate(${-amp * 0.8}px, ${amp * 0.5}px)` },
       { transform: `translate(${amp * 0.6}px, ${amp * 0.4}px)` }, { transform: `translate(${-amp * 0.4}px, ${-amp * 0.2}px)` }, { transform: `translate(${amp * 0.2}px, 0)` }, { transform: 'none' }],
-      { duration: lethal ? 800 : 380, easing: 'ease-out' });
+      { duration: lethal ? 520 : 380, easing: 'ease-out' });
     sfx(lethal ? 'lethal' : 'hit');
   }, T.wind + T.dash + SL);
-  // iper raggio in bianco e nero stile anime: parte con lo scatto, si allarga al colpo, poi svanisce
-  if (lethal && GFX !== 'low') hyperBeam(v, g, T.wind, T.wind + T.dash + SL);
-  // rallentatore: colori spenti, tinta blu e vignetta per un attimo prima del boom
-  if (SL && GFX !== 'low') {
-    const body = v.querySelector('.duel-body');
-    setTimeout(() => {
-      if (body) body.classList.add('dl-slowmo');
-      const sm = document.createElement('div'); sm.className = 'dl-slowfx'; document.body.appendChild(sm);
-      setTimeout(() => { if (body) body.classList.remove('dl-slowmo'); sm.remove(); }, SL);
-    }, T.wind + T.dash * 0.7);
-  }
 }
 
 /* l'attacco appena dichiarato porterà i Life Points a 0? (ATK attuali sul tavolo; se poi
@@ -1914,52 +1907,15 @@ function predictLethal(m) {
     return a.attack > t.attack && a.attack - t.attack >= D.lp[dp];
   } catch { return false; }
 }
-/* colpo finale, stile anime: lo schermo si divide in tre vignette manga inclinate con i dettagli
-   dell'illustrazione del mostro (volto, corpo, figura intera), fulmini blu nei bordi */
-function mangaCutIn(v, code, mine) {
+/* colpo finale: fascia obliqua dorata che attraversa lo schermo con l'illustrazione del mostro */
+function lethalBand(v, code, mine) {
   if (!code) return;
-  const url = imgArt(code);
   const d = document.createElement('div');
-  d.className = 'dmanga' + (mine ? '' : ' opp');
-  const panels = [
-    { cls: 'p1', pos: '50% 24%', size: '150%' },
-    { cls: 'p2', pos: '35% 58%', size: '125%' },
-    { cls: 'p3', pos: '50% 50%', size: 'cover' }
-  ];
-  d.innerHTML = '<div class="mg-frame"><div class="mg-gutter"></div>' + panels.map((pn, i) =>
-    `<div class="mg-panel ${pn.cls}" style="--dl:${i * 0.18}s"><div class="mg-art" style="background-image:url('${url}');background-position:${pn.pos};background-size:${pn.size}"></div><i class="mg-speed"></i></div>`).join('')
-    + `<svg class="mg-bolts" viewBox="0 0 100 100" preserveAspectRatio="none">
-        <polyline points="0,41 14,38 22,42 36,35 47,39 60,33 72,36 86,30 100,29"/>
-        <polyline points="0,71 12,69 25,73 38,66 50,70 63,64 77,67 88,62 100,63"/></svg>
-      <i class="mg-flash"></i></div>`;
+  d.className = 'dlband' + (mine ? '' : ' opp');
+  d.innerHTML = `<div class="lb-strip"><div class="lb-art" style="background-image:url('${imgArt(code)}')"></div><i class="lb-lines"></i><i class="lb-shine"></i></div>`;
   v.appendChild(d);
   sfx('cutin');
-  setTimeout(() => d.classList.add('out'), 1350);
-  setTimeout(() => d.remove(), 1750);
-}
-/* iper raggio stile anime: fascio bianco con bordi neri dall'attaccante al bersaglio e "impact frame"
-   (lo schermo diventa per un istante un negativo in bianco e nero) allo scatto e all'impatto */
-function hyperBeam(v, g, startAt, impactAt) {
-  const body = v.querySelector('.duel-body');
-  const frame = ms => {
-    if (!body) return;
-    const f = document.createElement('div'); f.className = 'dl-bwframe'; document.body.appendChild(f);
-    body.classList.add('dl-negative');
-    setTimeout(() => { body.classList.remove('dl-negative'); f.remove(); }, ms);
-  };
-  setTimeout(() => {
-    const len = Math.hypot(g.dx, g.dy) * 1.25 + 60;
-    const beam = document.createElement('div');
-    beam.className = 'dl-beam';
-    Object.assign(beam.style, { left: g.ax + 'px', top: g.ay + 'px', width: len + 'px', transform: `rotate(${Math.atan2(g.dy, g.dx)}rad)` });
-    beam.style.setProperty('--bw', Math.max(90, g.a.width * 1.9) + 'px');
-    beam.innerHTML = '<i class="bm-out"></i><i class="bm-core"></i><i class="bm-lines"></i>';
-    document.body.appendChild(beam);
-    frame(110);
-    setTimeout(() => frame(90), 200);
-    setTimeout(() => { beam.classList.add('hit'); frame(170); setTimeout(() => frame(110), 260); }, impactAt - startAt);
-    setTimeout(() => { beam.classList.add('out'); setTimeout(() => beam.remove(), 450); }, impactAt - startAt + 420);
-  }, startAt);
+  setTimeout(() => d.remove(), 1250);
 }
 /* colpo finale: lo schermo si scurisce (bande da cinema) e il mostro si carica di energia;
    restano così finché l'attacco non parte, poi le linee di velocità convergono sul bersaglio */
@@ -2004,37 +1960,45 @@ function lethalDrop(h) {
   h.ov.classList.add('go'); setTimeout(() => h.ov.remove(), 900);
   h.aura.classList.add('out'); setTimeout(() => h.aura.remove(), 400);
 }
-/* all'impatto del colpo finale: lampo bianco che vira al rosso su tutto lo schermo */
+/* all'impatto del colpo finale: un solo lampo bianco, un'onda d'urto dorata e poche scintille */
 function lethalImpact(v, ix, iy, loser) {
   const add = (cls, ms, style) => { const e = document.createElement('div'); e.className = cls; if (style) Object.assign(e.style, style); document.body.appendChild(e); setTimeout(() => e.remove(), ms); return e; };
-  // 1) attimo sospeso: il tavolo diventa in bianco e nero per un istante
-  const body = v.querySelector('.duel-body');
-  if (body) { body.classList.add('dl-hitstop'); setTimeout(() => body.classList.remove('dl-hitstop'), 200); }
-  // 2) lampo che vira dal bianco all'oro al rosso
-  add('dl-flash', 1400);
-  // 3) raggi di luce che ruotano dal punto d'impatto
-  const rays = add('dl-rays', 1500);
-  rays.style.setProperty('--x', ix + 'px'); rays.style.setProperty('--y', iy + 'px');
-  // 4) onde d'urto una dopo l'altra
-  for (let k = 0; k < 4; k++) {
-    const w = add('dl-wave', 1300, { left: ix + 'px', top: iy + 'px' });
-    w.style.animationDelay = (k * 0.12) + 's';
+  add('dl-flash', 900);
+  for (let k = 0; k < 2; k++) {
+    const w = add('dl-wave', 1200, { left: ix + 'px', top: iy + 'px' });
+    w.style.animationDelay = (k * 0.16) + 's';
   }
-  // 5) pioggia di braci e scintille che esplodono e ricadono
-  for (let k = 0; k < 46; k++) {
-    const e = add('dl-ember', 2000, { left: ix + 'px', top: iy + 'px' });
-    const ang = Math.random() * Math.PI * 2, sp = 140 + Math.random() * 320;
-    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp - 120, s = 0.5 + Math.random() * 1.4;
+  for (let k = 0; k < 18; k++) {
+    const e = add('dl-ember', 1600, { left: ix + 'px', top: iy + 'px' });
+    const ang = Math.random() * Math.PI * 2, sp = 110 + Math.random() * 200;
+    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp - 60, s = 0.5 + Math.random();
     e.style.setProperty('--s', s.toFixed(2));
     e.animate([
-      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-      { transform: `translate(${vx * 0.6}px, ${vy * 0.6}px) scale(1)`, opacity: 1, offset: 0.35 },
-      { transform: `translate(${vx}px, ${vy + 420}px) scale(.3)`, opacity: 0 }
-    ], { duration: 1300 + Math.random() * 600, easing: 'cubic-bezier(.2, .6, .5, 1)', fill: 'forwards' });
+      { transform: 'translate(0, 0)', opacity: 1 },
+      { transform: `translate(${vx * 0.7}px, ${vy * 0.7}px)`, opacity: 1, offset: 0.4 },
+      { transform: `translate(${vx}px, ${vy + 160}px) scale(.3)`, opacity: 0 }
+    ], { duration: 1100 + Math.random() * 400, easing: 'cubic-bezier(.2, .6, .5, 1)', fill: 'forwards' });
   }
-  // 6) i Life Points di chi perde tremano e diventano rossi
   const lp = v.querySelector(`.dlp[data-p="${loser}"]`);
   if (lp) pulse(lp, 'dl-ko', 1600);
+}
+
+/* colpo finale: i Life Points di chi perde compaiono grandi al centro e scendono lentamente fino a 0 */
+function lpKo(v, p, from) {
+  const d = document.createElement('div');
+  d.className = 'dlpko ' + (p === D.me ? 'me' : 'opp');
+  d.innerHTML = `<small>${p === D.me ? 'I tuoi LP' : "LP dell'avversario"}</small><b>${from}</b>`;
+  v.appendChild(d);
+  const b = d.querySelector('b'), myD = D, t0 = performance.now(), dur = 1700;
+  const frame = now => {
+    if (D !== myD || !d.isConnected) return;
+    const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 2.4);
+    b.textContent = Math.round(from * (1 - e));
+    if (k < 1) requestAnimationFrame(frame); else d.classList.add('zero');
+  };
+  requestAnimationFrame(frame);
+  setTimeout(() => d.classList.add('out'), dur + 900);
+  setTimeout(() => d.remove(), dur + 1400);
 }
 
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;

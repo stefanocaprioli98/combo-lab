@@ -5,6 +5,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 1 dicembre 2026
+
+### v91 — Duella: nuovo Colpo Finale, pulito e solenne (oro e bianco)
+- Rifatto da zero il Colpo Finale, con pochi effetti uno dopo l'altro invece che tutti insieme:
+  1. **carica** (1 s): il campo si scurisce, bande da cinema, la carta si solleva avvolta da luce dorata;
+  2. **fascia obliqua dorata** con l'illustrazione del mostro, nitida, che attraversa lo schermo;
+  3. **scatto** verso il bersaglio con una scia di luce;
+  4. **impatto**: un solo lampo bianco che sfuma nell'oro, onda d'urto dorata, poche scintille, breve scossone;
+  5. i **LP di chi perde compaiono grandi al centro** e scendono lentamente fino a **0**, che diventa rosso.
+- Tolti vignette manga, iper raggio bianco e nero, rallentatore blu e lampi in negativo.
+- Uguale sia quando vinci sia quando perdi. Con la grafica Bassa la fascia non compare.
+
 ## 30 novembre 2026
 
 ### v90 — Duella: vignette più nitide e iper raggio bianco e nero
