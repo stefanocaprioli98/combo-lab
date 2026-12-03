@@ -108,8 +108,13 @@ async function extraDbNames() {
     const r = await fetch('https://api.github.com/repos/ProjectIgnis/BabelCDB/contents/');
     if (!r.ok) throw new Error();
     const list = (await r.json()).map(x => x.name).filter(n => /^(pre)?release-.*\.cdb$/.test(n) && !/rush/.test(n));
+    if (list.length) { try { localStorage.setItem('combolab.duel.dbs', JSON.stringify(list)); } catch {} }
     return list.length ? list : EXTRA_DBS;
-  } catch { return EXTRA_DBS; }
+  } catch {
+    // offline: l'elenco dell'ultima volta (quei file sono già salvati sul dispositivo)
+    try { const l = JSON.parse(localStorage.getItem('combolab.duel.dbs') || 'null'); if (Array.isArray(l) && l.length) return l; } catch {}
+    return EXTRA_DBS;
+  }
 }
 /* id del motore per una carta cercata per nome (per le carte nuove che hanno un numero provvisorio) */
 function idByName(name) {
@@ -3205,6 +3210,35 @@ async function start(cfg) {
 
 /* cfg: { mine: { name, cards: [codici] }, opp: { name, cards }, first: 'me' | 'opp' | 'random' } */
 export function openDuel(cfg) { return start(cfg); }
+
+/* prepara il simulatore per giocare senza rete: motore, database, effetti di tutte le carte dei deck
+   (e di quelle che i loro effetti richiamano) e immagini; tutto resta nella memoria dell'app */
+export async function prepareOffline(decks, progress) {
+  await loadData(progress);
+  if (decks.some(d => d.versions && Object.keys(d.versions).length)) await loadUnofficial(progress);
+  const codes = [];
+  for (const d of decks) {
+    const r = resolveDeck(d);
+    codes.push(...r.cards);
+  }
+  const uniq = [...new Set(codes.map(Number))].filter(Boolean);
+  progress(`Scarico gli effetti di ${uniq.length} carte…`);
+  await prepareScripts(uniq);
+  const missing = [...scripts].filter(([n, t]) => t == null && /^c\d+\.lua$/.test(n)).length;
+  // immagini: piccola, grande e illustrazione (per vignette e sfondi)
+  const urls = [];
+  for (const c of uniq) urls.push(imgS(c), imgL(c), imgArt(c));
+  let done = 0, failed = 0;
+  const worker = async () => {
+    while (urls.length) {
+      const u = urls.pop();
+      try { await fetch(u, { mode: 'no-cors' }); } catch { failed++; }
+      if (++done % 30 === 0) progress(`Scarico le immagini… ${done}/${uniq.length * 3}`);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  return { cards: uniq.length, failedImages: failed, missingScripts: missing };
+}
 
 // per i test automatici
 export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info, fx: f => { D.fx.push(f); render(); } };

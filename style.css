@@ -2176,3 +2176,5 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .datk-burst.lethal b { background: linear-gradient(#fff, #c78cff); box-shadow: 0 0 6px #a04dff; }
 .dlpko small { color: #e6ccff; }
 .dlpko b { text-shadow: 0 0 22px rgba(170, 80, 255, .9), 0 4px 10px #000; }
+
+.offline-btn { width: 100%; margin-top: 10px; }

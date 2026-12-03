@@ -1083,6 +1083,8 @@ function renderDuelSetup() {
     </div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
     <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
+    <button class="btn offline-btn" id="duelOffline">✈️ Prepara per giocare offline</button>
+    <p class="muted small" id="duelOfflineInfo">${settings.duelOffline ? `Pronto offline dal ${new Date(settings.duelOffline.at).toLocaleDateString('it-IT')} per ${settings.duelOffline.decks} deck (${settings.duelOffline.cards} carte). Se aggiungi deck o carte, ripetilo.` : 'Scarica tutto il necessario per duellare senza internet (aereo, metro…) con i tuoi deck attuali.'}</p>
   </div>`;
 
   const AI_INFO = {
@@ -1189,6 +1191,24 @@ function renderDuelSetup() {
     };
   });
 
+  $('#duelOffline').onclick = async () => {
+    if (!navigator.onLine) return toast('Serve la connessione per prepararlo');
+    const btn = $('#duelOffline'), info = $('#duelOfflineInfo');
+    btn.disabled = true;
+    const ygo = data.decks.filter(d => !isMtg(d) && duelDeckCards(d).length);
+    try {
+      const m = await import('./duel.js');
+      const r = await m.prepareOffline(ygo.map(d => ({ cards: duelDeckCards(d), names: duelDeckNames(d), versions: deckVersions(d) })), t => { info.textContent = t; });
+      // anche il resto dell'app: font e pagine già salvati dal service worker
+      settings.duelOffline = { at: Date.now(), decks: ygo.length, cards: r.cards };
+      saveJSON(KEY_SETTINGS, settings);
+      info.textContent = `✅ Pronto offline: ${ygo.length} deck, ${r.cards} carte${r.failedImages ? ` (${r.failedImages} immagini non scaricate)` : ''}. Puoi duellare anche senza internet.`;
+      toast("Simulatore pronto per l'uso offline");
+    } catch (e) {
+      console.error(e);
+      info.textContent = 'Preparazione non riuscita: controlla la connessione e riprova.';
+    } finally { btn.disabled = false; }
+  };
   $('#duelStart').onclick = async () => {
     const mine = pick.mine, opp = pick.opp;
     const firstSel = $('#duelFirst .on') ? $('#duelFirst .on').dataset.f : 'me';

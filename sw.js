@@ -10,6 +10,8 @@ const API_CACHE = 'combolab-api';
 const LIB_CACHE = 'combolab-lib';   // librerie Firebase (versione fissa, non cambiano)
 const DUEL_CACHE = 'combolab-duel'; // database, testi ed effetti delle carte per il simulatore
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'errata.json',
+  'duel.js', 'arena.js', 'engine/index.js', 'engine/chunk-6GYI7QPM.js', 'engine/chunk-L5TW24SS.js',
+  'engine/ocgcore.sync-QT457TNR.js', 'engine/ocgcore.sync-VACWSK37.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

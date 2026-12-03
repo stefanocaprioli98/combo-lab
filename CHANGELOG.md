@@ -5,6 +5,16 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 3 dicembre 2026
+
+### v91 — Duella: si può giocare offline
+- Nuovo tasto **✈️ Prepara per giocare offline** nella scheda Duella: scarica una volta tutto quello che serve
+  (motore, database delle carte, effetti di tutte le carte dei tuoi deck e di quelle che i loro effetti richiamano,
+  immagini piccole, grandi e illustrazioni) e lo tiene sul dispositivo. Sotto il tasto è indicato da quando è pronto,
+  per quanti deck e quante carte; se aggiungi deck o carte, ripetilo.
+- I file del simulatore fanno ora parte dell'app installata, così sono disponibili anche senza rete dopo ogni
+  aggiornamento; l'elenco dei database delle carte nuove viene ricordato per l'uso offline.
+
 ## 1 dicembre 2026
 
 ### v97 — Duella: Colpo Finale "Sfera del Vuoto", esagerato
