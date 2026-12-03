@@ -1083,7 +1083,7 @@ function renderDuelSetup() {
     </div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
     <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
-    <button class="btn offline-btn" id="duelOffline">✈️ Prepara per giocare offline</button>
+    <div class="offline-row"><button class="btn offline-btn" id="duelOffline">✈️ Prepara per giocare offline</button>${settings.duelOffline ? '<button class="btn offline-del" id="duelOfflineDel" title="Rimuovi i dati offline">🗑 Rimuovi</button>' : ''}</div>
     <p class="muted small" id="duelOfflineInfo">${settings.duelOffline ? `Pronto offline dal ${new Date(settings.duelOffline.at).toLocaleDateString('it-IT')} per ${settings.duelOffline.decks} deck (${settings.duelOffline.cards} carte). Se aggiungi deck o carte, ripetilo.` : 'Scarica tutto il necessario per duellare senza internet (aereo, metro…) con i tuoi deck attuali.'}</p>
   </div>`;
 
@@ -1208,6 +1208,30 @@ function renderDuelSetup() {
       console.error(e);
       info.textContent = 'Preparazione non riuscita: controlla la connessione e riprova.';
     } finally { btn.disabled = false; }
+  };
+  const delBtn = $('#duelOfflineDel');
+  if (delBtn) delBtn.onclick = async () => {
+    if (!confirm('Rimuovere i dati scaricati per giocare offline?' + String.fromCharCode(10, 10) + 'I deck e le combo non vengono toccati. Il prossimo duello online riscaricherà quello che serve (circa 10 MB).')) return;
+    delBtn.disabled = true;
+    try {
+      let freed = 0;
+      if (window.caches) {
+        // database ed effetti delle carte del simulatore
+        if (await caches.delete('combolab-duel')) freed++;
+        // immagini grandi e illustrazioni scaricate per il duello (le miniature del deck restano)
+        const img = await caches.open('combolab-img');
+        for (const req of await img.keys()) if (/images\.ygoprodeck\.com\/images\/cards(_cropped)?\//.test(req.url)) { await img.delete(req); freed++; }
+      }
+      try { localStorage.removeItem('combolab.duel.dbs'); } catch {}
+      delete settings.duelOffline;
+      saveJSON(KEY_SETTINGS, settings);
+      toast('Dati offline rimossi');
+      renderDuelSetup();
+    } catch (e) {
+      console.error(e);
+      toast('Non sono riuscito a rimuovere i dati');
+      delBtn.disabled = false;
+    }
   };
   $('#duelStart').onclick = async () => {
     const mine = pick.mine, opp = pick.opp;

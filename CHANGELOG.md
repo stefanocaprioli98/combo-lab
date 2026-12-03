@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 3 dicembre 2026
 
+### v92 — Duella: tasto per rimuovere i dati offline
+- Accanto a "Prepara per giocare offline", quando i dati sono stati scaricati, c'è il tasto **🗑 Rimuovi**: dopo
+  una conferma cancella il database e gli effetti delle carte del simulatore e le immagini grandi e le illustrazioni
+  scaricate per il duello. Deck, combo e miniature delle carte non vengono toccati; il prossimo duello online
+  riscarica solo quello che serve.
+
 ### v91 — Duella: si può giocare offline
 - Nuovo tasto **✈️ Prepara per giocare offline** nella scheda Duella: scarica una volta tutto quello che serve
   (motore, database delle carte, effetti di tutte le carte dei tuoi deck e di quelle che i loro effetti richiamano,
