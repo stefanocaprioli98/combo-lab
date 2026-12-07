@@ -42,7 +42,10 @@ const cardCache = new Map();
 const scripts = new Map();
 
 function loadSqlJs() {
-  if (window.initSqlJs) return Promise.resolve();
+  if (typeof initSqlJs === 'function') return Promise.resolve();
+  if (typeof document === 'undefined') {     // dentro il Worker: si carica il file e lo si esegue nello spazio globale
+    return fetchOk(SQLJS + 'sql-wasm.js').then(code => { (0, eval)(code + '\n;self.initSqlJs = initSqlJs;'); });
+  }
   return new Promise((res, rej) => {
     const s = document.createElement('script');
     s.src = SQLJS + 'sql-wasm.js';
@@ -60,8 +63,9 @@ async function loadData(progress) {
   if (E) return E;
   progress('Avvio il motore delle regole…');
   const corePromise = createCore({ sync: true });
+  const strP = fetchOk(STR_URL).catch(() => '');
   progress('Scarico il database delle carte (8 MB, solo la prima volta)…');
-  const [core, , buf, strText] = await Promise.all([corePromise, loadSqlJs(), fetchOk(CDB_URL, 'buf'), fetchOk(STR_URL).catch(() => '')]);
+  const [core, , buf, strText] = await Promise.all([corePromise, loadSqlJs(), fetchOk(CDB_URL, 'buf'), strP]);
   const SQL = await initSqlJs({ locateFile: f => SQLJS + f });
   const db = new SQL.Database(new Uint8Array(buf));
   const strCols = Array.from({ length: 16 }, (_, i) => `t.str${i + 1}`).join(', ');
@@ -83,11 +87,13 @@ async function loadData(progress) {
     stName: d.prepare(`SELECT d.id FROM datas d JOIN texts t ON t.id = d.id WHERE lower(t.name) = lower(?) ORDER BY d.alias = 0 DESC LIMIT 1`)
   });
   const dbs = [prep(db)];
+  const bufs = [buf];
   progress('Controllo le carte appena uscite…');
   const extras = await extraDbNames();
-  const bufs = await Promise.all(extras.map(n => fetchOk(`${RAW}/BabelCDB/master/${n}`, 'buf').catch(() => null)));
-  bufs.forEach(b => { if (b) { try { dbs.push(prep(new SQL.Database(new Uint8Array(b)))); } catch {} } });
-  E = { core, db, stCard, stSearch, sys, dbs, SQL, prep };
+  for (const b of await Promise.all(extras.map(n => fetchOk(`${RAW}/BabelCDB/master/${n}`, 'buf').catch(() => null)))) {
+    if (b) { try { dbs.push(prep(new SQL.Database(new Uint8Array(b)))); bufs.push(b); } catch {} }
+  }
+  E = { core, db, stCard, stSearch, sys, dbs, SQL, prep, bufs };
   return E;
 }
 /* carte non ufficiali (versioni pre-errata): il loro database si scarica solo se un deck le usa */
@@ -96,6 +102,7 @@ async function loadUnofficial(progress) {
   progress('Scarico le versioni originali (pre-errata) delle carte…');
   const b = await fetchOk(`${RAW}/BabelCDB/master/cards-unofficial.cdb`, 'buf');
   E.dbs.push(E.prep(new E.SQL.Database(new Uint8Array(b))));
+  E.bufs.push(b);
   E.unofficial = true;
   cardCache.clear();
 }
@@ -1098,6 +1105,9 @@ function simulate(base, prefix, candidate) {
 const HARD_BUDGET = 2500;   // ms massimi per una decisione
 async function planHard(cands) {
   const base = D, prefix = base.history.slice();
+  const viaWorker = await planInWorker(base, prefix, cands);
+  if (D !== base || base.over) return null;
+  if (viaWorker) return viaWorker;
   let best = null;
   const t0 = performance.now();
   let n = 0;
@@ -1111,6 +1121,80 @@ async function planHard(cands) {
   }
   console.debug(`[IA] ${n}/${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
   return best && best.c;
+}
+
+
+/* ---------- corsia separata (Web Worker) per i "duelli ombra" della CPU Difficile ----------
+   Il Worker ha il suo motore, gli stessi database (copiati dalla pagina) e gli stessi effetti delle carte:
+   rigioca il duello fino a quel punto e prova le alternative senza bloccare animazioni e tocchi. */
+let simW = null;
+function simWorker() {
+  if (typeof Worker === 'undefined' || !E || !E.bufs) return null;
+  if (simW && simW.dead) return null;                 // non è partito: si resta sul thread principale
+  if (simW && simW.nDbs === E.bufs.length) return simW;
+  if (simW) { try { simW.w.terminate(); } catch {} simW = null; }
+  try {
+    const w = new Worker(new URL('./duel-worker.js', import.meta.url));
+    const sw = { w, nDbs: E.bufs.length, sent: new Set(), jobs: new Map(), seq: 0, dead: false };
+    sw.ready = new Promise((res, rej) => { sw.onReady = res; sw.onFail = rej; });
+    sw.ready.catch(() => {});
+    w.onmessage = e => {
+      const m = e.data;
+      if (m.type === 'ready') return sw.onReady();
+      if (m.type === 'error') { sw.dead = true; console.warn('[IA] Worker non disponibile:', m.msg); sw.onFail(new Error(m.msg)); return; }
+      const j = sw.jobs.get(m.id);
+      if (j) { sw.jobs.delete(m.id); j(m); }
+    };
+    w.onerror = e => { sw.dead = true; console.warn('[IA] Worker:', e.message); sw.onFail(new Error(e.message)); sw.jobs.forEach(j => j({ error: e.message })); sw.jobs.clear(); };
+    const sc = [...scripts];
+    sc.forEach(([n]) => sw.sent.add(n));
+    const dbs = E.bufs.map(b => b.slice(0));
+    w.postMessage({ type: 'boot', dbs, sys: [...E.sys], scripts: sc }, dbs);
+    simW = sw;
+    return sw;
+  } catch (e) { console.warn('[IA] Worker non avviato:', e); return null; }
+}
+async function planInWorker(base, prefix, cands) {
+  const sw = simWorker();
+  if (!sw) return null;
+  try { await Promise.race([sw.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('avvio lento')), 15000))]); } catch { return null; }
+  const add = [...scripts].filter(([n]) => !sw.sent.has(n));
+  add.forEach(([n]) => sw.sent.add(n));
+  const id = ++sw.seq, t0 = performance.now();
+  const job = { cfg: base.cfg, setup: base.setup, me: base.me, aiUsed: base.aiUsed ? [...base.aiUsed] : null, aiSteps: base.aiSteps, aiStepTurn: base.aiStepTurn,
+    prefix, cands: cands.map(c => c.resp), budget: HARD_BUDGET, scripts: add };
+  const r = await new Promise(res => { sw.jobs.set(id, res); sw.w.postMessage({ type: 'sim', id, job }); });
+  if (r.error || !r.scores || !r.scores.length) { if (r.error) console.warn('[IA] simulazione nel Worker:', r.error); return null; }
+  let best = null;
+  r.scores.forEach((sc, i) => { if (sc !== null && (!best || sc > best.sc)) best = { c: cands[i], sc }; });
+  console.debug(`[IA] (worker) ${r.scores.length}/${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
+  return best && best.c;
+}
+/* dentro il Worker: avvio con i dati ricevuti dalla pagina */
+export async function workerBoot(m) {
+  const [core] = await Promise.all([createCore({ sync: true }), loadSqlJs()]);
+  const SQL = await initSqlJs({ locateFile: f => SQLJS + f });
+  const strCols = Array.from({ length: 16 }, (_, i) => `t.str${i + 1}`).join(', ');
+  const prep = d => ({
+    db: d,
+    stCard: d.prepare(`SELECT d.id, d.alias, d.type, d.atk, d.def, d.level, d.race, d.attribute,
+      d.setcode & 65535 AS s0, (d.setcode >> 16) & 65535 AS s1, (d.setcode >> 32) & 65535 AS s2, (d.setcode >> 48) & 65535 AS s3,
+      t.name, t.desc, ${strCols} FROM datas d JOIN texts t ON t.id = d.id WHERE d.id = ?`),
+    stName: d.prepare(`SELECT d.id FROM datas d JOIN texts t ON t.id = d.id WHERE lower(t.name) = lower(?) ORDER BY d.alias = 0 DESC LIMIT 1`)
+  });
+  const dbs = m.dbs.map(b => prep(new SQL.Database(new Uint8Array(b))));
+  E = { core, db: dbs[0].db, stCard: dbs[0].stCard, stSearch: null, sys: new Map(m.sys), dbs, SQL, prep, bufs: null };
+  for (const [n, t] of m.scripts) scripts.set(n, t);
+}
+export function workerSim(job) {
+  for (const [n, t] of job.scripts || []) scripts.set(n, t);
+  const base = { cfg: job.cfg, setup: job.setup, me: job.me, aiUsed: job.aiUsed ? new Map(job.aiUsed) : null, aiSteps: job.aiSteps, aiStepTurn: job.aiStepTurn };
+  const t0 = performance.now(), out = [];
+  for (const resp of job.cands) {
+    if (out.length && performance.now() - t0 > job.budget) break;
+    out.push(simulate(base, job.prefix, resp));
+  }
+  return out;
 }
 
 /* avversario fermo: pesca e passa, risponde solo quando è obbligato */
@@ -1168,7 +1252,7 @@ function zoneList(req) {
 const freePlaces = req => zoneList(req).slice(0, req.count);
 
 /* ---------- interfaccia ---------- */
-const view = () => document.getElementById('duelView');
+const view = () => typeof document === 'undefined' ? null : document.getElementById('duelView');
 const keyOf = (p, loc, seq) => `${p}|${loc}|${seq}`;
 
 function q(p, loc) { return E.core.duelQueryLocation(D.h, { flags: QF, controller: p, location: loc }) || []; }
@@ -3340,6 +3424,7 @@ async function start(cfg) {
     await prepareScripts([...cfg.mine.cards, ...cfg.opp.cards]);
     const first = cfg.first === 'random' ? await rollDice(body, cfg.ai) : cfg.first;
     createDuel(cfg, first);
+    if (cfg.ai === 'hard') simWorker();
     step();
   } catch (e) {
     console.error(e);
