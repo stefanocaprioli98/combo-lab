@@ -7,6 +7,16 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v106 — Duella: negazione sulla carta che nega, fasi dell'avversario rispettate con calma
+- L'animazione della negazione (cerchio, catene e sigillo) ora parte **sulla carta che nega** (es. la tua Solemn
+  Judgment nella sua zona), non su quella negata. Se la carta che nega non è sul campo (es. un hand trap dalla mano)
+  la sua copia compare nella metà campo di chi l'ha usata.
+- La barra in alto ("Turno N · fase") e le pastiglie DP › SP › M1 › BP › M2 › EP ora **seguono le fasce delle fasi**:
+  prima saltavano subito alla fase in cui il motore era già arrivato (es. "Main Phase 1" mentre passava ancora la
+  fascia della Draw Phase), e sembrava che l'avversario giocasse in Draw o Standby Phase.
+- Le fasce delle fasi dell'avversario restano un po' di più (1,15 secondi invece di 0,8): ogni fase si vede con calma
+  prima che inizi a giocare.
+
 ### v105 — Duella: l'effetto che si sta attivando è evidenziato in arancione
 - Durante una catena, toccando la carta attivata (anche mentre decidi se rispondere) il suo testo si apre con la
   **parte che si sta attivando evidenziata in arancione** e, sopra, "⚡ Si sta attivando: …" con il nome dell'effetto.

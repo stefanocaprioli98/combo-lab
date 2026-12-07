@@ -403,7 +403,7 @@ function step(resumeSt) {
     if (!req) { console.warn('in attesa senza richiesta'); render(); return; }
     // rigioco dopo "Annulla": le risposte registrate vengono rimandate uguali
     if (D.replay && D.replay.length) { send(D.replay.shift()); continue; }
-    if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.lpDisp = [...D.lp]; D.lpPend = [0, 0]; D.prevHand = new Map(); D.silent = true; }
+    if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.lpDisp = [...D.lp]; D.lpPend = [0, 0]; D.prevHand = new Map(); D.silent = true; D.uiPhase = D.uiTurn = D.uiTp = undefined; }
     const isCpu = req.player !== D.me;
     // pausa: la CPU si ferma prima della prossima mossa e riparte quando togli la pausa
     if (isCpu && D.paused && !D.sim) {
@@ -521,6 +521,7 @@ function onMsg(m) {
       break;
     case 5: D.over = { winner: m.player, reason: m.reason }; log(m.player === D.me ? 'Hai vinto!' : 'Hai perso', 'big'); break;
     case 72: { // CHAIN_SOLVING: si risolve l'anello n (dall'ultimo al primo)
+      D.solving = m.chain_size;
       const link = D.chainLinks[m.chain_size];
       if ((D.chainMax || 0) >= 2 && link) D.fx.push({ kind: 'resolve', n: m.chain_size, code: link.code, key: link.key, mine: link.mine, total: D.chainMax });
       break;
@@ -533,6 +534,7 @@ function onMsg(m) {
       D.phase = m.phase;
       if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' });
       if (PHASE_BANNER[m.phase]) D.fx.push({ kind: 'banner', phase: m.phase, mine: D.tp === D.me });
+      else D.fx.push({ kind: 'phaseui', phase: m.phase });
       break;
     case 90:
       if (m.player === D.me && D.phase === 1 && D.turn > 0) D.pendingDraw = { codes: m.drawn.map(c => c.code) };
@@ -559,7 +561,16 @@ function onMsg(m) {
     case 75: case 76: {
       const link = D.chainLinks[m.chain_size];
       log(`  …${link ? nameOf(link.code) + ': ' : ''}${m.type === 75 ? 'attivazione annullata' : 'effetto annullato'}`, 'chain');
-      if (link) D.fx.push({ kind: 'negate', code: link.code, key: link.key, mine: link.mine, n: m.chain_size, act: m.type === 75 });
+      // l'animazione va sulla carta che nega (l'anello che si sta risolvendo), non su quella negata
+      const by = D.solving && D.solving !== m.chain_size ? D.chainLinks[D.solving] : null;
+      if (link) {
+        const key = by ? by.key : link.key, kl = +String(key).split('|')[1];
+        // posizione della carta adesso (a fine catena potrebbe essere già nel Cimitero)
+        const fv = !D.sim && (kl === L.MZONE || kl === L.SZONE) && view() ? view().querySelector(`.dfield .dc[data-k="${key}"]`) : null;
+        const rect = fv && !fv.classList.contains('empty') ? fv.getBoundingClientRect() : null;
+        D.fx.push({ kind: 'negate', code: by ? by.code : link.code, key, rect: rect && rect.width ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+          mine: by ? by.mine : link.mine, n: m.chain_size, act: m.type === 75 });
+      }
       break;
     }
     case 91: D.lp[m.player] = Math.max(0, D.lp[m.player] - m.amount); log(`${who(m.player)}: −${m.amount} LP`, 'dmg'); break;
@@ -1490,8 +1501,7 @@ function render() {
   D.shownLp = [...D.lp];
   for (const p of [0, 1]) if (!D.lpPend[p] && !lpTw[p]) D.lpDisp[p] = D.lp[p];   // nulla in arrivo: valore esatto
   const lpShow = p => D.lpDisp[p];
-  const phase = PHASE_NAME[D.phase] || '';
-  v.querySelector('.duel-status').innerHTML = `<b>Turno ${D.turn}${phase ? ' · ' + esc(phase) : ''}</b><small>${D.tp === me ? 'Tocca a te' : "Turno dell'avversario"}</small>`;
+  v.querySelector('.duel-status').innerHTML = statusHTML();
   v.querySelector('.duel-body').innerHTML = `
     <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${lpShow(op) < 2000 ? ' low' : ''}" data-p="${op}">${lpShow(op)}</span><span class="dopphand">${oppHand}</span></div>
     <div class="dfield">${field}</div>
@@ -1589,10 +1599,10 @@ function phasesHTML(r) {
   const can = {};
   if (r && r.type === 11) { if (r.to_bp) can.BP = 'bp'; if (r.to_ep) can.EP = 'ep'; }
   if (r && r.type === 10) { if (r.to_m2) can.M2 = 'm2'; if (r.to_ep) can.EP = 'ep'; }
-  const opp = D.tp !== D.me;
+  const opp = uiTp() !== D.me;
   return PHASES.map(([s, name, mask], i) => {
     const cls = ['ph'];
-    if (D.phase & mask) cls.push('on');
+    if (uiPhase() & mask) cls.push('on');
     if (can[s]) cls.push('can');
     if (opp) cls.push('opp');
     return `${i ? '<i class="ph-arrow">›</i>' : ''}<button class="${cls.join(' ')}" title="${name}" ${can[s] ? `data-do="${can[s]}"` : 'disabled'}>${s}</button>`;
@@ -1614,7 +1624,7 @@ function playFx() {
     // il cambio di fase dopo una battaglia aspetta che il danno sia stato visto
     if (fx.kind === 'banner' && battle) cur = Math.max(cur, battleMark + 1500);
     let delay = cur;
-    if (fx.kind === 'banner') cur += fx.turn ? 1350 : 820;
+    if (fx.kind === 'banner') cur += fx.turn ? 1350 : fx.mine ? 820 : 1150;
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'resolve') cur += 1900;     // ogni anello della catena si risolve con calma
     else if (fx.kind === 'resolved') cur += 250;
@@ -1653,6 +1663,7 @@ function playFx() {
       if (!D) return;
       if (fx.kind === 'sound') return sfx(fx.name);
       if (fx.kind === 'banner') return showBanner(fx);
+      if (fx.kind === 'phaseui') { D.uiPhase = fx.phase; return phaseUI(); }
       if (fx.kind === 'negate') return showNegate(fx);
       if (fx.kind === 'resolve') return showResolve(fx);
       if (fx.kind === 'resolved') { clearTargetMarks(fx.n); return dropChainBadge(fx.n); }
@@ -1730,21 +1741,25 @@ function tweenLp(p, from, to, durOver) {
 /* negazione: la carta compare al centro, si spegne e le cade sopra un sigillo rosso */
 function showNegate(fx) {
   const v = view();
-  let el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
-  if (el && (el.classList.contains('empty') || !el.getBoundingClientRect().width)) el = null;
+  const kl = fx.key ? +String(fx.key).split('|')[1] : 0;
+  let el = fx.key && (kl === L.MZONE || kl === L.SZONE) ? v.querySelector(`.dfield .dc[data-k="${fx.key}"]`) : null;
+  // la zona c'è ma la carta se n'è già andata: la copia della carta va esattamente in quella zona
+  const zr = el && el.getBoundingClientRect();
+  if (el && (el.classList.contains('empty') || !zr.width)) { if (zr && zr.width) fx.rect = { left: zr.left, top: zr.top, width: zr.width, height: zr.height }; el = null; }
   sfx('seal');
-  if (el) pulse(el, 'fx-negated', SEAL_MS);
   if (reduceMotion()) return;
   // la carta non è sul campo (es. hand trap dalla mano): una copia della carta, grande come quelle del tavolo,
   // compare nella metà del campo di chi l'ha attivata e viene sigillata lì
   let ghost = null;
   if (!el) {
     const ref = v.querySelector('.dzones .dc, .dc[data-k]'), vr = v.getBoundingClientRect();
-    const w = ref ? ref.getBoundingClientRect().width : 62, h = w * 86 / 59;
+    const w = fx.rect ? fx.rect.width : ref ? ref.getBoundingClientRect().width : 62, h = fx.rect ? fx.rect.height : w * 86 / 59;
     ghost = document.createElement('div');
     ghost.className = 'dseal-ghost';
-    Object.assign(ghost.style, { width: w + 'px', height: h + 'px', left: vr.left + vr.width / 2 - w / 2 + 'px',
-      top: vr.top + vr.height * (fx.mine ? 0.62 : 0.3) - h / 2 + 'px' });
+    // nella zona dove stava la carta che nega; se non era sul campo (es. dalla mano) nella metà campo di chi l'ha usata
+    Object.assign(ghost.style, { width: w + 'px', height: h + 'px',
+      left: (fx.rect ? fx.rect.left : vr.left + vr.width / 2 - w / 2) + 'px',
+      top: (fx.rect ? fx.rect.top : vr.top + vr.height * (fx.mine ? 0.62 : 0.3) - h / 2) + 'px' });
     ghost.innerHTML = `<img src="${imgS(fx.code)}" alt="">`;
     document.body.appendChild(ghost);
     el = ghost;
@@ -1834,7 +1849,32 @@ function undo() {
 
 /* fascia in sovraimpressione con il nome della fase o del turno */
 const PHASE_BANNER = { 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' };
+/* fase e turno mostrati (barra in alto e pastiglie DP › SP › M1…): seguono le fasce, non il motore,
+   così non si vede "Main Phase 1" mentre passa ancora la fascia della Draw Phase */
+const uiPhase = () => (D.uiPhase !== undefined ? D.uiPhase : D.phase);
+const uiTurn = () => (D.uiTurn !== undefined ? D.uiTurn : D.turn);
+const uiTp = () => (D.uiTp !== undefined ? D.uiTp : D.tp);
+function statusHTML() {
+  const phase = PHASE_NAME[uiPhase()] || '';
+  return `<b>Turno ${uiTurn()}${phase ? ' · ' + esc(phase) : ''}</b><small>${uiTp() === D.me ? 'Tocca a te' : "Turno dell'avversario"}</small>`;
+}
+function phaseUI() {
+  const v = view();
+  if (!v || !D) return;
+  const st = v.querySelector('.duel-status');
+  if (st) st.innerHTML = statusHTML();
+  const opp = uiTp() !== D.me;
+  v.querySelectorAll('.dphases .ph').forEach((b, i) => {
+    const ph = PHASES[i];
+    if (!ph) return;
+    b.classList.toggle('on', !!(uiPhase() & ph[2]));
+    b.classList.toggle('opp', opp);
+  });
+}
 function showBanner(fx) {
+  if (fx.turn) { D.uiTurn = fx.turn; D.uiTp = fx.mine ? D.me : 1 - D.me; D.uiPhase = 0; }
+  else D.uiPhase = fx.phase;
+  phaseUI();
   if (reduceMotion()) return;
   const v = view();
   v.querySelectorAll('.dbanner').forEach(x => x.remove());
@@ -1844,7 +1884,7 @@ function showBanner(fx) {
     ? `<b>Turno ${fx.turn}</b><small>${fx.mine ? 'Tocca a te' : "Turno dell'avversario"}</small>`
     : `<b>${PHASE_BANNER[fx.phase]}</b><small>${fx.mine ? 'Il tuo turno' : 'Avversario'}</small>`;
   v.appendChild(b);
-  setTimeout(() => b.remove(), fx.turn ? 1450 : 950);
+  setTimeout(() => b.remove(), fx.turn ? 1450 : fx.mine ? 950 : 1250);
 }
 /* elemento del tavolo che corrisponde a un luogo del motore */
 function locEl(lp) {
