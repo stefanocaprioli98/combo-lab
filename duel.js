@@ -1534,7 +1534,7 @@ function playFx() {
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'resolve') cur += 1900;     // ogni anello della catena si risolve con calma
     else if (fx.kind === 'resolved') cur += 250;
-    else if (fx.kind === 'negate') cur += 1250;
+    else if (fx.kind === 'negate') cur += SEAL_MS;
     else if (fx.kind === 'move') {
       const ban = GFX !== 'low' && (fx.to.location & 0x3ff) === L.REMOVED && (fx.from.location & 0x3ff) !== L.REMOVED;
       // tributo / materiale: si scioglie in luce che va verso il mostro evocato subito dopo
@@ -1646,24 +1646,58 @@ function tweenLp(p, from, to, durOver) {
 /* negazione: la carta compare al centro, si spegne e le cade sopra un sigillo rosso */
 function showNegate(fx) {
   const v = view();
-  const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
-  if (el) pulse(el, 'fx-negated', 1300);
-  sfx('negate');
+  let el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
+  if (el && (el.classList.contains('empty') || !el.getBoundingClientRect().width)) el = null;
+  sfx('seal');
+  if (el) pulse(el, 'fx-negated', SEAL_MS);
   if (reduceMotion()) return;
-  if (el && !el.classList.contains('empty')) freezeCard(el);
-  const d = document.createElement('div');
-  d.className = 'dneg' + (fx.mine ? ' mine' : '');
-  // effetto "congelamento": la carta si copre di ghiaccio (senza scritte)
-  const shards = Array.from({ length: 10 }, (_, i) => {
-    const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.4, dist = 90 + Math.random() * 70;
-    return `<i style="--sx:${Math.cos(ang) * dist}px;--sy:${Math.sin(ang) * dist}px;--sr:${Math.round(Math.random() * 360)}deg;animation-delay:${0.3 + Math.random() * 0.15}s"></i>`;
-  }).join('');
-  d.innerHTML = `<div class="dneg-card"><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'">
-      <div class="dneg-frost"></div><i class="fz-shine"></i><div class="dneg-shards">${shards}</div></div>`;
-  v.appendChild(d);
-  // tutta la sequenza NEGATE va più veloce
-  d.getAnimations({ subtree: true }).forEach(a => { a.playbackRate = 1.6; });
-  setTimeout(() => d.remove(), 1350);
+  // la carta non è sul campo (es. hand trap dalla mano): una copia della carta, grande come quelle del tavolo,
+  // compare nella metà del campo di chi l'ha attivata e viene sigillata lì
+  let ghost = null;
+  if (!el) {
+    const ref = v.querySelector('.dzones .dc, .dc[data-k]'), vr = v.getBoundingClientRect();
+    const w = ref ? ref.getBoundingClientRect().width : 62, h = w * 86 / 59;
+    ghost = document.createElement('div');
+    ghost.className = 'dseal-ghost';
+    Object.assign(ghost.style, { width: w + 'px', height: h + 'px', left: vr.left + vr.width / 2 - w / 2 + 'px',
+      top: vr.top + vr.height * (fx.mine ? 0.62 : 0.3) - h / 2 + 'px' });
+    ghost.innerHTML = `<img src="${imgS(fx.code)}" alt="">`;
+    document.body.appendChild(ghost);
+    el = ghost;
+  }
+  sealCard(el);
+  if (ghost) setTimeout(() => ghost.remove(), SEAL_MS + 100);
+}
+/* negazione: un sigillo magico si apre sotto la carta, due catene la incrociano e un lucchetto-sigillo la blocca;
+   la carta si spegne, poi le catene si spezzano e tutto svanisce (circa 2 secondi) */
+const SEAL_MS = 2000;
+function sealCard(el) {
+  const r = el.getBoundingClientRect();
+  const f = document.createElement('div');
+  f.className = 'dseal' + (GFX === 'low' ? ' lite' : '');
+  const diag = Math.hypot(r.width, r.height), ang = Math.atan2(r.height, r.width) * 180 / Math.PI;
+  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  f.style.setProperty('--cw', r.width + 'px');
+  f.style.setProperty('--len', diag * 1.18 + 'px');
+  f.style.setProperty('--ang', ang + 'deg');
+  const R = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
+  const bits = GFX === 'low' ? 0 : gfxHigh() ? 18 : 10;
+  f.innerHTML = `<i class="sl-circle"><svg viewBox="0 0 100 100" aria-hidden="true">
+      <circle cx="50" cy="50" r="47" class="c1"/><circle cx="50" cy="50" r="40" class="c2"/>
+      <path class="hx" d="M50 12 L83 69 L17 69 Z M50 88 L17 31 L83 31 Z"/>
+      <circle cx="50" cy="50" r="26" class="c3"/></svg></i>
+    <i class="sl-dim"></i>
+    <i class="sl-chain a"><u></u></i><i class="sl-chain b"><u></u></i>
+    <i class="sl-wave"></i>
+    <i class="sl-lock"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" class="o"/>
+      <circle cx="20" cy="20" r="13.5" class="i"/><path class="k" d="M20 12.5a4 4 0 0 1 2.2 7.3l1.6 8.2h-7.6l1.6-8.2A4 4 0 0 1 20 12.5z"/></svg></i>`
+    + Array.from({ length: bits }, (_, k) => `<b class="sl-bit" style="--a:${Math.round(k * 360 / bits + Math.random() * 14)}deg;--d:${R(0.8, 1.5)};--s:${R(0.6, 1.2)}"></b>`).join('');
+  document.body.appendChild(f);
+  el.classList.add('sealed');
+  // il lucchetto si chiude: la carta sobbalza
+  setTimeout(() => { if (el.isConnected) pulse(el, 'sl-hit', 300); }, 650);
+  setTimeout(() => f.classList.add('break'), SEAL_MS - 420);
+  setTimeout(() => { f.remove(); el.classList.remove('sealed'); }, SEAL_MS);
 }
 /* la carta negata sul tavolo si congela: brina che avanza dai bordi, schegge di ghiaccio che schizzano,
    fiocchi e vapore gelido intorno per tutta la durata, poi si scioglie in polvere di ghiaccio (circa 3 secondi) */

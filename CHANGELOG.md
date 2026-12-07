@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v101 — Duella: nuova animazione della negazione (catene e sigillo)
+- Quando un effetto viene annullato, sulla carta sul campo si apre un **cerchio magico**, due **catene** la
+  incrociano e un **sigillo con la serratura** si stampa al centro con un'onda d'urto; la carta si spegne (grigia)
+  e dopo circa 2 secondi le catene si spezzano in frammenti. Tutto avviene sul campo, senza scritte.
+- Se la carta negata non è sul campo (es. un hand trap attivato dalla mano) la sua copia compare nella metà del
+  campo di chi l'ha attivata e viene sigillata lì.
+- Nuovo suono: catene che sferragliano e lucchetto che si chiude.
+
 ### v100 — Duella: bersagli scelti in verde, negazione senza scritta
 - Quando scegli le carte sul campo (bersagli, tributi, materiali Link…) la carta selezionata diventa **verde con
   una spunta**; quelle ancora da scegliere restano rosse. Anche il mirino delle carte scelte da te è verde.

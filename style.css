@@ -2232,3 +2232,62 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 /* lettura dell'effetto dalle finestre di scelta (tocco lungo) */
 .dzoom.dpeek { position: fixed; z-index: 45; }
 #sheet [data-code] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* negazione: sigillo magico, due catene incrociate e lucchetto */
+.dseal-ghost { position: fixed; z-index: 29; border-radius: 5px; overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, .6); animation: slGhost 2s ease both; pointer-events: none; }
+.dseal-ghost img { width: 100%; height: 100%; object-fit: cover; display: block; }
+@keyframes slGhost { 0% { opacity: 0; transform: scale(.7); } 10% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(.9); } }
+.dc.sealed, .dseal-ghost.sealed { filter: grayscale(.85) brightness(.6); transition: filter .25s ease .5s; }
+.dc.sl-hit { animation: slHit .3s ease-out; }
+@keyframes slHit { 25% { transform: translate(-2px, 1px) scale(.97); } 50% { transform: translate(2px, -1px); } 75% { transform: translate(-1px, 0); } }
+.dseal { position: fixed; z-index: 30; pointer-events: none; --sv: #b77bff; --sg: rgba(170, 100, 255, .85); }
+.dseal i, .dseal b, .dseal u { position: absolute; display: block; }
+.dseal .sl-circle { left: 50%; top: 50%; width: calc(var(--cw) * 1.9); aspect-ratio: 1; margin-left: calc(var(--cw) * -.95); margin-top: calc(var(--cw) * -.95);
+  animation: slCircle 2s cubic-bezier(.2, .8, .3, 1) both; filter: drop-shadow(0 0 6px var(--sg)); }
+.dseal .sl-circle svg { width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--sv); }
+.dseal .sl-circle .c1 { stroke-width: 1.4; stroke-dasharray: 3 2.2; }
+.dseal .sl-circle .c2 { stroke-width: .8; opacity: .8; }
+.dseal .sl-circle .c3 { stroke-width: .7; stroke-dasharray: 1 3; opacity: .9; }
+.dseal .sl-circle .hx { stroke-width: .9; opacity: .75; }
+@keyframes slCircle { 0% { opacity: 0; transform: scale(.3) rotate(-60deg); } 18% { opacity: 1; transform: scale(1) rotate(0); }
+  80% { opacity: .9; transform: scale(1) rotate(50deg); } 100% { opacity: 0; transform: scale(1.15) rotate(70deg); } }
+.dseal .sl-dim { inset: 0; border-radius: 5px; background: radial-gradient(circle, rgba(60, 20, 110, .25), rgba(20, 5, 40, .55)); animation: slDim 2s ease both; }
+@keyframes slDim { 0%, 20% { opacity: 0; } 35%, 82% { opacity: 1; } 100% { opacity: 0; } }
+/* catena: maglie ovali viste di fronte e di lato, ripetute */
+.dseal .sl-chain { left: 50%; top: 50%; width: var(--len); height: calc(var(--cw) * .17); margin-left: calc(var(--len) / -2); margin-top: calc(var(--cw) * -.085);
+  filter: drop-shadow(0 0 3px var(--sg)) drop-shadow(0 2px 2px rgba(0, 0, 0, .7)); }
+.dseal .sl-chain.a { transform: rotate(var(--ang)); }
+.dseal .sl-chain.b { transform: rotate(calc(var(--ang) * -1)); }
+.dseal .sl-chain u { inset: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 10'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f4f1ff'/%3E%3Cstop offset='.5' stop-color='%23a9a3c4'/%3E%3Cstop offset='1' stop-color='%23575170'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cellipse cx='7' cy='5' rx='6.2' ry='3.6' fill='none' stroke='%23231c33' stroke-width='3'/%3E%3Cellipse cx='7' cy='5' rx='6.2' ry='3.6' fill='none' stroke='url(%23g)' stroke-width='1.9'/%3E%3Crect x='12.5' y='3.9' width='11' height='2.2' rx='1.1' fill='url(%23g)' stroke='%23231c33' stroke-width='.6'/%3E%3C/svg%3E") 0 50% / auto 100% repeat-x;
+  clip-path: inset(0 100% 0 0); }
+.dseal .sl-chain.a u { animation: slPullL .32s cubic-bezier(.3, .9, .4, 1) .2s forwards, slSlide .32s linear .2s, slGlow .6s ease-in-out .9s 2 alternate; }
+.dseal .sl-chain.b u { clip-path: inset(0 0 0 100%); animation: slPullR .32s cubic-bezier(.3, .9, .4, 1) .34s forwards, slSlideR .32s linear .34s, slGlow .6s ease-in-out .9s 2 alternate; }
+@keyframes slPullL { to { clip-path: inset(0 0 0 0); } }
+@keyframes slPullR { to { clip-path: inset(0 0 0 0); } }
+@keyframes slSlide { from { background-position-x: -60px; } to { background-position-x: 0; } }
+@keyframes slSlideR { from { background-position-x: 60px; } to { background-position-x: 0; } }
+@keyframes slGlow { to { filter: brightness(1.6) drop-shadow(0 0 4px #e3c8ff); } }
+/* lucchetto-sigillo che si stampa al centro */
+.dseal .sl-lock { left: 50%; top: 50%; width: calc(var(--cw) * .62); aspect-ratio: 1; margin-left: calc(var(--cw) * -.31); margin-top: calc(var(--cw) * -.31);
+  animation: slLock .3s cubic-bezier(.3, 1.4, .5, 1) .62s both; filter: drop-shadow(0 0 8px var(--sg)) drop-shadow(0 3px 3px rgba(0, 0, 0, .6)); }
+.dseal .sl-lock svg { width: 100%; height: 100%; }
+.dseal .sl-lock .o { fill: #2a1747; stroke: #d6b3ff; stroke-width: 2.2; }
+.dseal .sl-lock .i { fill: none; stroke: var(--sv); stroke-width: 1; stroke-dasharray: 2 1.6; }
+.dseal .sl-lock .k { fill: #f3e6ff; }
+@keyframes slLock { from { opacity: 0; transform: scale(2.6) rotate(-40deg); } to { opacity: 1; transform: none; } }
+.dseal .sl-wave { left: 50%; top: 50%; width: calc(var(--cw) * .6); aspect-ratio: 1; margin-left: calc(var(--cw) * -.3); margin-top: calc(var(--cw) * -.3); border-radius: 50%;
+  border: 3px solid #e2c6ff; box-shadow: 0 0 14px var(--sg); opacity: 0; animation: slWave .5s ease-out .66s; }
+@keyframes slWave { from { opacity: 1; transform: scale(.4); } to { opacity: 0; transform: scale(3.2); border-width: 1px; } }
+/* frammenti di catena quando si spezza */
+.dseal .sl-bit { left: 50%; top: 50%; width: calc(var(--cw) * .1 * var(--s)); height: calc(var(--cw) * .06 * var(--s)); border-radius: 40%;
+  background: linear-gradient(#f1eeff, #6e6790); box-shadow: 0 0 4px var(--sg); opacity: 0; }
+.dseal.break .sl-bit { animation: slBit .45s cubic-bezier(.2, .7, .4, 1) forwards; }
+@keyframes slBit { 0% { opacity: 1; transform: rotate(var(--a)) translateX(0); }
+  100% { opacity: 0; transform: rotate(var(--a)) translateX(calc(var(--cw) * .9 * var(--d))) rotate(200deg); } }
+.dseal.break .sl-chain { animation: slChainOut .4s ease-in forwards; }
+.dseal.break .sl-chain.a { --r: var(--ang); }
+.dseal.break .sl-chain.b { --r: calc(var(--ang) * -1); }
+@keyframes slChainOut { to { opacity: 0; transform: rotate(var(--r)) scaleX(1.25); filter: brightness(2) blur(1px); } }
+.dseal.break .sl-lock { animation: slLockOut .4s ease-in forwards; }
+@keyframes slLockOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.5); filter: brightness(2) blur(2px); } }
+.dseal.lite .sl-circle, .dseal.lite .sl-chain { filter: none; }

@@ -754,6 +754,14 @@ function playSfx(name) {
       noise(0.05, 0.9, { filter: 'highpass', freq: 4000, to: 9000, gain: 0.14, attack: 0.01 });
       for (let i = 0; i < 16; i++) tone(2200 + Math.random() * 4200, 0.1 + Math.random() * 1.1, 0.06 + Math.random() * 0.12, { type: 'sine', gain: 0.04 + Math.random() * 0.05 });
       break;
+    case 'seal':     // sigillo che si apre, catene che sferragliano, lucchetto che si chiude
+      tone(220, 0, 0.6, { type: 'sine', to: 330, gain: 0.08, attack: 0.15 }); tone(331, 0.05, 0.55, { type: 'sine', to: 495, gain: 0.05, attack: 0.15 });
+      for (let i = 0; i < 9; i++) noise(0.2 + i * 0.045 + Math.random() * 0.015, 0.035, { freq: 3800 + Math.random() * 2600, q: 6, gain: 0.22 });
+      noise(0.64, 0.12, { freq: 900, q: 1.5, gain: 0.35 });
+      tone(90, 0.64, 0.4, { type: 'triangle', to: 45, gain: 0.25 });
+      tone(1568, 0.66, 0.5, { type: 'square', gain: 0.03 }); tone(2093, 0.67, 0.45, { type: 'sine', gain: 0.05 }); tone(2637, 0.68, 0.6, { type: 'sine', gain: 0.03 });
+      for (let i = 0; i < 6; i++) noise(1.6 + i * 0.03, 0.05, { freq: 3000 + i * 600, q: 5, gain: 0.18 });
+      break;
     case 'negate':   // ghiaccio che si forma e si incrina
       noise(0, 0.5, { filter: 'highpass', freq: 3000, to: 7000, gain: 0.12, attack: 0.2 });
       tone(1760, 0.05, 0.6, { type: 'sine', to: 2640, gain: 0.07 }); tone(2349, 0.12, 0.55, { type: 'sine', gain: 0.05 });
