@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v99 — Duella: tributi confermati da soli solo se non c'è scelta
+- La conferma automatica dei tributi (e delle altre scelte sul campo con più carte) scatta solo quando le carte
+  possibili sono esattamente quelle richieste; se ne hai di più (es. 3 mostri per 2 tributi) scegli e premi "Conferma".
+
 ### v98 — Duella: bersagli dell'avversario evidenziati, effetti leggibili nelle scelte, tasto Inverti
 - Quando l'avversario prende come bersaglio una tua carta, o la sceglie per un effetto (distruggere, bandire,
   rimandare in mano…), sulla carta si aggancia un **mirino rosso** con la scritta "BERSAGLIO". Durante una catena
@@ -14,8 +18,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 - Nelle finestre di scelta (es. carte da aggiungere dal Deck alla mano, Cimitero, risposte in catena) **tenendo
   premuto su una miniatura** si apre la carta con il suo effetto; su computer basta il tasto destro. Il tocco
   normale continua a sceglierla.
-- Tributi e scelte sul campo con un numero fisso di carte (es. i 2 tributi di "Blue-Eyes Toon Dragon"): appena hai
-  toccato le carte necessarie la scelta si **conferma da sola**, senza dover premere "Conferma".
+- Tributi e scelte sul campo con un numero fisso di carte (es. i 2 tributi di "Blue-Eyes Toon Dragon"): se le carte
+  possibili sono proprio quelle che servono, appena le hai toccate la scelta si **conferma da sola**; se ce ne sono
+  di più (es. 3 mostri per 2 tributi) resta il tasto "Conferma".
 - Nuovo tasto **⇄ Inverti** tra i due deck nella schermata Duella: scambia il tuo deck con quello dell'avversario.
 - Le due voci precedenti (offline) erano numerate per errore v91 e v92: sono state rinumerate v97.1 e v97.2.
 

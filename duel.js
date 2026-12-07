@@ -1240,8 +1240,9 @@ function onTarget(k) {
     if (D.tsel.size >= req.max) { if (req.max === 1) D.tsel.clear(); else return true; }
     D.tsel.add(i);
   }
-  // numero fisso di carte da scegliere (es. 1 bersaglio, 2 tributi): raggiunto il numero si conferma da solo
-  if (req.min === req.max && D.tsel.size === req.max) {
+  // numero fisso di carte da scegliere: 1 bersaglio si conferma subito; con più carte (es. 2 tributi) si conferma
+  // da solo solo se non c'era altra scelta (le carte possibili sono proprio quelle), altrimenti si preme "Conferma"
+  if (req.min === req.max && D.tsel.size === req.max && (req.max === 1 || req.selects.length === req.max)) {
     if (req.max === 1) { targetDone(); return true; }
     render();
     const myReq = req;
