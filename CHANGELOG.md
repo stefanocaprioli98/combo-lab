@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v108 — Duella: niente sfarfallio del campo, inizio turno con calma, sfondo della Magia Terreno al momento giusto
+- **Campo che spariva per qualche frame**: a ogni aggiornamento il campo veniva ricostruito da zero e le immagini delle
+  carte erano a caricamento "pigro", quindi per un attimo restavano vuote. Ora si aggiorna solo ciò che cambia: le carte
+  rimaste uguali (e le loro immagini) restano al loro posto.
+- **La CPU rispetta le fasi**: non gioca finché non sono finite le fasce Turno › Draw › Standby › Main Phase 1 e le
+  animazioni in corso. Il campo resta com'è durante la Draw e la Standby Phase; le sue mosse arrivano dopo.
+- **Sfondo della Magia Terreno**: compare quando la carta si è risolta e dopo la sua animazione, non più appena viene
+  attivata.
+
 ### v107 — CPU più "moderna", contorno giallo corretto, testo della catena leggibile da telefono
 - **CPU**: gli hand trap (Ash Blossom, Maxx "C", Effect Veiler…) restano in mano per il tuo turno: non li evoca, non
   li copre e non li attiva nel proprio turno.

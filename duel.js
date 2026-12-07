@@ -412,6 +412,14 @@ function step(resumeSt) {
       D.onResume = () => { if (D === myD && !D.over) step(s2); };
       return;
     }
+    // la CPU non gioca finché non sono finite le fasce delle fasi e le animazioni in coda:
+    // prima il campo pulito, poi Turno › Draw › Standby › Main Phase 1, e solo dopo le sue mosse
+    if (isCpu && !D.sim && (D.fx.some(f => f.kind !== 'sound') || fxBusyUntil > performance.now() + 30)) {
+      const s2 = st, myD = D;
+      render();
+      setTimeout(() => { if (D === myD && !D.over) step(s2); }, Math.max(0, fxBusyUntil - performance.now()) + 350);
+      return;
+    }
     if (isCpu && D.cfg.ai === 'hard' && !D.sim) {
       const cands = hardCandidates(req);
       if (cands && cands.length > 1) {
@@ -526,8 +534,8 @@ function onMsg(m) {
       if ((D.chainMax || 0) >= 2 && link) D.fx.push({ kind: 'resolve', n: m.chain_size, code: link.code, key: link.key, mine: link.mine, total: D.chainMax });
       break;
     }
-    case 73: D.fx.push({ kind: 'resolved', n: m.chain_size }); break;
-    case 74: D.chainBy = null; D.chainMax = 0; D.fx.push({ kind: 'chainend' }); break;
+    case 73: D.fx.push({ kind: 'resolved', n: m.chain_size }); (D.solvedDone || (D.solvedDone = new Set())).add(m.chain_size); D.solved = Math.max(D.solved || 0, m.chain_size); break;
+    case 74: D.chainBy = null; D.chainMax = 0; D.solvedDone = null; D.solved = 0; D.fx.push({ kind: 'chainend' }); break;
     case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); D.fx.push({ kind: 'banner', turn: D.turn, mine: m.player === D.me }); break;
     case 41:
       if (D.atkPose || D.fx.some(f => f.kind === 'attack')) D.fx.push({ kind: 'atkcancel' });   // fase finita: niente colpo in sospeso
@@ -1409,7 +1417,7 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   const stat = isMon ? (c.type & T.LINK ? sv(c.attack, c.baseAttack) : `${sv(c.attack, c.baseAttack)}/${sv(c.defense, c.baseDefense)}`) : '';
   const mats = c.overlayCards && c.overlayCards.length ? `<i class="mats">${c.overlayCards.length}</i>` : '';
   return `<div class="${cls.join(' ')}" data-k="${k}">${showFace
-    ? `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>${facedown ? '<span class="back fdflip"></span>' : ''}`
+    ? `<img src="${imgS(c.code)}" alt="" decoding="sync" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>${facedown ? '<span class="back fdflip"></span>' : ''}`
     : '<span class="back"></span>'}${stat ? `<b class="stat">${stat}</b>` : ''}${mats}</div>`;
 }
 
@@ -1422,7 +1430,7 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
   const ext = loc === L.EXTRA ? ' extra' + (opts.act && opts.glow === 'g-sum' ? ' x-ready' : '') : '';   // Extra Deck: viola; scintilla se puoi evocare
   const sparks = ext.includes('x-ready') ? '<span class="x-run"><i></i><i class="b"></i></span><span class="x-sparks">' + Array.from({ length: 10 }, (_, k) => `<i style="--x:${(8 + (k * 37) % 84)}%;--dl:${(k * 0.17).toFixed(2)}s"></i>`).join('') + '</span>' : '';
   return `<button class="dpile${any}${glow}${rem}${ext}" data-pile="${p}|${loc}">${sparks}
-    ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
+    ${top && faceup ? `<img src="${imgS(top.code)}" alt="" decoding="sync" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
     <b>${count}</b><small>${label}</small></button>`;
 }
 
@@ -1532,7 +1540,7 @@ function render() {
   for (const p of [0, 1]) if (!D.lpPend[p] && !lpTw[p]) D.lpDisp[p] = D.lp[p];   // nulla in arrivo: valore esatto
   const lpShow = p => D.lpDisp[p];
   v.querySelector('.duel-status').innerHTML = statusHTML();
-  v.querySelector('.duel-body').innerHTML = `
+  morphHTML(v.querySelector('.duel-body'), `
     <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${lpShow(op) < 2000 ? ' low' : ''}" data-p="${op}">${lpShow(op)}</span><span class="dopphand">${oppHand}</span></div>
     <div class="dfield">${field}</div>
     <div class="dphases">${phasesHTML(r)}${atkTotalHTML()}</div>
@@ -1541,16 +1549,43 @@ function render() {
     <div class="dbar">${bar}</div>
     ${r && D.minimized && D.mode !== 'place' ? `<button class="dresume" data-do="reopen"><span>▲</span> Riprendi la scelta<small>${esc(D.hint || '')}</small></button>` : ''}
     ${wide() ? `<aside class="dside-l">${previewHTML()}</aside>
-    <aside class="dside-r"><h3>Cronologia</h3><div class="dlog live">${D.log.slice(-120).map(l => `<div class="${l.cls}">${esc(l.text)}</div>`).join('')}</div></aside>` : ''}`;
+    <aside class="dside-r"><h3>Cronologia</h3><div class="dlog live">${D.log.slice(-120).map(l => `<div class="${l.cls}">${esc(l.text)}</div>`).join('')}</div></aside>` : ''}`);
   const lg = v.querySelector('.dlog.live');
   if (lg) lg.scrollTop = lg.scrollHeight;
   D.prev = nextPrev;
-  updateFieldArena();
   holdAttackPose();
   playFx();
+  fieldArenaSoon();
   statChanges(v);
   ambient(v);
   pauseUI();
+}
+
+/* aggiorna il DOM al nuovo HTML toccando solo ciò che cambia: le carte rimaste uguali (e le loro immagini già
+   decodificate) restano al loro posto, così il campo non "lampeggia" vuoto per qualche frame a ogni aggiornamento */
+const morphTpl = typeof document === 'undefined' ? null : document.createElement('template');
+function morphHTML(root, html) {
+  morphTpl.innerHTML = html;
+  morphKids(root, morphTpl.content);
+}
+function morphKids(a, b) {
+  const an = [...a.childNodes], bn = [...b.childNodes];
+  for (let i = 0; i < bn.length; i++) {
+    const x = an[i], y = bn[i];
+    if (!x) { a.appendChild(y); continue; }
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName
+      || (x.nodeType === 1 && (x.getAttribute('data-k') !== y.getAttribute('data-k') || (x.nodeName === 'IMG' && x.getAttribute('src') !== y.getAttribute('src'))))) {
+      a.replaceChild(y, x); continue;
+    }
+    if (x.nodeType === 3 || x.nodeType === 8) { if (x.nodeValue !== y.nodeValue) x.nodeValue = y.nodeValue; continue; }
+    // immagine uguale: resta com'è (anche la classe "noimg" messa se non si è caricata)
+    if (x.nodeName === 'IMG') continue;
+    // stessi attributi del nuovo elemento
+    for (const at of [...x.attributes]) if (!y.hasAttribute(at.name)) x.removeAttribute(at.name);
+    for (const at of [...y.attributes]) if (x.getAttribute(at.name) !== at.value) x.setAttribute(at.name, at.value);
+    morphKids(x, y);
+  }
+  for (let i = an.length - 1; i >= bn.length; i--) an[i].remove();
 }
 
 /* ---------- versione per schermi larghi (PC) ---------- */
@@ -3420,6 +3455,18 @@ function fieldArtKind(code) {
   ];
   for (const [k, re] of rules) if (re.test(txt)) return k;
   return 'sparkles';
+}
+/* lo sfondo della Magia Terreno arriva quando la carta si è risolta e dopo le animazioni in coda
+   (prima compariva già all'attivazione, mentre la carta era ancora in catena) */
+let fieldArenaT = 0;
+function fieldArenaSoon() {
+  if (!D || !D.cfg.fieldArena) return;
+  if (D.chainMax > 0) for (let n = 1; n <= D.chainMax; n++) {
+    const l = D.chainLinks[n];
+    if (l && l.key.endsWith('|8|5') && !(D.solvedDone && D.solvedDone.has(n))) return;   // in catena: si aspetta
+  }
+  clearTimeout(fieldArenaT);
+  fieldArenaT = setTimeout(updateFieldArena, Math.max(0, fxBusyUntil - performance.now()));
 }
 function updateFieldArena() {
   if (!D || !D.cfg.fieldArena || !D.state) return;
