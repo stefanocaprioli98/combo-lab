@@ -5,6 +5,13 @@
    ============================================================ */
 
 let raf = null, cleanup = null;
+/* campo coperto (finestra a tutto schermo, carta ingrandita, altra scheda dell'app): lo sfondo animato si ferma
+   e riparte da dove era quando il campo torna visibile */
+let arenaPaused = false, parked = null;
+export function setArenaPaused(p) {
+  arenaPaused = !!p;
+  if (!arenaPaused && parked && !raf) { const f = parked; parked = null; raf = requestAnimationFrame(f); }
+}
 
 /* numeri casuali ripetibili: le sagome restano uguali a ogni ridisegno */
 function rng(seed) {
@@ -446,7 +453,7 @@ function ringCache(view) {
 }
 export function stopArena(view) {
   if (raf) cancelAnimationFrame(raf);
-  raf = null;
+  raf = null; parked = null;
   if (cleanup) { cleanup(); cleanup = null; }
   if (view) {
     view.querySelectorAll('.darena').forEach(x => x.remove());
@@ -485,7 +492,7 @@ export function startArena(view, id, meta, still) {
   let shade = null, shadeH = 0, drawn = -1e9;
   const frame = now => {
     if (!view.isConnected) return;
-    if (view.hidden) { raf = requestAnimationFrame(frame); last = now; return; }
+    if (arenaPaused || view.hidden) { parked = frame; raf = null; last = now; return; }
     if (!still && now - drawn < 1000 / ARENA_FPS - 2) { raf = requestAnimationFrame(frame); return; }
     drawn = now;
     if (view.clientWidth !== W || view.clientHeight !== H) resize();
@@ -638,7 +645,7 @@ export function showFieldArt(view, layers, still) {
   const ringAt = ringCache(view);
   const frame = now => {
     if (!view.isConnected) return;
-    if (view.hidden) { raf = requestAnimationFrame(frame); last = now; return; }
+    if (arenaPaused || view.hidden) { parked = frame; raf = null; last = now; return; }
     if (!still && now - drawn < 1000 / ARENA_FPS - 2) { raf = requestAnimationFrame(frame); return; }
     drawn = now;
     if (view.clientWidth !== W || view.clientHeight !== H) resize();

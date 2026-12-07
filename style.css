@@ -2361,3 +2361,9 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
   animation-delay: -1.6s; opacity: .8; }
 @keyframes xRunT { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 #duelView.gfx-low .x-run i { animation: none; }
+
+/* PRESTAZIONI (fase 4): campo coperto = animazioni continue del tavolo in pausa (non si ridisegna niente) */
+html.duel-idle #duelView .duel-body *, html.duel-idle #duelView .duel-body *::before, html.duel-idle #duelView .duel-body *::after,
+html.duel-idle #duelView .topbar *, html.duel-idle #duelView .dambient i, html.duel-idle #duelView .dfieldart,
+html.duel-idle #duelView .dglass, html.duel-idle #duelView .dglass::after, html.duel-idle .dtarget *, html.duel-idle .dchain-n {
+  animation-play-state: paused !important; }

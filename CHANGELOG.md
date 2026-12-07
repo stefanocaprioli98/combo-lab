@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v104 — Duella: prestazioni, fase 4 (niente animazioni quando il campo non si vede)
+- Quando il campo è coperto (finestra di scelta grande come Cimitero, Extra Deck o carte dal Deck, carta ingrandita,
+  effetto letto con il tocco lungo), quando passi a un'altra scheda dell'app o l'app va in background, lo sfondo
+  animato si ferma e le animazioni continue del tavolo (bagliori, particelle, riflessi) vanno in pausa: riprendono da
+  dove erano appena il campo torna visibile.
+- In prova, con il campo coperto il lavoro del processore scende di circa 7 volte; batteria e calore ringraziano.
+
 ### v103 — Duella: prestazioni, fase 2 (la CPU Difficile pensa su una corsia separata)
 - La CPU Difficile, prima di ogni scelta, gioca dei "duelli ombra" per provare le alternative: prima lo faceva sulla
   stessa corsia dell'interfaccia e ogni prova bloccava lo schermo per un attimo (scatti mentre pensava). Ora le prove

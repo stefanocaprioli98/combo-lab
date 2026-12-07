@@ -6,7 +6,7 @@
    ($, esc, openSheet, closeSheet, dismissSheet, toast, icon).
    ============================================================ */
 import createCore, { OcgDuelMode, OcgProcessResult, cardMatchesOpcode } from './engine/index.js';
-import { startArena as arenaStart, stopArena as arenaStop, showFieldArt, shatterFieldArt } from './arena.js';
+import { startArena as arenaStart, stopArena as arenaStop, showFieldArt, shatterFieldArt, setArenaPaused } from './arena.js';
 
 const RAW = 'https://raw.githubusercontent.com/ProjectIgnis';
 const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;
@@ -2454,6 +2454,35 @@ function showResolve(fx) {
   setTimeout(() => d.remove(), 1800);
 }
 /* ---------- particelle di luce che galleggiano sul campo ---------- */
+/* prestazioni (fase 4): quando il campo non si vede (finestra di scelta grande, carta ingrandita, altra scheda
+   dell'app, app in background) le animazioni continue del tavolo e lo sfondo animato si fermano */
+let idleObs = null, idleRaf = 0;
+function fieldCovered() {
+  const v = view(), sh = document.getElementById('sheet');
+  if (!v || v.hidden || document.hidden) return true;
+  if (sh && !sh.hidden && sh.classList.contains('open') && sh.offsetHeight > window.innerHeight * 0.6) return true;
+  return !!document.querySelector('.dzoom, .cpeek');
+}
+function idleCheck() {
+  idleRaf = 0;
+  const c = fieldCovered();
+  document.documentElement.classList.toggle('duel-idle', c);
+  setArenaPaused(c);
+}
+function idleSoon() { if (!idleRaf) idleRaf = requestAnimationFrame(idleCheck); else return; setTimeout(() => { if (idleRaf) { cancelAnimationFrame(idleRaf); idleCheck(); } }, 300); }
+function fxIdleWatch(v) {
+  if (typeof MutationObserver === 'undefined') return;
+  if (!idleObs) {
+    idleObs = new MutationObserver(idleSoon);
+    idleObs.observe(document.body, { childList: true });
+    const sh = document.getElementById('sheet');
+    if (sh) idleObs.observe(sh, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    document.addEventListener('visibilitychange', idleSoon);
+    window.addEventListener('resize', idleSoon);
+  }
+  if (v && !v.dataset.idleWatch) { v.dataset.idleWatch = '1'; idleObs.observe(v, { childList: true, attributes: true, attributeFilter: ['hidden'] }); }
+  idleSoon();
+}
 function ambient(v) {
   const on = GFX !== 'low' && !reduceMotion();
   let a = v.querySelector('.dambient');
@@ -3400,6 +3429,7 @@ function closeDuel() {
 
 async function start(cfg) {
   const v = ensureView();
+  fxIdleWatch(v);
   dismissSheet();
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
   ['home', 'deckView', 'editor'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = true; });
