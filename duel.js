@@ -1653,14 +1653,13 @@ function showNegate(fx) {
   if (el && !el.classList.contains('empty')) freezeCard(el);
   const d = document.createElement('div');
   d.className = 'dneg' + (fx.mine ? ' mine' : '');
-  // effetto "congelamento" come in Master Duel: la carta si copre di ghiaccio e compare NEGATE
+  // effetto "congelamento": la carta si copre di ghiaccio (senza scritte)
   const shards = Array.from({ length: 10 }, (_, i) => {
     const ang = (i / 10) * Math.PI * 2 + Math.random() * 0.4, dist = 90 + Math.random() * 70;
     return `<i style="--sx:${Math.cos(ang) * dist}px;--sy:${Math.sin(ang) * dist}px;--sr:${Math.round(Math.random() * 360)}deg;animation-delay:${0.3 + Math.random() * 0.15}s"></i>`;
   }).join('');
   d.innerHTML = `<div class="dneg-card"><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'">
-      <div class="dneg-frost"></div><i class="fz-shine"></i><div class="dneg-shards">${shards}</div></div>
-    <b class="dneg-word">NEGATE</b><small>${fx.act ? 'Attivazione annullata' : 'Effetto annullato'} · Catena ${fx.n} · ${esc(nameOf(fx.code))}</small>`;
+      <div class="dneg-frost"></div><i class="fz-shine"></i><div class="dneg-shards">${shards}</div></div>`;
   v.appendChild(d);
   // tutta la sequenza NEGATE va più veloce
   d.getAnimations({ subtree: true }).forEach(a => { a.playbackRate = 1.6; });

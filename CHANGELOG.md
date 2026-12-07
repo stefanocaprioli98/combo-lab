@@ -7,6 +7,11 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v100 — Duella: bersagli scelti in verde, negazione senza scritta
+- Quando scegli le carte sul campo (bersagli, tributi, materiali Link…) la carta selezionata diventa **verde con
+  una spunta**; quelle ancora da scegliere restano rosse. Anche il mirino delle carte scelte da te è verde.
+- La negazione di un effetto non mostra più la scritta "NEGATE" né la riga sotto: resta solo la carta che si congela.
+
 ### v99 — Duella: tributi confermati da soli solo se non c'è scelta
 - La conferma automatica dei tributi (e delle altre scelte sul campo con più carte) scatta solo quando le carte
   possibili sono esattamente quelle richieste; se ne hai di più (es. 3 mostri per 2 tributi) scegli e premi "Conferma".

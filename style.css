@@ -1450,8 +1450,13 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
     linear-gradient(rgba(255, 90, 120, .9), rgba(255, 90, 120, .9)) center / 2px 26% no-repeat,
     linear-gradient(90deg, rgba(255, 90, 120, .9), rgba(255, 90, 120, .9)) center / 26% 2px no-repeat;
   animation: dTgtRot 2.4s linear infinite; }
-.dc.tgt.tsel { box-shadow: 0 0 0 3px #ff2d55, 0 0 22px 6px rgba(255, 45, 85, .8); }
-.dc.tgt.tsel::after { background-color: rgba(255, 45, 85, .25); animation: none; }
+/* bersaglio già scelto: diventa verde, con la spunta */
+.dc.tgt.tsel { box-shadow: 0 0 0 3px #2ee86f, 0 0 22px 6px rgba(46, 232, 111, .75); animation: dTgtOk 1.2s ease-in-out infinite; }
+.dc.tgt.tsel::after { border-color: rgba(70, 240, 130, .95); box-shadow: 0 0 10px rgba(46, 232, 111, .9), inset 0 0 8px rgba(46, 232, 111, .6);
+  background: rgba(20, 120, 60, .55) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 62% no-repeat;
+  animation: dTgtPop .25s cubic-bezier(.2, .9, .3, 1.4); transform: translate(-50%, -50%); }
+@keyframes dTgtOk { 50% { box-shadow: 0 0 0 3px #2ee86f, 0 0 28px 9px rgba(46, 232, 111, .9); } }
+@keyframes dTgtPop { from { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
 .dc.tgt.empty::after { display: none; }
 @keyframes dTgt { 50% { box-shadow: 0 0 0 2px #ff4d6d, 0 0 22px 7px rgba(255, 77, 109, .8); } }
 @keyframes dTgtRot { 0% { transform: translate(-50%, -50%) rotate(0) scale(1); } 50% { transform: translate(-50%, -50%) rotate(180deg) scale(.86); } 100% { transform: translate(-50%, -50%) rotate(360deg) scale(1); } }
@@ -2197,7 +2202,7 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 
 /* carta scelta come bersaglio: mirino che si aggancia */
 .dtarget { position: fixed; z-index: 26; pointer-events: none; --tc: #ff3b4e; --tg: rgba(255, 59, 78, .75); }
-.dtarget.mine { --tc: #5cc8ff; --tg: rgba(92, 200, 255, .7); }
+.dtarget.mine { --tc: #2ee86f; --tg: rgba(46, 232, 111, .7); }
 .dtarget i, .dtarget b, .dtarget span { position: absolute; display: block; }
 .dtarget .tg-frame { inset: -3px; border-radius: 7px; border: 2px solid var(--tc); box-shadow: 0 0 12px var(--tg), inset 0 0 14px var(--tg);
   animation: tgFrame .35s ease-out .25s both, tgPulse 1s ease-in-out .6s infinite alternate; }
@@ -2222,7 +2227,7 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 @keyframes tgTag { from { opacity: 0; transform: translate(-50%, 6px); } }
 @keyframes tgOut { to { opacity: 0; transform: scale(.94); } }
 .dc.fx-tgt-opp { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 59, 78, .9)); }
-.dc.fx-tgt-me { filter: brightness(1.1) drop-shadow(0 0 6px rgba(92, 200, 255, .8)); }
+.dc.fx-tgt-me { filter: brightness(1.1) drop-shadow(0 0 6px rgba(46, 232, 111, .8)); }
 
 /* lettura dell'effetto dalle finestre di scelta (tocco lungo) */
 .dzoom.dpeek { position: fixed; z-index: 45; }
