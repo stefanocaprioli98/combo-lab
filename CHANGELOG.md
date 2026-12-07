@@ -7,6 +7,16 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v103 — Duella: prestazioni, fase 2 (la CPU Difficile pensa su una corsia separata)
+- La CPU Difficile, prima di ogni scelta, gioca dei "duelli ombra" per provare le alternative: prima lo faceva sulla
+  stessa corsia dell'interfaccia e ogni prova bloccava lo schermo per un attimo (scatti mentre pensava). Ora le prove
+  girano in un **Web Worker** separato con il suo motore, gli stessi database e gli stessi effetti delle carte:
+  animazioni e tocchi restano fluidi mentre la CPU pensa.
+- In prova (processore rallentato 4 volte) durante un turno della CPU Difficile i blocchi dello schermo sono scesi da
+  34 (4,6 secondi in tutto) a 6 (0,4 secondi).
+- Il Worker funziona anche offline; se per qualche motivo non parte, la CPU pensa come prima sulla pagina.
+- Misurato anche il livello Normale: già senza blocchi, il motore lavora pochissimo.
+
 ### v102 — Duella: prestazioni, fase 1 (grafica più leggera, stesso aspetto)
 - Gli sfondi animati dei campi (e delle Magie Terreno) si ridisegnano 30 volte al secondo invece che a ogni
   fotogramma, a risoluzione un po' più bassa (sono sfondi morbidi) e senza ricalcolare la posizione del tavolo

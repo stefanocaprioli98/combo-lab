@@ -54,6 +54,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - Regole automatiche in base al formato del tuo deck: **Moderne** (Master Rule 5) o **Edison** (2010).
 - **Annulla** per tornare a prima dell'ultima mossa.
 - **Pausa** (⏸) per fermare la CPU durante le sue combo e guardare il campo con calma.
+- La CPU **Difficile** prova le sue alternative in un Web Worker separato: il duello resta fluido mentre pensa.
 - **Offline**: con "✈️ Prepara per giocare offline" si scarica tutto e si può duellare senza internet (es. in aereo).
 - **Qualità grafica** Alta / Media / Bassa: in Alta effetti per ogni tipo di evocazione, striscia con l'illustrazione dei mostri importanti e carte che si spezzano.
 - **Bersagli sul campo**: quando un effetto sceglie carte sul campo le tocchi direttamente sul tavolo (mirino rosso).
