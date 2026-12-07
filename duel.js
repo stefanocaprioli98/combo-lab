@@ -549,7 +549,7 @@ function onMsg(m) {
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
       D.chainBy = m.controller;
-      D.chainLinks[m.chain_size] = { code: m.code, key: keyOf(m.controller, m.location, m.sequence), mine: m.controller === D.me };
+      D.chainLinks[m.chain_size] = { code: m.code, key: keyOf(m.controller, m.location, m.sequence), mine: m.controller === D.me, desc: m.description, n: m.chain_size };
       D.lastLink = D.chainLinks[m.chain_size];
       D.chainMax = Math.max(D.chainMax || 0, m.chain_size);
       if (m.controller !== D.me) D.oppEvent = true;
@@ -2770,11 +2770,105 @@ function onCard(k, srcEl) {
   if (p !== D.me && !c.isPublic && ((c.position & 0xA) || loc === L.HAND || !c.code) && !acts.length)
     return toast('Carta coperta: non puoi vederla');
   const where = LOC_NAME[loc] + (p !== D.me ? ' (avversario)' : '');
-  openZoom(c.code, c, where, acts, srcEl);
+  const link = openLinkFor(k, c.code);
+  openZoom(c.code, c, where + (link ? ` · Catena ${link.n}` : ''), acts, srcEl, link ? link.desc : undefined);
 }
+/* ---------- quale parte del testo si sta attivando ----------
+   Il motore dice quale effetto della carta è stato attivato (descrizione dell'anello della catena: numero della carta
+   + indice della sua stringa). Il testo si divide nei suoi effetti numerati — (1), (2)… oppure ①② — e si sceglie la
+   parte che corrisponde: indice dell'effetto e parole chiave della stringa (es. "Banish", "Special Summon"). */
+const HL_STOP = new Set(['your', 'this', 'that', 'from', 'with', 'card', 'cards', 'effect', 'effects', 'activate', 'opponent', 'monster', 'monsters', 'target', 'then', 'their', 'have', 'when', 'once', 'turn']);
+function effectParts(text) {
+  const re = /\((\d{1,2})\)\s*:|[①-⑳]\s*[:：]?/g;
+  const starts = [];
+  let m;
+  while ((m = re.exec(text))) starts.push(m.index);
+  if (!starts.length) return null;
+  return starts.map((st, i) => ({ s: st, e: i + 1 < starts.length ? starts[i + 1] : text.length }));
+}
+/* testo senza numeri: lo si divide in effetti. Ogni frase con ":" (condizione: azione) apre un effetto; le frasi
+   senza ":" (es. "You can only use each effect … once per turn.") restano attaccate all'effetto prima.
+   Nei mostri Fusione/Synchro/Xyz/Link la prima riga sono i materiali e non è un effetto. */
+function effectGroups(text, isExtra) {
+  const sents = [];
+  const re = /[^.\n]+(?:\.(?!\d)|\n|$)/g;
+  let m, firstLineEnd = text.indexOf('\n');
+  while ((m = re.exec(text))) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    const raw = m[0], lead = raw.length - raw.replace(/^\s+/, '').length, body = raw.trim();
+    if (!body) continue;
+    const st = m.index + lead;
+    if (isExtra && firstLineEnd > 0 && st < firstLineEnd && !/:/.test(body)) continue;    // riga dei materiali
+    sents.push({ s: st, e: st + body.length, colon: /[:;]/.test(body) });
+  }
+  const groups = [];
+  for (const x of sents) {
+    const g = groups[groups.length - 1];
+    if (!g || x.colon) groups.push({ s: x.s, e: x.e, colon: x.colon });
+    else g.e = x.e;
+  }
+  return groups.length ? groups : null;
+}
+function effectHighlight(code, desc) {
+  const ci = info(code);
+  const text = ci ? ci.desc || '' : '';
+  const t = ci ? ci.data.type : 0;
+  const d = BigInt(desc || 0);
+  let n = -1, hint = '';
+  if (d >= 10000n) {
+    const cc = info(Number(d >> 20n));
+    n = Number(d & 0xfffffn);
+    hint = (cc && cc.strs[n]) || '';
+  } else if (d > 0n) hint = (E.sys && E.sys.get(Number(d))) || '';
+  const words = ((hint || '').toLowerCase().match(/[a-z]{4,}/g) || []).filter(w => !HL_STOP.has(w));
+  // le parole chiave contano solo nella parte "azione" (dopo i due punti / il punto e virgola)
+  const kw = seg => { const a = seg.split(/[:;]/).slice(1).join(' ').toLowerCase() || seg.toLowerCase(); let sc = 0; for (const w of words) if (a.includes(w.slice(0, Math.max(4, w.length - 2)))) sc += 1; return sc; };
+  const pick = cands => {
+    if (!cands || !cands.length) return null;
+    let best = -1, bs = 0;
+    cands.forEach((pt, i) => { const sc = kw(text.slice(pt.s, pt.e)) + (i === n ? 3 : 0); if (sc > bs) { bs = sc; best = i; } });
+    if (best < 0 && cands.length === 1) best = 0;
+    if (best < 0 && n < 0 && (t & (T.SPELL | T.TRAP))) best = 0;     // attivazione della Magia/Trappola stessa
+    return best >= 0 ? cands[best] : null;
+  };
+  let range = null;
+  const parts = effectParts(text);
+  if (parts) range = pick(parts);
+  else if (text) {
+    const gs = effectGroups(text, !!(t & (T.FUSION | T.SYNCHRO | T.XYZ | T.LINK)));
+    const st = !!(t & (T.SPELL | T.TRAP));
+    const act = gs && gs.filter((g, i) => g.colon || (st && i === 0));    // Magie/Trappole: la prima parte è l'attivazione della carta
+    range = pick(act && act.length ? act : gs);
+  }
+  return { text, range, hint };
+}
+/* HTML del testo con la parte attivata evidenziata (mark.eff-now) */
+function effectHTML(code, desc) {
+  const br = t => esc(t).replace(/\n/g, '<br>');
+  const ci = info(code);
+  if (desc === undefined || desc === null) return br(ci ? ci.desc || '' : '');
+  const { text, range, hint } = effectHighlight(code, desc);
+  const head = `<span class="eff-hint">⚡ Si sta attivando${hint ? `: <b>${esc(hint)}</b>` : ''}</span>`;
+  if (!range) return head + br(text);
+  return head + br(text.slice(0, range.s)) + `<mark class="eff-now">${br(text.slice(range.s, range.e))}</mark>` + br(text.slice(range.e));
+}
+/* anello della catena ancora aperto per questa carta (per evidenziare l'effetto attivato) */
+function openLinkFor(k, code) {
+  if (D.chainBy === null || D.chainBy === undefined || !D.chainMax) return null;
+  for (let n = D.chainMax; n >= 1; n--) { const l = D.chainLinks[n]; if (l && l.key === k && (!code || l.code === code)) return l; }
+  return null;
+}
+function scrollMark(root) {
+  const mk = root && root.querySelector('mark.eff-now'), box = mk && mk.closest('.dz-info');
+  if (!mk || !box || box.scrollHeight <= box.clientHeight) return;
+  const top = mk.offsetTop - box.offsetTop;
+  // si scorre solo se la parte arancione non si vede già tutta
+  if (top + mk.offsetHeight > box.clientHeight) box.scrollTop = Math.max(0, top - 30);
+}
+
 /* tenendo premuto su una carta di una finestra di scelta (es. carte da aggiungere dal Deck) si legge l'effetto;
    su computer basta il tasto destro */
-function peekCode(code) {
+function peekCode(code, hl) {
   const ci = info(code);
   if (!ci) return;
   document.querySelectorAll('.dpeek').forEach(x => x.remove());
@@ -2787,9 +2881,10 @@ function peekCode(code) {
   const z = document.createElement('div');
   z.className = 'dzoom dpeek';
   z.innerHTML = `<div class="dz-card"><img src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>
-    <div class="dz-info"><h2>${esc(ci.name)}</h2>${stats}<p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p></div>
+    <div class="dz-info"><h2>${esc(ci.name)}</h2>${stats}<p class="desc">${effectHTML(code, hl)}</p></div>
     <div class="dz-hint">Tocca per chiudere</div>`;
   document.body.appendChild(z);
+  scrollMark(z);
   // il dito ancora appoggiato non deve chiuderla subito
   const opened = performance.now();
   z.addEventListener('click', e => {
@@ -2841,7 +2936,7 @@ function closeZoom() {
   z.classList.add('out');
   setTimeout(() => z.remove(), 180);
 }
-function openZoom(code, c, where, acts, srcEl) {
+function openZoom(code, c, where, acts, srcEl, hl) {
   const old = view().querySelector('.dzoom');
   if (old) old.remove();
   const ci = info(code);
@@ -2856,10 +2951,11 @@ function openZoom(code, c, where, acts, srcEl) {
   z.className = 'dzoom';
   z.innerHTML = `<div class="dz-card"><img src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>
     <div class="dz-info"><h2>${esc(ci.name)}</h2>${stats}<div class="dz-where">${esc(where || '')}</div>
-      <p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p></div>
+      <p class="desc">${effectHTML(code, hl)}</p></div>
     ${acts && acts.length ? `<div class="dz-acts">${acts.map((a, i) => `<button class="btn ${a.cat === 'eff' ? 'primary' : a.cat === 'sum' ? 'sum' : ''}" data-a="${i}">${esc(a.label)}</button>`).join('')}</div>` : ''}
     <div class="dz-hint">Tocca fuori dalla carta per chiudere</div>`;
   view().appendChild(z);
+  scrollMark(z);
   z.addEventListener('click', e => {
     const b = e.target.closest('[data-a]');
     if (b) { const r = acts[+b.dataset.a].resp; closeZoom(); return answer(r); }
@@ -2947,11 +3043,17 @@ function askInner(req) {
     return;
   }
   if (t === 16) {
-    openSheet(`<h2>${req.forced ? 'Scegli quale effetto attivare' : 'Vuoi attivare qualcosa in catena?'}</h2>
+    const links = [];
+    if (D.chainBy !== null && D.chainBy !== undefined) for (let n = D.chainMax || 0; n >= 1; n--) if (D.chainLinks[n]) links.push(D.chainLinks[n]);
+    const linksHTML = links.length ? `<div class="dlinks"><small>In catena · tocca per vedere cosa si sta attivando</small>${links.map(l => `
+      <button class="dlink${l.mine ? ' mine' : ''}" data-ln="${l.n}"><i>${l.n}</i><img src="${imgS(l.code)}" alt="" onerror="this.classList.add('noimg')">
+        <span><b>${esc(nameOf(l.code))}</b><small>${l.mine ? 'Tu' : 'Avversario'} · ${esc(effectHighlight(l.code, l.desc).hint || 'effetto')}</small></span><em>Leggi</em></button>`).join('')}</div>` : '';
+    openSheet(`${linksHTML}<h2>${req.forced ? 'Scegli quale effetto attivare' : 'Vuoi attivare qualcosa in catena?'}</h2>
       <div class="dlist">${req.selects.map((c, i) => `<button class="dchain" data-o="${i}" data-code="${c.code}"><img src="${imgS(c.code)}" alt="" onerror="this.classList.add('noimg')">
         <span><b>${esc(nameOf(c.code))}</b><small>${esc(descText(c.description, c.code))}</small></span></button>`).join('')}</div>
       ${req.forced ? '' : '<div class="row-btns"><button class="btn btn-orange" data-no>No, continua</button></div>'}`, { onClose });
     document.querySelectorAll('#sheet [data-o]').forEach(b => { b.onclick = () => answer({ type: 8, index: +b.dataset.o }); });
+    document.querySelectorAll('#sheet [data-ln]').forEach(b => { b.onclick = () => { const l = D.chainLinks[+b.dataset.ln]; if (l) peekCode(l.code, l.desc); }; });
     const no = document.querySelector('#sheet [data-no]');
     if (no) no.onclick = () => answer({ type: 8, index: null });
     return;
@@ -3497,4 +3599,4 @@ export async function prepareOffline(decks, progress) {
 }
 
 // per i test automatici
-export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info, fx: f => { D.fx.push(f); render(); } };
+export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info, effectHighlight, fx: f => { D.fx.push(f); render(); } };

@@ -2367,3 +2367,26 @@ html.duel-idle #duelView .duel-body *, html.duel-idle #duelView .duel-body *::be
 html.duel-idle #duelView .topbar *, html.duel-idle #duelView .dambient i, html.duel-idle #duelView .dfieldart,
 html.duel-idle #duelView .dglass, html.duel-idle #duelView .dglass::after, html.duel-idle .dtarget *, html.duel-idle .dchain-n {
   animation-play-state: paused !important; }
+
+/* effetto che si sta attivando: la parte del testo in arancione */
+mark.eff-now { background: rgba(255, 150, 40, .22); color: #ffb44a; border-radius: 4px; padding: 1px 2px; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  box-shadow: 0 0 0 1px rgba(255, 150, 40, .45); font-weight: 600; }
+.eff-hint { display: block; margin: 0 0 6px; font-size: 12px; color: #ffb44a; }
+.eff-hint b { font-weight: 700; }
+/* anelli già in catena, in cima alla finestra di risposta */
+.dlinks { display: grid; gap: 6px; margin: 0 0 12px; }
+.dlinks > small { color: var(--muted); font-size: 11px; }
+.dlink { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 12px; border: 1px solid rgba(255, 107, 125, .55);
+  background: color-mix(in srgb, #ff6b7d 10%, var(--panel2)); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.dlink.mine { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: color-mix(in srgb, var(--accent) 8%, var(--panel2)); }
+.dlink > i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px;
+  background: #ff6b7d; color: #2a0610; }
+.dlink.mine > i { background: var(--accent); color: #1a1200; }
+.dlink img { flex: none; width: 34px; aspect-ratio: 59 / 86; object-fit: cover; border-radius: 4px; }
+.dlink img.noimg { visibility: hidden; }
+.dlink span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dlink span b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlink span small { font-size: 11px; color: #ffb44a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlink em { flex: none; font-style: normal; font-size: 11px; font-weight: 700; color: #ffb44a; border: 1px solid rgba(255, 150, 40, .5); border-radius: 8px; padding: 3px 8px; }
+/* carta ingrandita o finestra grande aperta: numeri della catena e mirini non finiscono sopra */
+html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }

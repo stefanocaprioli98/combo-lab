@@ -7,6 +7,17 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v105 — Duella: l'effetto che si sta attivando è evidenziato in arancione
+- Durante una catena, toccando la carta attivata (anche mentre decidi se rispondere) il suo testo si apre con la
+  **parte che si sta attivando evidenziata in arancione** e, sopra, "⚡ Si sta attivando: …" con il nome dell'effetto.
+  Utile per gli effetti lunghi: si vede subito se sta cercando, evocando, bandendo dal tuo Cimitero…
+- Nella finestra "Vuoi attivare qualcosa in catena?" in alto ci sono le carte già in catena (numero, carta, chi l'ha
+  attivata e quale effetto): toccandone una si legge il testo con la parte evidenziata.
+- Come si trova la parte giusta: il motore dice quale effetto della carta è stato attivato; il testo viene diviso nei
+  suoi effetti (le frasi "condizione: azione", oppure i numeri (1), (2)…) e si sceglie quello corrispondente, aiutandosi
+  con le parole chiave dell'effetto. Per le Magie e Trappole la prima parte è l'attivazione della carta.
+- Con una carta ingrandita o una finestra grande aperta, i numeri della catena e i mirini non finiscono più sopra.
+
 ### v104 — Duella: prestazioni, fase 4 (niente animazioni quando il campo non si vede)
 - Quando il campo è coperto (finestra di scelta grande come Cimitero, Extra Deck o carte dal Deck, carta ingrandita,
   effetto letto con il tocco lungo), quando passi a un'altra scheda dell'app o l'app va in background, lo sfondo
