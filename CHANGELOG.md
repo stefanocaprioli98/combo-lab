@@ -7,6 +7,19 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v102 — Duella: prestazioni, fase 1 (grafica più leggera, stesso aspetto)
+- Gli sfondi animati dei campi (e delle Magie Terreno) si ridisegnano 30 volte al secondo invece che a ogni
+  fotogramma, a risoluzione un po' più bassa (sono sfondi morbidi) e senza ricalcolare la posizione del tavolo
+  a ogni fotogramma.
+- La barra in alto del duello non è più sfocata (la sfocatura veniva ricalcolata di continuo sopra lo sfondo animato):
+  ora è scura semitrasparente.
+- Bagliori delle carte giocabili, bersagli, zone, fasi, mazzo da cui pescare e tasto pausa: il bagliore è fisso e
+  a "respirare" è un livello di luce che cambia solo trasparenza, lavoro che fa la scheda video.
+- Luce che corre attorno all'Extra Deck rifatta con una rotazione (prima ridisegnava il bordo a ogni fotogramma con
+  due ombre luminose).
+- Riflesso del vetro, numeri della catena, attacco in attesa e particelle d'ambiente alleggeriti allo stesso modo.
+- In prova, a campo fermo, il lavoro del processore è sceso di circa un terzo.
+
 ### v101 — Duella: nuova animazione della negazione (catene e sigillo)
 - Quando un effetto viene annullato, sulla carta sul campo si apre un **cerchio magico**, due **catene** la
   incrociano e un **sigillo con la serratura** si stampa al centro con un'onda d'urto; la carta si spegne (grigia)

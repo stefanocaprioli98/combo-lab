@@ -1295,7 +1295,7 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
   const glow = D && D.drawGo && p === D.me && loc === L.DECK ? ' draw-glow' : '';
   const rem = loc === L.REMOVED ? ' rem' + (p === D.me ? ' mine' : '') : '';   // carte bandite: in orizzontale
   const ext = loc === L.EXTRA ? ' extra' + (opts.act && opts.glow === 'g-sum' ? ' x-ready' : '') : '';   // Extra Deck: viola; scintilla se puoi evocare
-  const sparks = ext.includes('x-ready') ? '<span class="x-sparks">' + Array.from({ length: 10 }, (_, k) => `<i style="--x:${(8 + (k * 37) % 84)}%;--dl:${(k * 0.17).toFixed(2)}s"></i>`).join('') + '</span>' : '';
+  const sparks = ext.includes('x-ready') ? '<span class="x-run"><i></i><i class="b"></i></span><span class="x-sparks">' + Array.from({ length: 10 }, (_, k) => `<i style="--x:${(8 + (k * 37) % 84)}%;--dl:${(k * 0.17).toFixed(2)}s"></i>`).join('') + '</span>' : '';
   return `<button class="dpile${any}${glow}${rem}${ext}" data-pile="${p}|${loc}">${sparks}
     ${top && faceup ? `<img src="${imgS(top.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
     <b>${count}</b><small>${label}</small></button>`;

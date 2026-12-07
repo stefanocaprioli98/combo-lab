@@ -428,6 +428,22 @@ const SCENES = {
   }
 };
 
+/* prestazioni: gli sfondi animati si ridisegnano al massimo 30 volte al secondo (bastano per particelle lente),
+   a risoluzione ridotta (al massimo 1,5x: lo sfondo è morbido) e senza leggere la posizione del tavolo a ogni fotogramma */
+const ARENA_FPS = 30, ARENA_DPR = 1.5;
+const arenaDpr = () => Math.min(ARENA_DPR, window.devicePixelRatio || 1);
+function ringCache(view) {
+  let at = -1e9, val = null;
+  return now => {
+    if (now - at > 1000) {
+      at = now;
+      const f = view.querySelector('.dfield');
+      if (!f) val = null;
+      else { const a = f.getBoundingClientRect(), b = view.getBoundingClientRect(); val = { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, r: Math.min(a.width, a.height) * 0.36 }; }
+    }
+    return val;
+  };
+}
 export function stopArena(view) {
   if (raf) cancelAnimationFrame(raf);
   raf = null;
@@ -455,7 +471,7 @@ export function startArena(view, id, meta, still) {
   const bgc = document.createElement('canvas'), bctx = bgc.getContext('2d');
   let W = 0, H = 0, dpr = 1, state = null;
   const resize = () => {
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = arenaDpr();
     W = view.clientWidth; H = view.clientHeight;
     if (!W || !H) return;
     cv.width = bgc.width = W * dpr; cv.height = bgc.height = H * dpr;
@@ -465,15 +481,13 @@ export function startArena(view, id, meta, still) {
   };
   resize();
   let last = performance.now();
-  const ringAt = () => {
-    const f = view.querySelector('.dfield');
-    if (!f) return null;
-    const a = f.getBoundingClientRect(), b = view.getBoundingClientRect();
-    return { x: a.left - b.left + a.width / 2, y: a.top - b.top + a.height / 2, r: Math.min(a.width, a.height) * 0.36 };
-  };
+  const ringAt = ringCache(view);
+  let shade = null, shadeH = 0, drawn = -1e9;
   const frame = now => {
     if (!view.isConnected) return;
     if (view.hidden) { raf = requestAnimationFrame(frame); last = now; return; }
+    if (!still && now - drawn < 1000 / ARENA_FPS - 2) { raf = requestAnimationFrame(frame); return; }
+    drawn = now;
     if (view.clientWidth !== W || view.clientHeight !== H) resize();
     if (!state) { raf = requestAnimationFrame(frame); return; }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -482,11 +496,10 @@ export function startArena(view, id, meta, still) {
     ctx.drawImage(bgc, 0, 0, W, H);
     scene.frame(ctx, W, H, t, dt, state, now);
     // ombra in basso, dietro la mano, per leggere bene carte e scritte
-    const sh = ctx.createLinearGradient(0, H * 0.6, 0, H);
-    sh.addColorStop(0, 'rgba(0, 0, 0, 0)'); sh.addColorStop(1, 'rgba(0, 0, 0, .5)');
-    ctx.fillStyle = sh; ctx.fillRect(0, H * 0.6, W, H * 0.4);
+    if (!shade || shadeH !== H) { shade = ctx.createLinearGradient(0, H * 0.6, 0, H); shade.addColorStop(0, 'rgba(0, 0, 0, 0)'); shade.addColorStop(1, 'rgba(0, 0, 0, .5)'); shadeH = H; }
+    ctx.fillStyle = shade; ctx.fillRect(0, H * 0.6, W, H * 0.4);
     // cerchio luminoso sotto il tavolo, come sui tappetini da gioco
-    const ring = ringAt();
+    const ring = ringAt(now);
     if (ring) {
       const a = 0.16 + 0.06 * Math.sin(t * 1.2);
       ctx.save();
@@ -563,7 +576,7 @@ export function showFieldArt(view, layers, still) {
     }
   };
   const resize = () => {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = arenaDpr();
     W = view.clientWidth; H = view.clientHeight;
     cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const S of sets) {
@@ -621,10 +634,13 @@ export function showFieldArt(view, layers, still) {
     }
     ctx.globalAlpha = 1;
   };
-  let last = performance.now();
+  let last = performance.now(), drawn = -1e9, shade = null, shadeH = 0;
+  const ringAt = ringCache(view);
   const frame = now => {
     if (!view.isConnected) return;
     if (view.hidden) { raf = requestAnimationFrame(frame); last = now; return; }
+    if (!still && now - drawn < 1000 / ARENA_FPS - 2) { raf = requestAnimationFrame(frame); return; }
+    drawn = now;
     if (view.clientWidth !== W || view.clientHeight !== H) resize();
     const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
     ctx.clearRect(0, 0, W, H);
@@ -677,13 +693,11 @@ export function showFieldArt(view, layers, still) {
       }
     }
     if (seam) drawSeam(t, dt);
-    const sh = ctx.createLinearGradient(0, H * 0.6, 0, H);
-    sh.addColorStop(0, 'rgba(0, 0, 0, 0)'); sh.addColorStop(1, 'rgba(0, 0, 0, .5)');
-    ctx.fillStyle = sh; ctx.fillRect(0, H * 0.6, W, H * 0.4);
-    const f = view.querySelector('.dfield');
-    if (f) {
-      const a = f.getBoundingClientRect(), b = view.getBoundingClientRect();
-      const x = a.left - b.left + a.width / 2, y = a.top - b.top + a.height / 2, r = Math.min(a.width, a.height) * 0.36;
+    if (!shade || shadeH !== H) { shade = ctx.createLinearGradient(0, H * 0.6, 0, H); shade.addColorStop(0, 'rgba(0, 0, 0, 0)'); shade.addColorStop(1, 'rgba(0, 0, 0, .5)'); shadeH = H; }
+    ctx.fillStyle = shade; ctx.fillRect(0, H * 0.6, W, H * 0.4);
+    const rg = ringAt(now);
+    if (rg) {
+      const { x, y, r } = rg;
       const al = 0.18 + 0.06 * Math.sin(t * 1.2);
       // con due Magie Terreno il cerchio è metà di un colore e metà dell'altro
       sets.forEach(S => {

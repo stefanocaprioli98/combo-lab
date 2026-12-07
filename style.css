@@ -2291,3 +2291,73 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .dseal.break .sl-lock { animation: slLockOut .4s ease-in forwards; }
 @keyframes slLockOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.5); filter: brightness(2) blur(2px); } }
 .dseal.lite .sl-circle, .dseal.lite .sl-chain { filter: none; }
+
+/* =====================================================================
+   PRESTAZIONI (fase 1): le animazioni continue usano solo trasformazioni e opacità,
+   che l'iPhone fa con la scheda video senza ridisegnare la pagina.
+   I bagliori restano fermi; a "respirare" è un livello sopra la carta che cambia solo opacità.
+   ===================================================================== */
+/* barre sfocate: la sfocatura dietro veniva ricalcolata a ogni fotogramma dello sfondo animato */
+#duelView#duelView .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; background: color-mix(in srgb, var(--panel) 94%, transparent); }
+#duelView#duelView.arena .topbar { background: rgba(8, 6, 12, .72); }
+#duelView.arena .dside-l, #duelView.arena .dside-r { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(6, 5, 10, .78); }
+
+/* carte giocabili e illuminate: bagliore fisso + luce interna che pulsa (solo opacità) */
+#duelView#duelView .dc.act { animation: none; box-shadow: 0 0 0 2px var(--accent), 0 0 14px 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+#duelView#duelView .dc.g-eff, #duelView#duelView .dc.g-sum, #duelView#duelView .dc.g-atk, #duelView#duelView .dpile.g-eff, #duelView#duelView .dpile.g-sum, #duelView#duelView .dpile.g-atk { animation: none; box-shadow: 0 0 0 2px var(--glow), 0 0 16px 3px color-mix(in srgb, var(--glow) 65%, transparent); }
+.dc.act.enter, .dc.enter.g-eff, .dc.enter.g-sum, .dc.enter.g-atk { animation: dEnter .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+.dhand .dc.enter.g-eff, .dhand .dc.enter.g-sum { animation-name: dDraw; }
+.dc.act::before, .dc.g-eff::before, .dc.g-sum::before, .dc.g-atk::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--glow, var(--accent)), inset 0 0 16px 3px color-mix(in srgb, var(--glow, var(--accent)) 75%, transparent);
+  opacity: 0; animation: gpuBreath 1.6s ease-in-out infinite alternate; will-change: opacity; }
+@keyframes gpuBreath { from { opacity: 0; } to { opacity: 1; } }
+#duelView.gfx-low .dc.act::before, #duelView.gfx-low .dc.g-eff::before, #duelView.gfx-low .dc.g-sum::before, #duelView.gfx-low .dc.g-atk::before { animation: none; opacity: .6; }
+
+/* bersagli sul campo: rosso fisso, la luce interna pulsa; scelto = verde */
+#duelView#duelView .dc.tgt { animation: none; box-shadow: 0 0 0 2px #ff4d6d, 0 0 16px 4px rgba(255, 77, 109, .65); }
+.dc.tgt::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 2px #ff4d6d, inset 0 0 18px 4px rgba(255, 77, 109, .7); opacity: 0; animation: gpuBreath 1.1s ease-in-out infinite alternate; will-change: opacity; }
+#duelView#duelView .dc.tgt.tsel { animation: none; box-shadow: 0 0 0 3px #2ee86f, 0 0 22px 6px rgba(46, 232, 111, .75); }
+.dc.tgt.tsel::before { box-shadow: inset 0 0 0 2px #2ee86f, inset 0 0 18px 4px rgba(46, 232, 111, .7); animation-duration: 1.2s; }
+.dc.tgt::after { will-change: transform; }
+
+/* zone dove posizionare una carta: lo sfondo non si ridisegna, pulsa un livello */
+.dc.place { animation: none; background: color-mix(in srgb, var(--accent2) 22%, transparent); }
+.dc.place::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: color-mix(in srgb, var(--accent2) 30%, transparent);
+  opacity: 0; animation: gpuBreath 1s ease-in-out infinite alternate; will-change: opacity; }
+
+/* fasi disponibili, mazzo da cui pescare, pausa attiva */
+.ph.can { animation: none; box-shadow: 0 0 10px rgba(143, 220, 255, .55); }
+#duelView#duelView .dpile.draw-glow { animation: dDeckBob 1.1s ease-in-out infinite; box-shadow: 0 0 0 3px var(--accent), 0 0 20px 6px color-mix(in srgb, var(--accent) 60%, transparent); will-change: transform; }
+@keyframes dDeckBob { 50% { transform: scale(1.06); } }
+.pause-btn.on { animation: dPauseOp 1.6s ease-in-out infinite; }
+@keyframes dPauseOp { 50% { opacity: .7; } }
+
+/* mirino del bersaglio e attacco in attesa: pulsano con l'opacità */
+.dtarget .tg-frame { animation: tgFrame .35s ease-out .25s both, tgPulseOp 1s ease-in-out .6s infinite alternate; }
+@keyframes tgPulseOp { to { opacity: .65; } }
+.datk-aim.hold { animation: dAimHoldOp .7s ease-in-out infinite alternate; }
+@keyframes dAimHoldOp { to { opacity: .55; } }
+.dchain-n.now { animation: dcnNowT .5s ease-in-out infinite alternate; }
+@keyframes dcnNowT { from { transform: scale(1.15); } to { transform: scale(1.45); } }
+
+/* riflesso del vetro: si sposta con transform invece di "left" */
+.dglass::after { left: 0; animation: dGlassSweepT 7s ease-in-out 1.2s infinite; transform: translateX(-150%) skewX(-12deg); will-change: transform; }
+@keyframes dGlassSweepT { 0% { transform: translateX(-150%) skewX(-12deg); } 35%, 100% { transform: translateX(330%) skewX(-12deg); } }
+
+/* particelle d'ambiente: il bagliore è già nel gradiente, niente ombra da ridisegnare */
+.dambient i { box-shadow: none; will-change: transform, opacity; }
+
+/* Extra Deck evocabile: la luce che corre è un disco a gradiente che ruota (transform) dentro una cornice */
+#duelView#duelView .dfield .dpile.extra.x-ready { box-shadow: 0 0 0 1px #9d6bff, 0 0 14px 4px rgba(130, 90, 255, .6), 0 0 26px 8px rgba(80, 140, 255, .3), inset 0 0 14px rgba(170, 120, 255, .45); }
+.dpile.extra.x-ready::before, .dpile.extra.x-ready::after { content: none; animation: none; }
+.x-run { position: absolute; inset: -4px; z-index: 2; border-radius: 9px; overflow: hidden; pointer-events: none; padding: 4px;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.x-run i { position: absolute; left: 50%; top: 50%; width: 260%; aspect-ratio: 1; margin-left: -130%; margin-top: -130%; display: block;
+  background: conic-gradient(transparent 0deg, transparent 200deg, rgba(110, 160, 255, .35) 250deg, #8cc4ff 300deg, #d4b4ff 335deg, #fff 352deg, transparent 360deg);
+  animation: xRunT 3.2s linear infinite; will-change: transform; }
+.x-run i.b { background: conic-gradient(transparent 0deg, transparent 280deg, rgba(201, 164, 255, .75) 340deg, #fff 356deg, transparent 360deg);
+  animation-delay: -1.6s; opacity: .8; }
+@keyframes xRunT { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+#duelView.gfx-low .x-run i { animation: none; }
