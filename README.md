@@ -57,6 +57,9 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Offline**: con "✈️ Prepara per giocare offline" si scarica tutto e si può duellare senza internet (es. in aereo).
 - **Qualità grafica** Alta / Media / Bassa: in Alta effetti per ogni tipo di evocazione, striscia con l'illustrazione dei mostri importanti e carte che si spezzano.
 - **Bersagli sul campo**: quando un effetto sceglie carte sul campo le tocchi direttamente sul tavolo (mirino rosso).
+- **Bersagli dell'avversario**: le carte che l'avversario prende di mira o sceglie con un effetto si illuminano con un mirino rosso "BERSAGLIO".
+- **Leggi l'effetto** tenendo premuto su una miniatura nelle finestre di scelta (es. carte da aggiungere dal Deck); su computer col tasto destro.
+- Tasto **⇄ Inverti** per scambiare il tuo deck con quello dell'avversario.
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario (restano salvate per ogni deck; 🧹 Pulisci le toglie in un colpo).
 - **Modalità Sperimentale**: Life Points iniziali, mano (fino a 10), mostri, Magie/Trappole, Magia Terreno e Cimitero già pronti per te e per l'avversario.
 - **Versioni pre-errata**: per 67 carte (Sangan, Witch of the Black Forest, Brionac…) scegli nel deck se nel duello usare l'effetto attuale o quello originale.

@@ -5,15 +5,29 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 7 dicembre 2026
+
+### v98 — Duella: bersagli dell'avversario evidenziati, effetti leggibili nelle scelte, tasto Inverti
+- Quando l'avversario prende come bersaglio una tua carta, o la sceglie per un effetto (distruggere, bandire,
+  rimandare in mano…), sulla carta si aggancia un **mirino rosso** con la scritta "BERSAGLIO". Durante una catena
+  il segno resta sulla carta finché quell'anello non si è risolto. Le carte scelte da te hanno un mirino blu, più breve.
+- Nelle finestre di scelta (es. carte da aggiungere dal Deck alla mano, Cimitero, risposte in catena) **tenendo
+  premuto su una miniatura** si apre la carta con il suo effetto; su computer basta il tasto destro. Il tocco
+  normale continua a sceglierla.
+- Tributi e scelte sul campo con un numero fisso di carte (es. i 2 tributi di "Blue-Eyes Toon Dragon"): appena hai
+  toccato le carte necessarie la scelta si **conferma da sola**, senza dover premere "Conferma".
+- Nuovo tasto **⇄ Inverti** tra i due deck nella schermata Duella: scambia il tuo deck con quello dell'avversario.
+- Le due voci precedenti (offline) erano numerate per errore v91 e v92: sono state rinumerate v97.1 e v97.2.
+
 ## 3 dicembre 2026
 
-### v92 — Duella: tasto per rimuovere i dati offline
+### v97.2 — Duella: tasto per rimuovere i dati offline
 - Accanto a "Prepara per giocare offline", quando i dati sono stati scaricati, c'è il tasto **🗑 Rimuovi**: dopo
   una conferma cancella il database e gli effetti delle carte del simulatore e le immagini grandi e le illustrazioni
   scaricate per il duello. Deck, combo e miniature delle carte non vengono toccati; il prossimo duello online
   riscarica solo quello che serve.
 
-### v91 — Duella: si può giocare offline
+### v97.1 — Duella: si può giocare offline
 - Nuovo tasto **✈️ Prepara per giocare offline** nella scheda Duella: scarica una volta tutto quello che serve
   (motore, database delle carte, effetti di tutte le carte dei tuoi deck e di quelle che i loro effetti richiamano,
   immagini piccole, grandi e illustrazioni) e lo tiene sul dispositivo. Sotto il tasto è indicato da quando è pronto,

@@ -567,6 +567,18 @@ function onMsg(m) {
         tkey: m.target ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null, attacker: m.card.controller,
         lethal: predictLethal(m) });
       break;
+    case 83: { // BECOME_TARGET: carte prese come bersaglio o scelte da un effetto (distruggere, bandire…)
+      if (D.sim) break;
+      const by = D.lastReq ? D.lastReq.player : D.tp;
+      for (const c of m.cards || []) {
+        const el = locEl(c);
+        if (!el) continue;
+        const loc = c.location & 0x3ff;
+        D.fx.push({ kind: 'target', key: loc === L.MZONE || loc === L.SZONE ? keyOf(c.controller, loc, c.sequence) : null,
+          rect: cardRect(el), mine: by === D.me, hold: D.chainBy !== null && D.chainBy !== undefined, link: D.chainMax || 0, code: c.code });
+      }
+      break;
+    }
     case 113: D.fx.push({ kind: 'strike' }); break;          // DAMAGE_STEP_START: l'attacco va a segno
     case 112: D.fx.push({ kind: 'atkcancel' }); break;       // ATTACK_DISABLED: attacco annullato
     case 31: // CONFIRM_CARDS: carte rivelate
@@ -1228,8 +1240,14 @@ function onTarget(k) {
     if (D.tsel.size >= req.max) { if (req.max === 1) D.tsel.clear(); else return true; }
     D.tsel.add(i);
   }
-  // una sola carta da scegliere: si conferma subito
-  if (req.min === req.max && D.tsel.size === req.max && req.max === 1) { targetDone(); return true; }
+  // numero fisso di carte da scegliere (es. 1 bersaglio, 2 tributi): raggiunto il numero si conferma da solo
+  if (req.min === req.max && D.tsel.size === req.max) {
+    if (req.max === 1) { targetDone(); return true; }
+    render();
+    const myReq = req;
+    setTimeout(() => { if (D && D.req === myReq && D.mode === 'target' && D.tsel.size === myReq.max) targetDone(); }, 380);
+    return true;
+  }
   render();
   return true;
 }
@@ -1540,6 +1558,7 @@ function playFx() {
       cur += atkImpactAt(fx.lethal); battle = true; battleMark = cur;
     }
     else if (fx.kind === 'atkcancel') cur += 300;
+    else if (fx.kind === 'target') { const nx = list[list.indexOf(fx) + 1]; cur += nx && nx.kind === 'target' ? 160 : fx.mine ? 380 : 1000; }
     else if (fx.kind === 'flip') { if (GFX !== 'low') { flipCover(fx, delay); cur += 620; } else cur += 60; }
     // il danno resta visibile prima della mossa successiva (dopo una battaglia più a lungo)
     // dopo il danno di una battaglia si lascia leggere il numero (e scendere i LP) prima di qualsiasi altra cosa
@@ -1551,8 +1570,9 @@ function playFx() {
       if (fx.kind === 'banner') return showBanner(fx);
       if (fx.kind === 'negate') return showNegate(fx);
       if (fx.kind === 'resolve') return showResolve(fx);
-      if (fx.kind === 'resolved') return dropChainBadge(fx.n);
+      if (fx.kind === 'resolved') { clearTargetMarks(fx.n); return dropChainBadge(fx.n); }
       if (fx.kind === 'chainend') return clearChainBadges();
+      if (fx.kind === 'target') return showTarget(fx);
       if (fx.kind !== 'strike' && fx.kind !== 'atkcancel') sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
       if (fx.kind === 'move') return fx.dissolve ? dissolveCard(fx) : fx.burn ? burnCard(fx) : fly(fx);
       if (fx.kind === 'flip') return flipCard(fx);
@@ -2269,7 +2289,33 @@ function dropChainBadge(n) {
   b.classList.add('done'); setTimeout(() => b.remove(), 450);
   delete D.chainBadges[n];
 }
+/* carta scelta come bersaglio: mirino che si stringe sulla carta (rosso se l'ha scelta l'avversario);
+   durante una catena il segno resta sulla carta finché la catena non si è risolta */
+function showTarget(fx) {
+  const v = view();
+  const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
+  const r = el && !el.classList.contains('empty') ? el.getBoundingClientRect() : fx.rect;
+  if (!r || !r.width) return;
+  if (el) pulse(el, fx.mine ? 'fx-tgt-me' : 'fx-tgt-opp', fx.mine ? 700 : 1400);
+  sfx(fx.mine ? 'tap' : 'lock');
+  const t = document.createElement('div');
+  t.className = 'dtarget ' + (fx.mine ? 'mine' : 'opp') + (reduceMotion() || GFX === 'low' ? ' still' : '');
+  Object.assign(t.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  t.innerHTML = '<i class="tg-frame"></i><i class="tg-ring"></i><b class="tg-c a"></b><b class="tg-c b"></b><b class="tg-c c"></b><b class="tg-c d"></b>'
+    + (fx.mine ? '' : '<span class="tg-tag">BERSAGLIO</span>');
+  document.body.appendChild(t);
+  const drop = () => { if (!t.isConnected) return; t.classList.add('out'); setTimeout(() => t.remove(), 350); };
+  if (fx.hold && !fx.mine) { D.targetMarks = D.targetMarks || []; D.targetMarks.push({ n: fx.link, drop }); setTimeout(drop, 20000); }
+  else setTimeout(drop, fx.mine ? 900 : 1900);
+}
+function clearTargetMarks(n) {
+  if (!D || !D.targetMarks) return;
+  const l = D.targetMarks.filter(t => n === undefined || t.n >= n);
+  D.targetMarks = D.targetMarks.filter(t => !l.includes(t));
+  l.forEach(t => t.drop());
+}
 function clearChainBadges() {
+  clearTargetMarks();
   for (const n of Object.keys(D.chainBadges || {})) dropChainBadge(n);
   document.querySelectorAll('.dresolve').forEach(x => x.remove());
 }
@@ -2579,6 +2625,67 @@ function onCard(k, srcEl) {
   const where = LOC_NAME[loc] + (p !== D.me ? ' (avversario)' : '');
   openZoom(c.code, c, where, acts, srcEl);
 }
+/* tenendo premuto su una carta di una finestra di scelta (es. carte da aggiungere dal Deck) si legge l'effetto;
+   su computer basta il tasto destro */
+function peekCode(code) {
+  const ci = info(code);
+  if (!ci) return;
+  document.querySelectorAll('.dpeek').forEach(x => x.remove());
+  const t = ci.data.type;
+  let stats = '';
+  if (t & T.MONSTER) {
+    const lvl = t & T.LINK ? `LINK-${ci.data.level}` : t & T.XYZ ? `Rango ${ci.data.level}` : `Livello ${ci.data.level}`;
+    stats = `<div class="dstats">${lvl} · ATK ${ci.data.attack < 0 ? '?' : ci.data.attack}${t & T.LINK ? '' : ` / DEF ${ci.data.defense < 0 ? '?' : ci.data.defense}`}</div>`;
+  }
+  const z = document.createElement('div');
+  z.className = 'dzoom dpeek';
+  z.innerHTML = `<div class="dz-card"><img src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>
+    <div class="dz-info"><h2>${esc(ci.name)}</h2>${stats}<p class="desc">${esc(ci.desc).replace(/\n/g, '<br>')}</p></div>
+    <div class="dz-hint">Tocca per chiudere</div>`;
+  document.body.appendChild(z);
+  // il dito ancora appoggiato non deve chiuderla subito
+  const opened = performance.now();
+  z.addEventListener('click', e => {
+    if (performance.now() - opened < 350) return;
+    if (e.target.closest('.dz-info') && e.target.closest('.dz-info').scrollHeight > e.target.closest('.dz-info').clientHeight) return;
+    z.classList.add('out'); setTimeout(() => z.remove(), 180);
+  });
+}
+(function sheetPeek() {
+  const sh = typeof document !== 'undefined' && document.getElementById('sheet');
+  if (!sh) return;
+  let timer = null, fired = false, xy = null;
+  const html = document.documentElement;
+  const release = () => { clearTimeout(timer); xy = null; setTimeout(() => html.classList.remove('no-select'), 700); };
+  sh.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-code]');
+    if (!b || e.button > 0 || !D) return;
+    fired = false; xy = [e.clientX, e.clientY];
+    html.classList.add('no-select');
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      fired = true;
+      try { const sl = window.getSelection(); if (sl) sl.removeAllRanges(); } catch { /* niente */ }
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch { /* niente */ } }
+      peekCode(+b.dataset.code);
+    }, 450);
+  });
+  sh.addEventListener('pointermove', e => {
+    if (xy && Math.hypot(e.clientX - xy[0], e.clientY - xy[1]) > 10) { clearTimeout(timer); xy = null; }
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => sh.addEventListener(ev, release));
+  sh.addEventListener('scroll', () => clearTimeout(timer), { passive: true, capture: true });
+  // dopo il tocco lungo il rilascio non deve anche scegliere la carta
+  sh.addEventListener('click', e => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  sh.addEventListener('contextmenu', e => {
+    const b = e.target.closest('[data-code]');
+    if (!b || !D) return;
+    e.preventDefault();
+    clearTimeout(timer);
+    if (!fired) peekCode(+b.dataset.code);
+    fired = false;
+  });
+})();
 /* carta ingrandita al centro dello schermo, con il campo sfocato dietro */
 function closeZoom() {
   const v = view();
@@ -2633,7 +2740,7 @@ function onPile(pk) {
   const title = `${{ [L.GRAVE]: 'Cimitero', [L.REMOVED]: 'Carte bandite', [L.EXTRA]: 'Extra Deck' }[loc]}${p !== D.me ? ' (avversario)' : ''}`;
   openSheet(`<h2>${title}</h2>${list.length ? `<div class="dgrid">${list.map((c, i) => {
     const k = keyOf(p, loc, i);
-    return `<button class="dtile${acts.has(k) ? ' act' : ''}" data-k="${k}"><img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span>${esc(nameOf(c.code))}</span></button>`;
+    return `<button class="dtile${acts.has(k) ? ' act' : ''}" data-k="${k}" data-code="${c.code}"><img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span>${esc(nameOf(c.code))}</span></button>`;
   }).reverse().join('')}</div>` : '<p class="muted">Vuoto.</p>'}`, { tall: true });
   document.querySelectorAll('#sheet .dtile').forEach(b => { b.onclick = () => { dismissSheet(); setTimeout(() => onCard(b.dataset.k), 240); }; });
 }
@@ -2694,7 +2801,7 @@ function askInner(req) {
   }
   if (t === 16) {
     openSheet(`<h2>${req.forced ? 'Scegli quale effetto attivare' : 'Vuoi attivare qualcosa in catena?'}</h2>
-      <div class="dlist">${req.selects.map((c, i) => `<button class="dchain" data-o="${i}"><img src="${imgS(c.code)}" alt="" onerror="this.classList.add('noimg')">
+      <div class="dlist">${req.selects.map((c, i) => `<button class="dchain" data-o="${i}" data-code="${c.code}"><img src="${imgS(c.code)}" alt="" onerror="this.classList.add('noimg')">
         <span><b>${esc(nameOf(c.code))}</b><small>${esc(descText(c.description, c.code))}</small></span></button>`).join('')}</div>
       ${req.forced ? '' : '<div class="row-btns"><button class="btn btn-orange" data-no>No, continua</button></div>'}`, { onClose });
     document.querySelectorAll('#sheet [data-o]').forEach(b => { b.onclick = () => answer({ type: 8, index: +b.dataset.o }); });
@@ -2723,7 +2830,7 @@ function tileHTML(c, i, on) {
   const facedown = c.controller !== D.me && ((c.position & 0xA) || [L.DECK, L.HAND, L.EXTRA].includes(c.location));
   const where = (LOC_NAME[c.location] || '') + (c.controller !== D.me ? ' · avv.' : '');
   const extra = c.amount !== undefined && c.amount > 0 ? ` · ${c.amount & 0xffff}${c.amount >>> 16 ? '/' + (c.amount >>> 16) : ''}` : '';
-  return `<button class="dtile${on ? ' on' : ''}" data-i="${i}">${facedown || !c.code ? '<span class="back"></span>' : `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">`}
+  return `<button class="dtile${on ? ' on' : ''}" data-i="${i}"${facedown || !c.code ? '' : ` data-code="${c.code}"`}>${facedown || !c.code ? '<span class="back"></span>' : `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">`}
     <span>${esc(facedown || !c.code ? 'Carta coperta' : nameOf(c.code))}</span><small>${esc(where + extra)}</small></button>`;
 }
 

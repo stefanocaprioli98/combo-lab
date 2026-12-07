@@ -2181,3 +2181,49 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .offline-row { display: flex; gap: 8px; margin-top: 10px; }
 .offline-row .offline-btn { flex: 1; margin-top: 0; }
 .offline-del { flex: none; color: #ff8a8a; }
+
+/* tasto Inverti tra i due deck */
+.vs-mid { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.vs-swap { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 8px 5px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel2); color: var(--text); font: inherit; font-size: 10px; font-weight: 700; cursor: pointer; }
+.vs-swap svg { width: 20px; height: 20px; color: var(--accent); }
+.vs-swap:active { transform: scale(.92); }
+.vs-wrap.swapped .deck-pick.mine { animation: dSwapL .42s cubic-bezier(.2, .9, .3, 1.1); }
+.vs-wrap.swapped .deck-pick.opp { animation: dSwapR .42s cubic-bezier(.2, .9, .3, 1.1); }
+.vs-wrap.swapped .vs-swap svg { animation: dSwapSpin .42s ease-out; }
+@keyframes dSwapL { from { transform: translateX(40%) scale(.92); opacity: .4; } }
+@keyframes dSwapR { from { transform: translateX(-40%) scale(.92); opacity: .4; } }
+@keyframes dSwapSpin { from { transform: rotate(-180deg); } }
+
+/* carta scelta come bersaglio: mirino che si aggancia */
+.dtarget { position: fixed; z-index: 26; pointer-events: none; --tc: #ff3b4e; --tg: rgba(255, 59, 78, .75); }
+.dtarget.mine { --tc: #5cc8ff; --tg: rgba(92, 200, 255, .7); }
+.dtarget i, .dtarget b, .dtarget span { position: absolute; display: block; }
+.dtarget .tg-frame { inset: -3px; border-radius: 7px; border: 2px solid var(--tc); box-shadow: 0 0 12px var(--tg), inset 0 0 14px var(--tg);
+  animation: tgFrame .35s ease-out .25s both, tgPulse 1s ease-in-out .6s infinite alternate; }
+.dtarget .tg-ring { left: 50%; top: 50%; width: 170%; aspect-ratio: 1; border-radius: 50%; border: 2px dashed var(--tc); opacity: 0;
+  transform: translate(-50%, -50%) scale(1.6) rotate(0deg); animation: tgRing .55s cubic-bezier(.2, .8, .3, 1) both; }
+.dtarget .tg-c { width: 14px; height: 14px; border: 3px solid var(--tc); filter: drop-shadow(0 0 4px var(--tg)); animation: tgCorner .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+.dtarget .tg-c.a { left: -8px; top: -8px; border-right: 0; border-bottom: 0; --dx: -18px; --dy: -18px; }
+.dtarget .tg-c.b { right: -8px; top: -8px; border-left: 0; border-bottom: 0; --dx: 18px; --dy: -18px; }
+.dtarget .tg-c.c { left: -8px; bottom: -8px; border-right: 0; border-top: 0; --dx: -18px; --dy: 18px; }
+.dtarget .tg-c.d { right: -8px; bottom: -8px; border-left: 0; border-top: 0; --dx: 18px; --dy: 18px; }
+.dtarget .tg-tag { left: 50%; top: -22px; transform: translateX(-50%); white-space: nowrap; padding: 1px 6px; border-radius: 4px;
+  background: var(--tc); color: #fff; font-size: 9px; font-weight: 800; letter-spacing: .08em; box-shadow: 0 0 10px var(--tg); animation: tgTag .3s ease-out .35s both; }
+.dtarget.mine .tg-frame { animation: tgFrame .3s ease-out both; }
+.dtarget.out { animation: tgOut .35s ease-in forwards; }
+.dtarget.still * { animation: none !important; opacity: 1 !important; }
+.dtarget.still .tg-ring { display: none; }
+@keyframes tgRing { 0% { opacity: 0; transform: translate(-50%, -50%) scale(1.7) rotate(-90deg); } 30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.6) rotate(90deg); } }
+@keyframes tgCorner { from { opacity: 0; transform: translate(var(--dx), var(--dy)); } to { opacity: 1; transform: none; } }
+@keyframes tgFrame { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
+@keyframes tgPulse { to { box-shadow: 0 0 20px var(--tg), inset 0 0 20px var(--tg); } }
+@keyframes tgTag { from { opacity: 0; transform: translate(-50%, 6px); } }
+@keyframes tgOut { to { opacity: 0; transform: scale(.94); } }
+.dc.fx-tgt-opp { filter: brightness(1.15) drop-shadow(0 0 8px rgba(255, 59, 78, .9)); }
+.dc.fx-tgt-me { filter: brightness(1.1) drop-shadow(0 0 6px rgba(92, 200, 255, .8)); }
+
+/* lettura dell'effetto dalle finestre di scelta (tocco lungo) */
+.dzoom.dpeek { position: fixed; z-index: 45; }
+#sheet [data-code] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

@@ -735,6 +735,11 @@ function playSfx(name) {
       noise(0, 0.5, { freq: 600, to: 4500, q: 0.7, gain: 0.18, attack: 0.05 });
       tone(392, 0.12, 0.6, { type: 'triangle', gain: 0.12 }); tone(587, 0.18, 0.6, { type: 'triangle', gain: 0.1 }); tone(784, 0.24, 0.7, { type: 'sine', gain: 0.08 });
       break;
+    case 'lock':     // mirino che si aggancia al bersaglio
+      tone(880, 0, 0.06, { type: 'square', gain: 0.05 });
+      tone(1320, 0.07, 0.07, { type: 'square', gain: 0.05 });
+      tone(1760, 0.15, 0.12, { type: 'triangle', gain: 0.07 });
+      break;
     case 'tick':     // scatto del contatore dei Life Points
       tone(1900, 0, 0.025, { type: 'square', gain: 0.025, attack: 0.001 });
       break;
@@ -1053,7 +1058,7 @@ function renderDuelSetup() {
   };
   pane.innerHTML = `<div class="duel-setup">
     <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro, contro la CPU.</p>
-    <div class="vs-wrap">${tile('mine')}<div class="vs">VS</div>${tile('opp')}</div>
+    <div class="vs-wrap">${tile('mine')}<div class="vs-mid"><div class="vs">VS</div><button class="vs-swap" id="duelSwap" title="Inverti i deck" aria-label="Inverti i deck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Inverti</span></button></div>${tile('opp')}</div>
     ${rulesNote(pick.mine, pick.opp)}
     <label class="lbl">Campo di battaglia</label>
     <div class="arena-row" id="duelArena">${[...Object.entries(ARENAS), ['random', { name: 'Casuale', icon: '🎲', bg: '' }]].map(([k, a]) => `
@@ -1095,6 +1100,14 @@ function renderDuelSetup() {
   };
   const showAiInfo = () => { const b = $('#duelAi .on'); $('#duelAiInfo').textContent = AI_INFO[b ? b.dataset.ai : 'normal']; };
   showAiInfo();
+  $('#duelSwap').onclick = () => {
+    settings.duel = Object.assign({}, settings.duel, { mine: pick.opp.id, opp: pick.mine.id });
+    saveJSON(KEY_SETTINGS, settings);
+    playSfx('tap');
+    renderDuelSetup();
+    const w = $('#paneDuel .vs-wrap');
+    if (w) { w.classList.add('swapped'); setTimeout(() => w.classList.remove('swapped'), 450); }
+  };
   $('#duelBg').onclick = e => {
     const b = e.target.closest('button');
     if (!b) return;
