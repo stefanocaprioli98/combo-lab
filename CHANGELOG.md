@@ -7,6 +7,20 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v109 — CPU: risposte più intelligenti e staple usate come al tavolo
+- **CPU Difficile, risposte simulate**: quando attivi qualcosa e la CPU ha un hand trap o un negate, prova (nel
+  Worker, senza bloccare il gioco) sia "lascio risolvere" sia ogni interruzione possibile, e lascia giocare il resto
+  del turno a entrambi. Interrompe solo se conviene davvero: ferma lo starter di una combo, ma non spreca Ash su una
+  ricerca da poco.
+- **Staple riconosciute**: Ash Blossom, Maxx "C", Mulcharmy Purulia e Fuwalos, Effect Veiler, Infinite Impermanence,
+  Ghost Ogre, Ghost Belle, Ghost Mourner, D.D. Crow, Called by the Grave, PSY-Framegear Gamma, Crossout Designator,
+  Forbidden Droplet, Nibiru e Droll & Lock Bird hanno regole scritte a mano, invece di essere indovinate dal testo.
+- **Maxx "C" e Mulcharmy**: in risposta alla tua prima giocata in Main Phase, non più a vuoto in Standby Phase; se c'è
+  una giocata importante da fermare, prima l'interruzione.
+- **Nibiru e Droll**: usati appena il motore li rende attivabili nel tuo turno.
+- **CPU Normale**: gli starter all'inizio del tuo turno (chi cerca o evoca dal Deck) contano di più come bersaglio
+  degli hand trap.
+
 ### v108 — Duella: niente sfarfallio del campo, inizio turno con calma, sfondo della Magia Terreno al momento giusto
 - **Campo che spariva per qualche frame**: a ogni aggiornamento il campo veniva ricostruito da zero e le immagini delle
   carte erano a caricamento "pigro", quindi per un attimo restavano vuote. Ora si aggiorna solo ciò che cambia: le carte

@@ -430,8 +430,14 @@ function step(resumeSt) {
           if (D !== myD || D.over) return;
           cpuThinking(false);
           if (req.type === 11) { D.aiSteps = (D.aiStepTurn === D.turn ? D.aiSteps || 0 : 0) + 1; D.aiStepTurn = D.turn; }
+          let resp = best ? best.resp : null;
+          // risposta: se non conviene interrompere, magari è il momento di Maxx "C" / Mulcharmy
+          if (cands.mode === 'chain' && resp && resp.index === null) {
+            const j = req.selects.findIndex(c => effTags(c.code).staple === 'draw' && aiCanUse(c, 1));
+            if (j >= 0 && D.tp !== aiCpu() && D.phase >= 4) { resp = { type: 8, index: j }; aiMark(req.selects[j]); best = null; }
+          }
           if (best && best.c) aiMark(best.c);
-          send(best ? best.resp : (cpuAnswer(req) || bot(req)));
+          send(resp || cpuAnswer(req) || bot(req));
           afterCpuMove();
         });
         return;
@@ -559,6 +565,7 @@ function onMsg(m) {
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
       D.chainBy = m.controller;
+      if (m.controller === D.me && D.tp === D.me) D.oppActs = (D.oppActsTurn === D.turn ? D.oppActs || 0 : 0) + 1, D.oppActsTurn = D.turn;
       D.chainLinks[m.chain_size] = { code: m.code, key: keyOf(m.controller, m.location, m.sequence), mine: m.controller === D.me, desc: m.description, n: m.chain_size };
       D.lastLink = D.chainLinks[m.chain_size];
       D.chainMax = Math.max(D.chainMax || 0, m.chain_size);
@@ -676,6 +683,19 @@ const aiCpu = () => 1 - D.me;
 const chance = p => Math.random() < p;
 const cardType = code => { const c = info(code); return c ? c.data.type : 0; };
 
+/* ---------- staple del gioco moderno: quando usarle, scritto a mano (il testo da solo le fa capire male) ----------
+   draw:   "pescano" se l'avversario continua a giocare (Maxx "C", Mulcharmy): appena possibile nel turno avversario
+   punish: si attivano solo quando l'avversario ha già fatto qualcosa che le rende possibili (Nibiru, Droll): sempre
+   neg:    interruzioni (Ash, Veiler, Imperm, Ghost…): solo sulla giocata che conta (le valuta chainThreat / la simulazione) */
+const STAPLE = new Map([
+  [23434538, 'draw'], [84192580, 'draw'], [42141493, 'draw'],
+  [27204311, 'punish'], [94145021, 'punish'],
+  [14558127, 'neg'], [97268402, 'neg'], [10045474, 'neg'], [59438930, 'neg'], [73642296, 'neg'], [52038441, 'neg'],
+  [24508238, 'neg'], [24224830, 'neg'], [38814750, 'neg'], [65681983, 'neg'], [24299458, 'neg']
+]);
+/* Ash colpisce chi cerca, evoca dal Deck o manda dal Deck al Cimitero: gli starter */
+const HIT_STARTER = new Set([14558127]);
+
 /* ---------- cosa fa una carta, letto dal suo testo (una volta sola per carta) ---------- */
 const TAGS = new Map();
 function effTags(code) {
@@ -701,6 +721,8 @@ function effTags(code) {
     lpCost: /pay \d+ lp/.test(d)
   };
   g.handtrap = !!(t & T.MONSTER) && g.quick && g.fromHand && (g.negate || g.destroy || g.banish || g.summon || g.draw);
+  const st = STAPLE.get(code);
+  if (st) { if (t & T.MONSTER) g.handtrap = true; if (st === 'neg') g.interrupt = true; g.staple = st; }
   g.interrupt = g.negate || ((g.destroy || g.banish || g.bounce) && g.quick);
   g.starter = g.search || g.fromDeckSS || g.draw;
   TAGS.set(code, g);
@@ -781,6 +803,7 @@ function chainThreat() {
   const g = effTags(l.code), t = cardType(l.code);
   let th = 1;
   if (g.search || g.fromDeckSS || g.draw) th += 2;
+  if ((g.search || g.fromDeckSS) && (D.oppActs || 0) <= 2) th += 1;   // primi passi della combo: lo starter
   if (g.summon) th += 1;
   if (g.negate || g.destroy || g.banish || g.bounce) th += 2;
   if (isExtraType(t)) th += 1;
@@ -936,6 +959,10 @@ function aiChain(req, lvl) {
   const atkThreat = D.atkBy === D.me && D.phase >= 8 && D.phase <= 128;
   const score = ({ c }) => {
     const g = effTags(c.code), t = cardType(c.code), loc = c.location & 0x3ff;
+    // Maxx "C" / Mulcharmy: in risposta a una giocata dell'avversario in Main Phase (non a vuoto in Standby);
+    // sotto un'interruzione su una giocata importante
+    if (g.staple === 'draw') return !ownTurn && D.phase >= 4 && D.chainBy === D.me ? 100 : -1;
+    if (g.staple === 'punish') return !ownTurn ? 140 : -1;
     if (reacting) {
       // le interruzioni (hand trap, negazioni, rimozioni) si usano solo su qualcosa che conta
       if (g.handtrap || g.negate) return threat >= 3 ? 90 + threat * 5 : threat >= 2 && !ownTurn ? 40 : -1;
@@ -1077,6 +1104,18 @@ function hardCandidates(req) {
     req.options.forEach((o, i) => add({ type: 4, index: i }, null, `o${i}`));
     return out;
   }
+  // risposta a una giocata dell'avversario: "lascio risolvere" contro ogni interruzione possibile,
+  // simulate fino a quando la catena (e quello che innesca) è finita
+  if (req.type === 16 && !req.forced && D.chainBy === D.me && req.selects.length) {
+    const opts = req.selects.map((c, i) => ({ c, i })).filter(({ c }) => aiCanUse(c, 1));
+    if (opts.some(({ c }) => effTags(c.code).staple === 'punish')) return null;   // Nibiru, Droll: decide la tabella
+    const ints = opts.filter(({ c }) => (effTags(c.code).interrupt || effTags(c.code).handtrap) && effTags(c.code).staple !== 'draw').slice(0, 5);
+    if (!ints.length) return null;
+    add({ type: 8, index: null }, null, 'pass');
+    ints.forEach(({ c, i }) => add({ type: 8, index: i }, c, `r${i}`));
+    out.mode = 'chain';
+    return out;
+  }
   // nel proprio turno: attivare o no un effetto innescato facoltativo
   if (req.type === 16 && !req.forced && D.tp === cpu && req.selects.length && req.selects.length <= 4) {
     add({ type: 8, index: null }, null, 'no');
@@ -1109,8 +1148,34 @@ function evaluateBoard(cpu) {
   return side(cpu) - side(opp) * 1.1 + (D.lp[cpu] - D.lp[opp]) * 0.6;
 }
 
-/* gioca un duello "ombra" con le scelte fatte finora + la mossa da provare, fino alla fine del turno della CPU */
-function simulate(base, prefix, candidate) {
+/* forza di una parte (per le risposte): campo, mano (le carte cercate contano per quello che sono), Cimitero */
+function sidePower(p, cpu) {
+  let v = 0;
+  for (const c of E.core.duelQueryLocation(D.h, { flags: 1 | 2 | 8 | 256 | 512, controller: p, location: L.MZONE }) || [])
+    if (exists(c)) v += 500 + cardValue(Object.assign({ location: L.MZONE }, c));
+  for (const c of E.core.duelQueryLocation(D.h, { flags: 1 | 2, controller: p, location: L.SZONE }) || [])
+    if (exists(c)) v += (c.position & 0xA) ? 700 : 350 + (c.code && effTags(c.code).interrupt ? 450 : 0);
+  for (const c of E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.HAND }) || [])
+    if (exists(c)) v += 450 + (c.code ? cardValue(Object.assign({ location: L.HAND }, c)) * 0.35 : 300)
+      + (p === cpu && c.code && effTags(c.code).handtrap ? 450 : 0);
+  for (const c of E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.GRAVE }) || [])
+    if (exists(c)) v += 40 + (c.code && effTags(c.code).gyEffect ? 160 : 0);
+  return v;
+}
+function responseScore(cpu) {
+  const opp = 1 - cpu;
+  if (D.over) return D.over.winner === cpu ? 1e7 : D.over.winner === opp ? -1e7 : 0;
+  return sidePower(cpu, cpu) - sidePower(opp, cpu) * 1.15 + (D.lp[cpu] - D.lp[opp]) * 0.3;
+}
+
+function proxyAnswer(req) {
+  const me = D.me;
+  D.me = 1 - me;                    // aiAnswer ragiona per "la CPU": per un attimo la CPU è l'umano
+  try { return aiAnswer(req, 'normal') || bot(req); } catch { return bot(req); } finally { D.me = me; }
+}
+/* gioca un duello "ombra" con le scelte fatte finora + la mossa da provare, fino alla fine del turno della CPU
+   (mode 'chain': per decidere una risposta, fino alla fine del turno in corso, con entrambi i giocatori che giocano) */
+function simulate(base, prefix, candidate, mode) {
   const real = D;
   let score = -Infinity;
   try {
@@ -1125,7 +1190,7 @@ function simulate(base, prefix, candidate) {
       const st = E.core.duelProcess(D.h);
       for (const m of E.core.duelGetMessage(D.h)) {
         onMsg(m);
-        if (!queue.length && m.type === 40 && m.player !== cpu) done = true;
+        if (!queue.length && m.type === 40 && (mode === 'chain' || m.player !== cpu)) done = true;
       }
       D.fx = [];
       if (done || D.over || st === OcgProcessResult.END) break;
@@ -1135,11 +1200,13 @@ function simulate(base, prefix, candidate) {
       let resp;
       if (queue.length) resp = queue.shift();
       else if (req.player === cpu) resp = aiAnswer(req, 'normal') || bot(req);
-      else resp = bot(req);          // il giocatore umano, nella simulazione, non risponde
+      // il giocatore umano: per le risposte gioca anche lui (strategia Normale, dal suo punto di vista),
+      // così si vede la combo che parte se lo starter risolve; per i piani della CPU invece non risponde
+      else resp = mode === 'chain' ? proxyAnswer(req) : bot(req);
       send(resp);
       steps++;
     }
-    score = evaluateBoard(cpu);
+    score = mode === 'chain' ? responseScore(cpu) : evaluateBoard(cpu);
   } catch (e) { console.warn('simulazione:', e); }
   finally {
     try { if (D && D !== real) E.core.destroyDuel(D.h); } catch {}
@@ -1148,24 +1215,39 @@ function simulate(base, prefix, candidate) {
   return score;
 }
 
+/* risposte: si interrompe solo se conviene davvero rispetto a lasciar risolvere (margine), altrimenti si tiene la carta */
+const RESP_MARGIN = 350;
+function keepUnlessWorth(cands, scores, best) {
+  if (!best || cands.mode !== 'chain' || !best.c.resp || best.c.resp.index === null) return best;
+  const pass = scores[0];
+  if (pass === null || pass === undefined) return best;
+  const l = D && D.lastLink;
+  console.debug(`[IA] risposta a ${l ? nameOf(l.code) : '?'}: ` + cands.map((c, i) => `${c.c ? nameOf(c.c.code) : 'lascio'}=${scores[i] === undefined ? '-' : Math.round(scores[i])}`).join(', '));
+  if (best.sc - pass < RESP_MARGIN) return { c: cands[0], sc: pass };
+  console.debug(`[IA] risposta: interrompo (+${Math.round(best.sc - pass)} rispetto a lasciar risolvere)`);
+  return best;
+}
 /* prova le alternative una alla volta, lasciando respirare l'interfaccia tra una prova e l'altra */
 const HARD_BUDGET = 2500;   // ms massimi per una decisione
 async function planHard(cands) {
   const base = D, prefix = base.history.slice();
+  const mode = cands.mode;
   const viaWorker = await planInWorker(base, prefix, cands);
   if (D !== base || base.over) return null;
   if (viaWorker) return viaWorker;
   let best = null;
-  const t0 = performance.now();
+  const t0 = performance.now(), scores = [];
   let n = 0;
   for (const c of cands) {
     await new Promise(r => setTimeout(r, 0));
     if (D !== base || base.over) return null;
-    const sc = simulate(base, prefix, c.resp);
+    const sc = simulate(base, prefix, c.resp, mode);
     n++;
     if (!best || sc > best.sc) best = { c, sc };
+    scores.push(sc);
     if (performance.now() - t0 > HARD_BUDGET) break;
   }
+  best = keepUnlessWorth(cands, scores, best);
   console.debug(`[IA] ${n}/${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
   return best && best.c;
 }
@@ -1209,11 +1291,12 @@ async function planInWorker(base, prefix, cands) {
   add.forEach(([n]) => sw.sent.add(n));
   const id = ++sw.seq, t0 = performance.now();
   const job = { cfg: base.cfg, setup: base.setup, me: base.me, aiUsed: base.aiUsed ? [...base.aiUsed] : null, aiSteps: base.aiSteps, aiStepTurn: base.aiStepTurn,
-    prefix, cands: cands.map(c => c.resp), budget: HARD_BUDGET, scripts: add };
+    prefix, cands: cands.map(c => c.resp), mode: cands.mode, budget: HARD_BUDGET, scripts: add };
   const r = await new Promise(res => { sw.jobs.set(id, res); sw.w.postMessage({ type: 'sim', id, job }); });
   if (r.error || !r.scores || !r.scores.length) { if (r.error) console.warn('[IA] simulazione nel Worker:', r.error); return null; }
   let best = null;
   r.scores.forEach((sc, i) => { if (sc !== null && (!best || sc > best.sc)) best = { c: cands[i], sc }; });
+  best = keepUnlessWorth(cands, r.scores, best);
   console.debug(`[IA] (worker) ${r.scores.length}/${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
   return best && best.c;
 }
@@ -1239,7 +1322,7 @@ export function workerSim(job) {
   const t0 = performance.now(), out = [];
   for (const resp of job.cands) {
     if (out.length && performance.now() - t0 > job.budget) break;
-    out.push(simulate(base, job.prefix, resp));
+    out.push(simulate(base, job.prefix, resp, job.mode));
   }
   return out;
 }
@@ -3716,4 +3799,4 @@ export async function prepareOffline(decks, progress) {
 }
 
 // per i test automatici
-export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info, effectHighlight, fx: f => { D.fx.push(f); render(); } };
+export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info, bot, proxyAnswer, effectHighlight, fx: f => { D.fx.push(f); render(); } };
