@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 7 dicembre 2026
 
+### v107 — CPU più "moderna", contorno giallo corretto, testo della catena leggibile da telefono
+- **CPU**: gli hand trap (Ash Blossom, Maxx "C", Effect Veiler…) restano in mano per il tuo turno: non li evoca, non
+  li copre e non li attiva nel proprio turno.
+- **CPU**: niente più mostri coperti in Main Phase 1. Se ha qualcosa da coprire passa per la Battle Phase e copre in
+  Main Phase 2; Magie e Trappole si coprono a fine turno. Si copre solo un mostro Scoperta o un buon muro (DIF 1500+).
+- **CPU**: un mostro senza effetti all'evocazione non viene messo in Attacco se non batte nulla.
+- **Contorno giallo**: compare solo se la carta può davvero fare qualcosa (attivare un effetto, evocare, attaccare).
+  Prima bastava poter cambiare posizione, così una carta che aveva già usato il suo effetto sembrava ancora attivabile.
+  La carta resta comunque toccabile per vedere le altre azioni.
+- **Testo durante la catena**: nella finestra di risposta e nella carta ingrandita il testo è più piccolo da telefono e
+  va sempre a capo, senza dover scorrere di lato.
+
 ### v106 — Duella: negazione sulla carta che nega, fasi dell'avversario rispettate con calma
 - L'animazione della negazione (cerchio, catene e sigillo) ora parte **sulla carta che nega** (es. la tua Solemn
   Judgment nella sua zona), non su quella negata. Se la carta che nega non è sul campo (es. un hand trap dalla mano)

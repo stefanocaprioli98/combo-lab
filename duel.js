@@ -684,15 +684,15 @@ function effTags(code) {
     destroy: /\bdestroy\b/.test(d),
     banish: /\bbanish\b/.test(d),
     bounce: /return[^.]{0,40}to the hand/.test(d),
-    quick: /quick effect/.test(d) || (t & T.TRAP) !== 0 || (t & 0x10000) !== 0,
-    fromHand: /(?:discard this card|from your hand|send this card from your hand)/.test(d),
+    quick: /quick effect|during (?:either player's|your opponent's) turn/.test(d) || (t & T.TRAP) !== 0 || (t & 0x10000) !== 0,
+    fromHand: /(?:discard this card|from your hand|send this card from (?:your|the) hand|reveal this card in your hand)/.test(d),
     onSummon: /if this card is (?:normal|special) summoned|when this card is (?:normal|special) summoned/.test(d),
     onNormal: /if this card is normal summoned|when this card is normal summoned/.test(d),
     gyEffect: /if this card is sent to the (?:gy|graveyard)|if this card is (?:destroyed|discarded|banished)|while this card is in your (?:gy|graveyard)|you can banish this card from your (?:gy|graveyard)/.test(d),
     oncePerTurn: /only use (?:this|each) effect/.test(d),
     lpCost: /pay \d+ lp/.test(d)
   };
-  g.handtrap = !!(t & T.MONSTER) && g.quick && g.fromHand && (g.negate || g.destroy || g.banish || g.summon);
+  g.handtrap = !!(t & T.MONSTER) && g.quick && g.fromHand && (g.negate || g.destroy || g.banish || g.summon || g.draw);
   g.interrupt = g.negate || ((g.destroy || g.banish || g.bounce) && g.quick);
   g.starter = g.search || g.fromDeckSS || g.draw;
   TAGS.set(code, g);
@@ -779,6 +779,31 @@ function chainThreat() {
   return th;
 }
 
+/* Evocazione Normale / posizionamento sensati per il gioco moderno:
+   - gli hand trap (Ash Blossom, Maxx "C"…) restano in mano, non si evocano né si coprono;
+   - un mostro senza effetti utili all'evocazione non si mette in Attacco se non batte nulla;
+   - un mostro coperto solo a fine turno (Main Phase 2, o turno 1 senza battaglia) e solo se non ha effetti dalla mano */
+function aiSummonOk(c, kind, req, lvl, anyPhase = false) {
+  if (lvl === 'easy') return true;
+  const g = effTags(c.code), ci = info(c.code), t = cardType(c.code);
+  if (g.handtrap) return false;
+  if (kind === 'summon') {
+    if (g.onNormal || g.starter || g.summon || g.search) return true;
+    if (!ci) return true;
+    // senza effetti all'evocazione: va bene se regge in battaglia o se serve come materiale (c'è già qualcosa sul campo)
+    const foes = monsters(D.me).filter(m => !(m.position & 0xA)).map(m => (m.position & 0x1 ? m.attack : m.defense) || 0);
+    const best = Math.max(0, ...foes);
+    if (ci.data.attack >= 1600 && ci.data.attack > best) return true;
+    return monsters(aiCpu()).length > 0 && !(g.quick && g.fromHand);
+  }
+  // kind === 'set'
+  // si copre in Main Phase 2 (o al turno 1, che non ha battaglia); anyPhase: solo "si potrebbe coprire?"
+  const endOfTurn = D.phase === 256 || D.turn === 1 || !req.to_bp;
+  if (!endOfTurn && !anyPhase) return false;
+  if (g.fromHand && g.quick) return false;
+  return !!(t & 0x200000) || !ci || ci.data.defense >= 1500;   // Scoperta (FLIP) o un buon muro
+}
+
 /* mossa della Main Phase: ogni azione possibile riceve un punteggio, si fa la migliore */
 function aiIdle(req, lvl) {
   const cpu = aiCpu();
@@ -787,7 +812,10 @@ function aiIdle(req, lvl) {
   const oppField = fieldCount(D.me), myMons = monsters(cpu);
   const endOrBattle = () => {
     const canAttack = req.to_bp && D.turn > 1 && myMons.some(m => m.position & 0x1 && m.attack > 0);
-    return { type: 1, action: canAttack && D.phase !== 256 ? 6 : 7, index: null };
+    // qualcosa da coprire a fine turno: si passa per la Battle Phase fino alla Main Phase 2, come al tavolo
+    const toSet = lvl !== 'easy' && req.to_bp && D.turn > 1 && (req.monster_sets.some(c => aiSummonOk(c, 'set', req, lvl, true))
+      || req.spell_sets.some(c => cardType(c.code) & (T.TRAP | 0x10000)));
+    return { type: 1, action: (canAttack || toSet) && D.phase !== 256 ? 6 : 7, index: null };
   };
   if (D.aiSteps > (lvl === 'easy' ? 25 : 70)) return endOrBattle();
   const main2 = D.phase === 256;
@@ -808,7 +836,8 @@ function aiIdle(req, lvl) {
     if (g.summon) sc += 25;
     if ((t & 0x80000) && loc === L.HAND) sc += 55;                       // Magia Terreno dalla mano
     if ((g.destroy || g.banish || g.bounce) && !g.summon && !g.search) sc += oppField.all ? 30 : -60;   // rimozione: solo se c'è qualcosa
-    if (g.handtrap && loc === L.HAND) sc -= 70;                          // gli hand trap si tengono per il turno avversario
+    if (g.handtrap && loc === L.HAND && lvl !== 'easy') return;         // gli hand trap si tengono per il turno avversario
+    if (g.handtrap && loc === L.HAND) sc -= 70;
     if (g.negate && !g.summon && !g.search) sc -= 40;                    // una negazione si usa in risposta
     if ((t & T.TRAP) && !(g.summon || g.search)) sc -= 30;               // trappole: meglio nel turno avversario
     if (g.lpCost && D.lp[cpu] < 2000) sc -= 50;
@@ -823,23 +852,21 @@ function aiIdle(req, lvl) {
     add(sc, { type: 1, action: 1, index: i }, c);
   });
   if (!main2 || lvl !== 'easy') {
+    let summonable = 0;
     req.summons.forEach((c, i) => {
-      const g = effTags(c.code), ci = info(c.code);
-      let sc = 38 + cardValue(c) / 250 + (g.onNormal ? 30 : 0) + (g.starter ? 18 : 0) + (g.summon ? 10 : 0);
-      if (g.handtrap) sc -= 45;                                         // non sprecare l'hand trap come evocazione
-      const weak = ci && ci.data.attack < 1200 && ci.data.defense > ci.data.attack && !g.onNormal;
-      if (weak && lvl !== 'easy') {
-        const s = req.monster_sets.findIndex(x => x.code === c.code);
-        if (s >= 0) return add(sc - 6, { type: 1, action: 3, index: s }, null);
-      }
-      add(sc, { type: 1, action: 0, index: i }, null);
+      if (!aiSummonOk(c, 'summon', req, lvl)) return;
+      const g = effTags(c.code);
+      summonable++;
+      add(38 + cardValue(c) / 250 + (g.onNormal ? 30 : 0) + (g.starter ? 18 : 0) + (g.summon ? 10 : 0), { type: 1, action: 0, index: i }, null);
     });
-    if (!req.summons.length) req.monster_sets.forEach((c, i) => add(14, { type: 1, action: 3, index: i }, null));
+    // mostro coperto: solo come ultima cosa del turno, mai in Main Phase 1 prima della battaglia
+    if (!summonable) req.monster_sets.forEach((c, i) => { if (aiSummonOk(c, 'set', req, lvl)) add(cardType(c.code) & 0x200000 ? 10 : 4, { type: 1, action: 3, index: i }, null); });
   }
   // Trappole e Magie Rapide: si coprono, prima di passare il turno
   req.spell_sets.forEach((c, i) => {
     const t = cardType(c.code);
-    if ((t & T.TRAP) || (t & 0x10000)) add(main2 || !req.to_bp || D.turn === 1 ? 12 : 6, { type: 1, action: 4, index: i }, null);
+    // come si gioca oggi: le carte si coprono a fine turno (Main Phase 2), non prima di attaccare
+    if ((t & T.TRAP) || (t & 0x10000)) add(main2 || !req.to_bp || D.turn === 1 ? 12 : lvl === 'easy' ? 6 : 0, { type: 1, action: 4, index: i }, null);
   });
   if (!opts.length) return endOrBattle();
   opts.sort((a, b) => b.sc - a.sc);
@@ -1016,11 +1043,12 @@ function hardCandidates(req) {
     const normal = aiIdle(req, 'normal');
     D.aiSteps = saved.s; D.aiStepTurn = saved.t; D.aiUsed = saved.u || new Map();
     if (normal) add(normal, null, 'normal');
-    req.activates.forEach((c, i) => { if (aiCanUse(c)) add({ type: 1, action: 5, index: i }, c, `a${i}`); });
+    req.activates.forEach((c, i) => { if (aiCanUse(c) && !(effTags(c.code).handtrap && (c.location & 0x3ff) === L.HAND)) add({ type: 1, action: 5, index: i }, c, `a${i}`); });
     req.special_summons.forEach((c, i) => { if (aiCanUse(c, 1)) add({ type: 1, action: 1, index: i }, c, `s${i}`); });
-    req.summons.forEach((c, i) => add({ type: 1, action: 0, index: i }, null, `n${i}`));
-    req.monster_sets.forEach((c, i) => add({ type: 1, action: 3, index: i }, null, `m${i}`));
-    req.spell_sets.forEach((c, i) => { if (cardType(c.code) & (T.TRAP | 0x10000)) add({ type: 1, action: 4, index: i }, null, `t${i}`); });
+    req.summons.forEach((c, i) => { if (aiSummonOk(c, 'summon', req, 'hard')) add({ type: 1, action: 0, index: i }, null, `n${i}`); });
+    req.monster_sets.forEach((c, i) => { if (aiSummonOk(c, 'set', req, 'hard')) add({ type: 1, action: 3, index: i }, null, `m${i}`); });
+    const endTurn = D.phase === 256 || D.turn === 1 || !req.to_bp;
+    req.spell_sets.forEach((c, i) => { if (endTurn && cardType(c.code) & (T.TRAP | 0x10000)) add({ type: 1, action: 4, index: i }, null, `t${i}`); });
     if (req.to_bp && D.turn > 1) add({ type: 1, action: 6, index: null }, null, 'bp');
     if (req.to_ep) add({ type: 1, action: 7, index: null }, null, 'ep');
     // le chiavi "a/s/n…" e "normal" possono coincidere: tolgo i doppioni della stessa risposta
@@ -1357,7 +1385,9 @@ const exists = c => !!c && !!(c.code || c.position);
 function cardHTML(c, p, loc, seq, opts = {}) {
   const k = keyOf(p, loc, seq);
   const cls = ['dc'];
-  if (opts.act) cls.push('act');
+  // contorno solo se c'è davvero qualcosa da fare (effetto, evocazione, attacco): "cambia posizione" o "posiziona"
+  // da soli non lo accendono, altrimenti una carta che ha già usato l'effetto sembra ancora attivabile
+  if (opts.act) cls.push(opts.glow ? 'act' : 'tap');
   if (opts.glow) cls.push(opts.glow);
   if (opts.place) cls.push('place');
   if (opts.picked) cls.push('picked');
@@ -1386,7 +1416,7 @@ function cardHTML(c, p, loc, seq, opts = {}) {
 function pileHTML(label, p, loc, list, count, opts = {}) {
   const top = list && list.length ? list[list.length - 1] : null;
   const faceup = loc === L.GRAVE || loc === L.REMOVED;
-  const any = opts.act ? ' act' + (opts.glow ? ' ' + opts.glow : '') : '';
+  const any = opts.act ? (opts.glow ? ' act ' + opts.glow : ' tap') : '';
   const glow = D && D.drawGo && p === D.me && loc === L.DECK ? ' draw-glow' : '';
   const rem = loc === L.REMOVED ? ' rem' + (p === D.me ? ' mine' : '') : '';   // carte bandite: in orizzontale
   const ext = loc === L.EXTRA ? ' extra' + (opts.act && opts.glow === 'g-sum' ? ' x-ready' : '') : '';   // Extra Deck: viola; scintilla se puoi evocare

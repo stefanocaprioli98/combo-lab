@@ -2390,3 +2390,23 @@ mark.eff-now { background: rgba(255, 150, 40, .22); color: #ffb44a; border-radiu
 .dlink em { flex: none; font-style: normal; font-size: 11px; font-weight: 700; color: #ffb44a; border: 1px solid rgba(255, 150, 40, .5); border-radius: 8px; padding: 3px 8px; }
 /* carta ingrandita o finestra grande aperta: numeri della catena e mirini non finiscono sopra */
 html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }
+.dc.tap, .dpile.tap { cursor: pointer; }
+/* finestra della catena e testo dell'effetto: più piccoli, vanno a capo, mai scorrimento laterale */
+.dlinks, .dlist { min-width: 0; }
+.dlinks > *, .dlist > * { min-width: 0; max-width: 100%; }
+.dlink { width: 100%; }
+.dlink span b { font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+.dlink span small { font-size: 11px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+.dchain { min-width: 0; max-width: 100%; }
+.dchain span { min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.dchain small { font-size: 11px; line-height: 1.3; white-space: normal; }
+.dz-info { overflow-x: hidden; overflow-wrap: anywhere; }
+.dz-info .desc { white-space: normal; }
+@media (max-width: 600px) {
+  .dz-info { max-height: 34vh; padding: 8px 12px; }
+  .dz-info h2 { font-size: 15px; }
+  .dz-info .desc { font-size: 12px; line-height: 1.4; }
+  .eff-hint { font-size: 11px; }
+  .dz-card img { max-height: 38vh; }
+}
+.sheet-body { overflow-x: hidden; }
