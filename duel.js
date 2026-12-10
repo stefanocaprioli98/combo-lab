@@ -451,7 +451,48 @@ function step(resumeSt) {
       later(() => { if (D === myD && !D.over) step(s2); }, Math.max(0, fxBusyUntil - vnow()) + 350);
       return;
     }
-    if (isCpu && D.cfg.ai === 'hard' && !D.sim) {
+    if (isCpu && D.cfg.ai === 'hard' && !D.sim && req.type === 11 && !(D.aiStepTurn === D.turn && (D.aiSteps || 0) > 70)) {
+      const bumpSteps = () => { D.aiSteps = (D.aiStepTurn === D.turn ? D.aiSteps || 0 : 0) + 1; D.aiStepTurn = D.turn; };
+      // piano già pronto: la prossima mossa si gioca subito
+      if (planValid()) {
+        const f = idleFind(req, D.cpuPlan.seq[0]);
+        if (f) {
+          console.debug(`[IA] piano: seguo ${D.cpuPlan.seq[0].split(':').slice(0, 2).join(':')} (restano ${D.cpuPlan.seq.length - 1})`);
+          D.cpuPlan.seq.shift(); bumpSteps();
+          if (f.c) aiMark(f.c);
+          send(f.resp);
+          if (D.fx.some(x => x.kind !== 'sound')) return afterCpuMove();
+          continue;
+        }
+        console.debug('[IA] piano: mossa non più possibile, ripianifico');
+        D.cpuPlan = null;
+      }
+      // nuovo piano (al massimo qualche volta per turno, poi si va con le scelte mossa per mossa)
+      if ((D.planTurn === D.turn ? D.planCount || 0 : 0) < PLAN_MAX_PER_TURN && simW && !simW.dead) {
+        D.planCount = (D.planTurn === D.turn ? D.planCount || 0 : 0) + 1; D.planTurn = D.turn;
+        const myD = D;
+        render();
+        cpuThinking(true);
+        planTurn().then(p => {
+          if (D !== myD || D.over) return;
+          cpuThinking(false);
+          let f = null;
+          if (p && p.plan.length) {
+            D.cpuPlan = { turn: D.turn, humanActs: D.humanActs || 0, seq: p.plan.slice() };
+            f = idleFind(req, D.cpuPlan.seq[0]);
+            if (f) D.cpuPlan.seq.shift(); else D.cpuPlan = null;
+          }
+          bumpSteps();
+          if (f) { if (f.c) aiMark(f.c); send(f.resp); }
+          else send(cpuAnswer(req) || bot(req));
+          afterCpuMove();
+        });
+        return;
+      }
+    }
+    // con un piano attivo le scelte intermedie restano quelle usate per calcolarlo (altrimenti la partita devia dal piano);
+    // le risposte alle tue giocate invece si valutano sempre
+    if (isCpu && D.cfg.ai === 'hard' && !D.sim && !(planValid() && D.chainBy !== D.me)) {
       const cands = hardCandidates(req);
       if (cands && cands.length > 1) {
         const myD = D;
@@ -602,6 +643,7 @@ function onMsg(m) {
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
       D.chainBy = m.controller;
+      if (m.controller === D.me) D.humanActs = (D.humanActs || 0) + 1;
       if (m.controller === D.me && D.tp === D.me) D.oppActs = (D.oppActsTurn === D.turn ? D.oppActs || 0 : 0) + 1, D.oppActsTurn = D.turn;
       D.chainLinks[m.chain_size] = { code: m.code, key: keyOf(m.controller, m.location, m.sequence), mine: m.controller === D.me, desc: m.description, n: m.chain_size };
       D.lastLink = D.chainLinks[m.chain_size];
@@ -1156,7 +1198,8 @@ function hardCandidates(req) {
   // nel proprio turno: attivare o no un effetto innescato facoltativo
   if (req.type === 16 && !req.forced && D.tp === cpu && req.selects.length && req.selects.length <= 4) {
     add({ type: 8, index: null }, null, 'no');
-    req.selects.forEach((c, i) => { if (aiCanUse(c, 1)) add({ type: 8, index: i }, c, `k${i}`); });
+    // gli hand trap in mano (Ash, Maxx "C"…) nel proprio turno non si usano: si tengono per il turno avversario
+    req.selects.forEach((c, i) => { if (aiCanUse(c, 1) && !(effTags(c.code).handtrap && (c.location & 0x3ff) === L.HAND)) add({ type: 8, index: i }, c, `k${i}`); });
     return out.length > 1 ? out : null;
   }
   return null;
@@ -1169,17 +1212,20 @@ function evaluateBoard(cpu) {
   const side = p => {
     let v = 0;
     const mz = E.core.duelQueryLocation(D.h, { flags: 1 | 2 | 8 | 256 | 512, controller: p, location: L.MZONE }) || [];
+    // campo finale "da giocatore": contano soprattutto le interruzioni che restano in piedi per il turno avversario
     for (const c of mz) {
       if (!exists(c)) continue;
       const ci = info(c.code), t = ci ? ci.data.type : 0, g = effTags(c.code);
       v += 650 + Math.max(c.attack || 0, (c.defense || 0) * 0.8) + (isExtraType(t) ? 700 : 0) + (t & T.EFFECT ? 350 : 0)
-        + (g.interrupt ? 900 : 0);
+        + (g.interrupt ? (g.quick ? 1500 : 900) : 0) + (g.quick && !g.interrupt ? 250 : 0);
     }
     const sz = E.core.duelQueryLocation(D.h, { flags: 1 | 2, controller: p, location: L.SZONE }) || [];
-    for (const c of sz) if (exists(c)) v += (c.position & 0xA) ? 600 : 320 + (c.code && effTags(c.code).interrupt ? 400 : 0);
+    for (const c of sz) if (exists(c)) v += (c.position & 0xA) ? 750 : 320 + (c.code && effTags(c.code).interrupt ? 600 : 0);
     const hand = E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.HAND }) || [];
-    for (const c of hand) if (exists(c)) v += 380 + (p === cpu && c.code && effTags(c.code).handtrap ? 650 : 0);
-    v += E.core.duelQueryCount(D.h, p, L.GRAVE) * 35;
+    for (const c of hand) if (exists(c)) v += 400 + (p === cpu && c.code && effTags(c.code).handtrap ? 900 : 0);
+    // Cimitero: le carte con effetti da lì sono risorse per il turno dopo
+    for (const c of E.core.duelQueryLocation(D.h, { flags: 1, controller: p, location: L.GRAVE }) || [])
+      if (exists(c)) v += 35 + (c.code && effTags(c.code).gyEffect ? 140 : 0);
     return v;
   };
   return side(cpu) - side(opp) * 1.1 + (D.lp[cpu] - D.lp[opp]) * 0.6;
@@ -1212,16 +1258,17 @@ function proxyAnswer(req) {
 }
 /* gioca un duello "ombra" con le scelte fatte finora + la mossa da provare, fino alla fine del turno della CPU
    (mode 'chain': per decidere una risposta, fino alla fine del turno in corso, con entrambi i giocatori che giocano) */
-function simulate(base, prefix, candidate, mode) {
+function simulate(base, prefix, candidate, mode, seq) {
   const real = D;
   let score = -Infinity;
+  let kids = null, seqOk = true, si = 0;
   try {
     createDuel(base.cfg, null, base.setup);
     D.sim = true;
     D.aiUsed = base.aiUsed ? new Map(base.aiUsed) : new Map();
     D.aiSteps = base.aiSteps; D.aiStepTurn = base.aiStepTurn;
     const cpu = 1 - base.me;
-    const queue = prefix.concat([candidate]);
+    const queue = candidate === undefined ? prefix.slice() : prefix.concat([candidate]);
     let steps = 0, done = false;
     while (!done && steps < 4000) {
       const st = E.core.duelProcess(D.h);
@@ -1236,6 +1283,18 @@ function simulate(base, prefix, candidate, mode) {
       if (!req) break;
       let resp;
       if (queue.length) resp = queue.shift();
+      else if (req.player === cpu && req.type === 11 && seq) {
+        // piano del turno: le prossime mosse della Main Phase sono quelle della sequenza; finita la sequenza
+        // si annotano le mosse possibili (per allungarla) e si continua con la strategia Normale
+        if (si < seq.length) {
+          const f = idleFind(req, seq[si++]);
+          if (f) { resp = f.resp; if (f.c) aiMark(f.c); }
+          else { seqOk = false; resp = aiAnswer(req, 'normal') || bot(req); }
+        } else {
+          if (!kids) kids = idleCands(req);
+          resp = aiAnswer(req, 'normal') || bot(req);
+        }
+      }
       else if (req.player === cpu) resp = aiAnswer(req, 'normal') || bot(req);
       // il giocatore umano: per le risposte gioca anche lui (strategia Normale, dal suo punto di vista),
       // così si vede la combo che parte se lo starter risolve; per i piani della CPU invece non risponde
@@ -1249,8 +1308,100 @@ function simulate(base, prefix, candidate, mode) {
     try { if (D && D !== real) E.core.destroyDuel(D.h); } catch {}
     D = real;
   }
+  if (mode === 'plan') return { score: seqOk ? score : -Infinity, kids: kids || [] };
   return score;
 }
+
+/* ============================================================
+   CPU Difficile, fase C: piano del turno.
+   Le mosse della Main Phase hanno un "nome" stabile (tipo, carta, zona, effetto), così una sequenza
+   trovata nella simulazione si ritrova uguale nel duello vero. Ricerca a fascio nel Worker:
+   dal punto attuale si provano tutte le mosse, si tengono le migliori, si allungano di una mossa, e così via
+   fino a 5 mosse o al tempo massimo. La sequenza migliore diventa il piano, seguito senza ripensarci
+   finché tu non rispondi con qualcosa o il piano finisce.
+   ============================================================ */
+const PLAN_BEAM = 3, PLAN_KIDS = 6, PLAN_DEPTH = 5, PLAN_BUDGET = 3000, PLAN_MAX_PER_TURN = 6;
+const idleId = (kind, c) => c ? `${kind}:${c.code}:${c.controller}:${c.location}:${c.sequence}:${c.description || 0}` : kind;
+function idleLists(req) {
+  return [['a', req.activates, 5], ['s', req.special_summons, 1], ['n', req.summons, 0], ['m', req.monster_sets, 3], ['t', req.spell_sets, 4]];
+}
+function idleFind(req, id) {
+  if (id === 'bp') return req.to_bp ? { resp: { type: 1, action: 6, index: null } } : null;
+  if (id === 'ep') return req.to_ep ? { resp: { type: 1, action: 7, index: null } } : null;
+  for (const [k, list, action] of idleLists(req)) {
+    if (!id.startsWith(k + ':')) continue;
+    const i = (list || []).findIndex(c => idleId(k, c) === id);
+    if (i >= 0) return { resp: { type: 1, action, index: i }, c: (k === 'a' || k === 's') ? list[i] : null };
+  }
+  return null;
+}
+/* mosse sensate della Main Phase, prima quella che sceglierebbe la Normale */
+function idleCands(req) {
+  const out = [], seen = new Set();
+  const push = id => { if (id && !seen.has(id)) { seen.add(id); out.push(id); } };
+  const saved = { s: D.aiSteps, t: D.aiStepTurn, u: D.aiUsed && new Map(D.aiUsed) };
+  let normal = null;
+  try { normal = aiIdle(req, 'normal'); } catch {}
+  D.aiSteps = saved.s; D.aiStepTurn = saved.t; D.aiUsed = saved.u || new Map();
+  if (normal) {
+    if (normal.action === 6) push('bp'); else if (normal.action === 7) push('ep');
+    else for (const [k, list, action] of idleLists(req)) if (action === normal.action && list && list[normal.index]) push(idleId(k, list[normal.index]));
+  }
+  (req.activates || []).forEach(c => { if (aiCanUse(c) && !(effTags(c.code).handtrap && (c.location & 0x3ff) === L.HAND)) push(idleId('a', c)); });
+  (req.special_summons || []).forEach(c => { if (aiCanUse(c, 1)) push(idleId('s', c)); });
+  (req.summons || []).forEach(c => { if (aiSummonOk(c, 'summon', req, 'hard')) push(idleId('n', c)); });
+  const endTurn = D.phase === 256 || D.turn === 1 || !req.to_bp;
+  (req.monster_sets || []).forEach(c => { if (aiSummonOk(c, 'set', req, 'hard')) push(idleId('m', c)); });
+  (req.spell_sets || []).forEach(c => { if (endTurn && cardType(c.code) & (T.TRAP | 0x10000)) push(idleId('t', c)); });
+  if (req.to_bp && D.turn > 1) push('bp');
+  if (req.to_ep) push('ep');
+  return out.slice(0, 12);
+}
+/* ricerca a fascio (gira nel Worker) */
+function planSearch(base, prefix, budget) {
+  const t0 = vnow();
+  let n = 0;
+  const run = seq => { n++; return simulate(base, prefix, undefined, 'plan', seq); };
+  const root = run([]);                         // strategia Normale da qui: punteggio di riferimento e prime mosse
+  let best = { seq: [], score: root.score };
+  let frontier = [{ seq: [], kids: root.kids }];
+  const dbg = { kids0: root.kids.length, inval: 0, d0: [] };
+  for (let depth = 0; depth < PLAN_DEPTH && frontier.length; depth++) {
+    const next = [];
+    for (const node of frontier) {
+      for (const id of node.kids.slice(0, depth ? PLAN_KIDS : 12)) {
+        if (vnow() - t0 > budget) break;
+        const seq = node.seq.concat([id]);
+        const r = run(seq);
+        if (r.score === -Infinity) { dbg.inval++; continue; }
+        if (!depth) dbg.d0.push(id.split(':').slice(0, 2).join(':') + '=' + Math.round(r.score));
+        next.push({ seq, score: r.score, kids: id === 'ep' ? [] : r.kids });
+        if (r.score > best.score) best = { seq, score: r.score };
+      }
+    }
+    next.sort((a, b) => b.score - a.score);
+    frontier = next.slice(0, PLAN_BEAM);
+    if (vnow() - t0 > budget) break;
+  }
+  return { plan: best.seq, score: best.score, base: root.score, n, ms: Math.round(vnow() - t0), dbg };
+}
+async function planTurn() {
+  const sw = simWorker();
+  if (!sw) return null;
+  try { await Promise.race([sw.ready, new Promise((_, rej) => later(() => rej(new Error('avvio lento')), 15000))]); } catch { return null; }
+  const add = [...scripts].filter(([n]) => !sw.sent.has(n));
+  add.forEach(([n]) => sw.sent.add(n));
+  const base = D, id = ++sw.seq;
+  const job = { cfg: base.cfg, setup: base.setup, me: base.me, aiUsed: base.aiUsed ? [...base.aiUsed] : null, aiSteps: base.aiSteps, aiStepTurn: base.aiStepTurn,
+    prefix: base.history.slice(), mode: 'beam', budget: PLAN_BUDGET, scripts: add };
+  const r = await new Promise(res => { sw.jobs.set(id, res); sw.w.postMessage({ type: 'sim', id, job }); });
+  if (r.error || !r.scores || !r.scores.plan) { if (r.error) console.warn('[IA] piano nel Worker:', r.error); return null; }
+  const p = r.scores;
+  console.debug(`[IA] piano del turno: ${p.plan.length} mosse, ${p.n} simulazioni in ${p.ms} ms, punteggio ${Math.round(p.score)} (Normale ${Math.round(p.base)})`, JSON.stringify(p.dbg));
+  return p;
+}
+/* il piano vale ancora? stesso turno e tu non hai attivato niente nel frattempo */
+const planValid = () => D.cpuPlan && D.cpuPlan.turn === D.turn && D.cpuPlan.humanActs === (D.humanActs || 0) && D.cpuPlan.seq.length;
 
 /* risposte: si interrompe solo se conviene davvero rispetto a lasciar risolvere (margine), altrimenti si tiene la carta */
 const RESP_MARGIN = 350;
@@ -1356,6 +1507,7 @@ export async function workerBoot(m) {
 export function workerSim(job) {
   for (const [n, t] of job.scripts || []) scripts.set(n, t);
   const base = { cfg: job.cfg, setup: job.setup, me: job.me, aiUsed: job.aiUsed ? new Map(job.aiUsed) : null, aiSteps: job.aiSteps, aiStepTurn: job.aiStepTurn };
+  if (job.mode === 'beam') return planSearch(base, job.prefix, job.budget);
   const t0 = vnow(), out = [];
   for (const resp of job.cands) {
     if (out.length && vnow() - t0 > job.budget) break;

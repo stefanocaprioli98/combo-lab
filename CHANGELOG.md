@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v112 — CPU Difficile: piano del turno intero
+- La CPU Difficile non sceglie più una mossa alla volta: nel Worker prova **sequenze di mosse** (ricerca a fascio:
+  tiene le 3 strade migliori, le allunga di una mossa alla volta, fino a 5 mosse o circa 3 secondi) e gioca la migliore
+  come **piano del turno**, mossa dopo mossa senza ripensarci. Ripianifica solo se rispondi con qualcosa o se il piano
+  finisce.
+- Nelle prove trova campi finali migliori della strategia Normale (es. Kashtira da 4925 a 8775 punti, Tearlaments da
+  8930 a 12675 con Rulkallos in campo) e trova da sola il colpo vincente.
+- **Campo finale valutato da giocatore**: contano di più i mostri che negano o interrompono nel tuo turno, le carte
+  coperte, gli hand trap tenuti in mano e le carte nel Cimitero con effetti.
+- Un piano richiede di solito da 0,1 a 1,5 secondi (intanto vedi "La CPU sta pensando"); al massimo 6 piani per turno.
+- Corretto: la CPU Difficile poteva attivare Maxx "C" o Ash nel proprio turno.
+
 ### v111 — Duella: la negazione congela la carta negata
 - Nuova animazione della negazione: **la carta negata si congela**. Il ghiaccio sale dal basso e la copre, brina e
   cristalli crescono dai bordi, il ghiaccio si incrina con un piccolo scossone, passa un riflesso e poi si scioglie.
