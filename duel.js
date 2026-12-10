@@ -284,6 +284,22 @@ async function prepareScripts(codes) {
 /* ---------- stato del duello ---------- */
 let D = null;
 
+/* orologio del duello: a 1x coincide col tempo reale; nel replay (0,5x…2x) rallenta o accelera tutto insieme:
+   animazioni, pause tra le mosse, fasce delle fasi, conteggi dei LP */
+let TS = 1, vBase = 0, pBase = 0;
+const vnow = () => vBase + (performance.now() - pBase) / TS;
+function setTimeScale(speed) {
+  const v = vnow();
+  pBase = performance.now(); vBase = v;
+  TS = 1 / speed;
+  speedAnims();
+}
+function speedAnims() {
+  if (typeof document === 'undefined' || !document.getAnimations) return;
+  try { for (const a of document.getAnimations()) if (a.playbackRate !== 1 / TS) a.playbackRate = 1 / TS; } catch {}
+}
+const later = (fn, ms = 0) => setTimeout(TS === 1 ? fn : () => { fn(); speedAnims(); }, (+ms || 0) * TS);
+
 const rnd = n => Math.floor(Math.random() * n);
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const r64 = () => (BigInt(Math.floor(Math.random() * 2 ** 32)) << 32n | BigInt(Math.floor(Math.random() * 2 ** 32))) || 1n;
@@ -388,7 +404,7 @@ function step(resumeSt) {
       for (const m of core.duelGetMessage(D.h)) onMsg(m);
       // pescata manuale: ci si ferma finché non tocchi lo schermo
       if (D.pendingDraw) {
-        if (D.replay || D.sim || !manualDraw()) D.pendingDraw = null;
+        if (D.replay || D.sim || D.watch || !manualDraw()) D.pendingDraw = null;
         else {
           const s2 = st, myD = D;
           render();
@@ -404,6 +420,21 @@ function step(resumeSt) {
     // rigioco dopo "Annulla": le risposte registrate vengono rimandate uguali
     if (D.replay && D.replay.length) { send(D.replay.shift()); continue; }
     if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.lpDisp = [...D.lp]; D.lpPend = [0, 0]; D.prevHand = new Map(); D.silent = true; D.uiPhase = D.uiTurn = D.uiTp = undefined; }
+    // replay: si rigiocano le scelte registrate, una alla volta, con le animazioni
+    if (D.watch) {
+      const W = D.watch;
+      if (!W.q.length) { render(); return watchEnd(); }
+      if (D.paused && !W.one) {
+        const s2 = st, myD = D;
+        render(); replayBar();
+        D.onResume = () => { if (D === myD && !D.over) step(s2); };
+        return;
+      }
+      W.one = false;
+      send(W.q.shift()); W.n++;
+      if (D.fx.some(f => f.kind !== 'sound')) return afterWatchMove();
+      continue;
+    }
     const isCpu = req.player !== D.me;
     // pausa: la CPU si ferma prima della prossima mossa e riparte quando togli la pausa
     if (isCpu && D.paused && !D.sim) {
@@ -414,10 +445,10 @@ function step(resumeSt) {
     }
     // la CPU non gioca finché non sono finite le fasce delle fasi e le animazioni in coda:
     // prima il campo pulito, poi Turno › Draw › Standby › Main Phase 1, e solo dopo le sue mosse
-    if (isCpu && !D.sim && (D.fx.some(f => f.kind !== 'sound') || fxBusyUntil > performance.now() + 30)) {
+    if (isCpu && !D.sim && (D.fx.some(f => f.kind !== 'sound') || fxBusyUntil > vnow() + 30)) {
       const s2 = st, myD = D;
       render();
-      setTimeout(() => { if (D === myD && !D.over) step(s2); }, Math.max(0, fxBusyUntil - performance.now()) + 350);
+      later(() => { if (D === myD && !D.over) step(s2); }, Math.max(0, fxBusyUntil - vnow()) + 350);
       return;
     }
     if (isCpu && D.cfg.ai === 'hard' && !D.sim) {
@@ -456,12 +487,18 @@ function step(resumeSt) {
     render();
     D.silent = false;
     // lascia finire l'animazione delle carte attivate prima di aprire la finestra di scelta
-    const wait = fxBusyUntil - performance.now();
-    if (wait > 0) setTimeout(() => { if (D && D.req === req) ask(req); }, wait + 200);
+    const wait = fxBusyUntil - vnow();
+    if (wait > 0) later(() => { if (D && D.req === req) ask(req); }, wait + 200);
     else ask(req);
     return;
   }
   render();
+}
+/* replay: dopo una mossa con animazioni si aspetta che finiscano, più una piccola pausa */
+function afterWatchMove() {
+  render(); replayBar();
+  const myD = D;
+  later(() => { if (D === myD && !D.over) step(); }, Math.max(350, fxBusyUntil - vnow() + 550));
 }
 /* dopo una mossa della CPU: mostra le animazioni e aspetta prima di continuare */
 function afterCpuMove() {
@@ -471,9 +508,9 @@ function afterCpuMove() {
   const myD = D;
   const pause = { slow: 2600, normal: 1500, fast: 700 }[D.cfg.speed || 'slow'] || 2600;
   // dopo una battaglia i tempi sono già quelli giusti (attacco successivo 1,5 s dopo il danno)
-  const wait = D.fxBattle ? Math.max(150, fxBusyUntil - performance.now())
-    : Math.max(D.cfg.ai === 'off' ? 400 : pause, fxBusyUntil - performance.now() + pause * 0.6);
-  setTimeout(() => { if (D === myD && !D.over) step(); }, wait);
+  const wait = D.fxBattle ? Math.max(150, fxBusyUntil - vnow())
+    : Math.max(D.cfg.ai === 'off' ? 400 : pause, fxBusyUntil - vnow() + pause * 0.6);
+  later(() => { if (D === myD && !D.over) step(); }, wait);
 }
 /* tasto pausa: ferma la CPU per prendersi il tempo di guardare il campo */
 const PAUSE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
@@ -496,7 +533,7 @@ function togglePause() {
   if (!D || D.over) return;
   D.paused = !D.paused;
   sfx('tap');
-  pauseUI();
+  pauseUI(); replayBar();
   if (!D.paused && D.onResume) { const f = D.onResume; D.onResume = null; f(); }
 }
 /* "la CPU sta pensando" (livello Difficile) */
@@ -513,7 +550,7 @@ function send(resp) {
 }
 /* risposta del giocatore */
 function answer(resp) {
-  if (!D || !D.req) return;
+  if (!D || !D.req || D.watch) return;
   dismissSheet();
   closeZoom();
   D.mode = null; D.picks = []; D.hint = ''; D.tsel = null;
@@ -1236,19 +1273,19 @@ async function planHard(cands) {
   if (D !== base || base.over) return null;
   if (viaWorker) return viaWorker;
   let best = null;
-  const t0 = performance.now(), scores = [];
+  const t0 = vnow(), scores = [];
   let n = 0;
   for (const c of cands) {
-    await new Promise(r => setTimeout(r, 0));
+    await new Promise(r => later(r, 0));
     if (D !== base || base.over) return null;
     const sc = simulate(base, prefix, c.resp, mode);
     n++;
     if (!best || sc > best.sc) best = { c, sc };
     scores.push(sc);
-    if (performance.now() - t0 > HARD_BUDGET) break;
+    if (vnow() - t0 > HARD_BUDGET) break;
   }
   best = keepUnlessWorth(cands, scores, best);
-  console.debug(`[IA] ${n}/${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
+  console.debug(`[IA] ${n}/${cands.length} alternative valutate in ${Math.round(vnow() - t0)} ms (storia: ${prefix.length} scelte)`);
   return best && best.c;
 }
 
@@ -1286,10 +1323,10 @@ function simWorker() {
 async function planInWorker(base, prefix, cands) {
   const sw = simWorker();
   if (!sw) return null;
-  try { await Promise.race([sw.ready, new Promise((_, rej) => setTimeout(() => rej(new Error('avvio lento')), 15000))]); } catch { return null; }
+  try { await Promise.race([sw.ready, new Promise((_, rej) => later(() => rej(new Error('avvio lento')), 15000))]); } catch { return null; }
   const add = [...scripts].filter(([n]) => !sw.sent.has(n));
   add.forEach(([n]) => sw.sent.add(n));
-  const id = ++sw.seq, t0 = performance.now();
+  const id = ++sw.seq, t0 = vnow();
   const job = { cfg: base.cfg, setup: base.setup, me: base.me, aiUsed: base.aiUsed ? [...base.aiUsed] : null, aiSteps: base.aiSteps, aiStepTurn: base.aiStepTurn,
     prefix, cands: cands.map(c => c.resp), mode: cands.mode, budget: HARD_BUDGET, scripts: add };
   const r = await new Promise(res => { sw.jobs.set(id, res); sw.w.postMessage({ type: 'sim', id, job }); });
@@ -1297,7 +1334,7 @@ async function planInWorker(base, prefix, cands) {
   let best = null;
   r.scores.forEach((sc, i) => { if (sc !== null && (!best || sc > best.sc)) best = { c: cands[i], sc }; });
   best = keepUnlessWorth(cands, r.scores, best);
-  console.debug(`[IA] (worker) ${r.scores.length}/${cands.length} alternative valutate in ${Math.round(performance.now() - t0)} ms (storia: ${prefix.length} scelte)`);
+  console.debug(`[IA] (worker) ${r.scores.length}/${cands.length} alternative valutate in ${Math.round(vnow() - t0)} ms (storia: ${prefix.length} scelte)`);
   return best && best.c;
 }
 /* dentro il Worker: avvio con i dati ricevuti dalla pagina */
@@ -1319,9 +1356,9 @@ export async function workerBoot(m) {
 export function workerSim(job) {
   for (const [n, t] of job.scripts || []) scripts.set(n, t);
   const base = { cfg: job.cfg, setup: job.setup, me: job.me, aiUsed: job.aiUsed ? new Map(job.aiUsed) : null, aiSteps: job.aiSteps, aiStepTurn: job.aiStepTurn };
-  const t0 = performance.now(), out = [];
+  const t0 = vnow(), out = [];
   for (const resp of job.cands) {
-    if (out.length && performance.now() - t0 > job.budget) break;
+    if (out.length && vnow() - t0 > job.budget) break;
     out.push(simulate(base, job.prefix, resp, job.mode));
   }
   return out;
@@ -1391,7 +1428,7 @@ function q(p, loc) { return E.core.duelQueryLocation(D.h, { flags: QF, controlle
 function actionMap() {
   const map = new Map();
   const r = D.req;
-  if (!r || r.player !== D.me) return map;
+  if (!r || r.player !== D.me || D.watch) return map;
   const add = (list, label, resp, cat) => (list || []).forEach((c, i) => {
     const k = keyOf(c.controller, c.location, c.sequence);
     if (!map.has(k)) map.set(k, []);
@@ -1460,7 +1497,7 @@ function onTarget(k) {
     if (req.max === 1) { targetDone(); return true; }
     render();
     const myReq = req;
-    setTimeout(() => { if (D && D.req === myReq && D.mode === 'target' && D.tsel.size === myReq.max) targetDone(); }, 380);
+    later(() => { if (D && D.req === myReq && D.mode === 'target' && D.tsel.size === myReq.max) targetDone(); }, 380);
     return true;
   }
   render();
@@ -1714,7 +1751,7 @@ function cpuCaption() {
   if (!c) { c = document.createElement('div'); c.className = 'dcpu'; v.appendChild(c); }
   c.innerHTML = `<b>CPU</b> ${esc(last[last.length - 1])}`;
   c.classList.remove('show'); void c.offsetWidth; c.classList.add('show');
-  clearTimeout(c._t); c._t = setTimeout(() => c.classList.remove('show'), 2600);
+  clearTimeout(c._t); c._t = later(() => c.classList.remove('show'), 2600);
 }
 
 /* "ATK 2500 (orig. 2000)" con colore: verde se aumentato, rosso se diminuito */
@@ -1762,7 +1799,7 @@ let fxBusyUntil = 0;
 function playFx() {
   const list = D.fx.splice(0);
   const v = view();
-  const now = performance.now();
+  const now = vnow();
   // tutto in fila, nell'ordine in cui è successo: fasce delle fasi, catene, spostamenti, evocazioni…
   // battaglia: il danno arriva all'impatto; l'attacco successivo 1,5 s dopo il danno
   let cur = Math.max(0, fxBusyUntil - now), moved = false, battle = false, battleMark = 0;
@@ -1807,7 +1844,7 @@ function playFx() {
     // dopo il danno di una battaglia si lascia leggere il numero (e scendere i LP) prima di qualsiasi altra cosa
     else if (fx.kind === 'hit' || fx.kind === 'heal') { if (battle) { battleMark = cur; cur += 1500; } else cur += 700; }
     else if (fx.kind !== 'sound') cur += 60;
-    setTimeout(() => {
+    later(() => {
       if (!D) return;
       if (fx.kind === 'sound') return sfx(fx.name);
       if (fx.kind === 'banner') return showBanner(fx);
@@ -1823,7 +1860,7 @@ function playFx() {
       if (fx.kind === 'hit' || fx.kind === 'heal') {
         // prima compare il numero grande (es. −2000), subito dopo i Life Points scendono
         const myD = D;
-        setTimeout(() => {
+        later(() => {
           if (D !== myD) return;
           if (D.lpPend) D.lpPend[fx.player] = Math.max(0, D.lpPend[fx.player] - 1);
           if (fx.from !== undefined) tweenLp(fx.player, fx.from, fx.to, fx.to === 0 && fx.kind === 'hit' ? 1800 : 0);
@@ -1833,13 +1870,13 @@ function playFx() {
           pulse(el, 'fx-' + fx.kind, 700);
         }
         // colpo finale: al posto del numero del danno, i LP grandi al centro che scendono fino a 0
-        if (fx.kind === 'hit' && fx.to === 0 && fx.from > 0) { const myD = D; setTimeout(() => { if (D === myD) lpKo(v, fx.player, fx.from); }, 350); return; }
+        if (fx.kind === 'hit' && fx.to === 0 && fx.from > 0) { const myD = D; later(() => { if (D === myD) lpKo(v, fx.player, fx.from); }, 350); return; }
         // numero grande: in basso al centro per me, in alto al centro per l'avversario
         const big = document.createElement('div');
         big.className = `dlpbig ${fx.kind} ${fx.player === D.me ? 'me' : 'opp'}`;
         big.innerHTML = `<b>${fx.kind === 'hit' ? '−' : '+'}${fx.amount}</b><small>${fx.player === D.me ? 'I tuoi LP' : "LP dell'avversario"}: ${D.lp[fx.player]}</small>`;
         v.appendChild(big);
-        setTimeout(() => big.remove(), 1800);
+        later(() => big.remove(), 1800);
         return;
       }
       const el = fx.key && v.querySelector(`.dc[data-k="${fx.key}"]`);
@@ -1871,7 +1908,7 @@ function tweenLp(p, from, to, durOver) {
   cancelAnimationFrame(lpTw[p]); lpTw[p] = 0;
   if (reduceMotion() || from === to) { D.lpDisp[p] = to; return setLpText(p); }
   const myD = D, t0 = performance.now();
-  const dur = durOver || Math.min(1500, 700 + Math.abs(to - from) * 0.25);
+  const dur = (durOver || Math.min(1500, 700 + Math.abs(to - from) * 0.25)) * TS;
   let lastTick = 0;
   const frame = now => {
     if (D !== myD) return;
@@ -1913,7 +1950,7 @@ function showNegate(fx) {
     el = ghost;
   }
   sealCard(el);
-  if (ghost) setTimeout(() => ghost.remove(), SEAL_MS + 100);
+  if (ghost) later(() => ghost.remove(), SEAL_MS + 100);
 }
 /* negazione: un sigillo magico si apre sotto la carta, due catene la incrociano e un lucchetto-sigillo la blocca;
    la carta si spegne, poi le catene si spezzano e tutto svanisce (circa 2 secondi) */
@@ -1942,9 +1979,9 @@ function sealCard(el) {
   document.body.appendChild(f);
   el.classList.add('sealed');
   // il lucchetto si chiude: la carta sobbalza
-  setTimeout(() => { if (el.isConnected) pulse(el, 'sl-hit', 300); }, 650);
-  setTimeout(() => f.classList.add('break'), SEAL_MS - 420);
-  setTimeout(() => { f.remove(); el.classList.remove('sealed'); }, SEAL_MS);
+  later(() => { if (el.isConnected) pulse(el, 'sl-hit', 300); }, 650);
+  later(() => f.classList.add('break'), SEAL_MS - 420);
+  later(() => { f.remove(); el.classList.remove('sealed'); }, SEAL_MS);
 }
 /* la carta negata sul tavolo si congela: brina che avanza dai bordi, schegge di ghiaccio che schizzano,
    fiocchi e vapore gelido intorno per tutta la durata, poi si scioglie in polvere di ghiaccio (circa 3 secondi) */
@@ -1969,13 +2006,14 @@ function freezeCard(el) {
     + Array.from({ length: 16 }, () => `<b class="fz-dust" style="--x:${R(0, 100)}%;--y:${R(15, 90)}%;--dx:${R(-24, 24)}px;--dl:${R(0, 0.25)}s;--s:${R(0.6, 1.6)}"></b>`).join('');
   document.body.appendChild(f);
   el.classList.add('frozen');
-  setTimeout(() => f.classList.add('melt'), FREEZE_HOLD);
-  setTimeout(() => { f.remove(); el.classList.remove('frozen'); }, FREEZE_HOLD + 600);
+  later(() => f.classList.add('melt'), FREEZE_HOLD);
+  later(() => { f.remove(); el.classList.remove('frozen'); }, FREEZE_HOLD + 600);
 }
 
 /* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */
 function undo() {
   if (!D || D.over) return;
+  if (D.watch) return toast('Nel replay non si annulla: usa pausa e ⏭');
   const h = D.history.length;
   const cps = D.checkpoints.filter(c => c < h || (c === h && !(D.req && D.req.player === D.me && (D.req.type === 10 || D.req.type === 11))));
   // se sono fermo su una scelta del tavolo, torno alla mossa precedente; se sono a metà di un'attivazione, all'inizio di essa
@@ -2032,7 +2070,7 @@ function showBanner(fx) {
     ? `<b>Turno ${fx.turn}</b><small>${fx.mine ? 'Tocca a te' : "Turno dell'avversario"}</small>`
     : `<b>${PHASE_BANNER[fx.phase]}</b><small>${fx.mine ? 'Il tuo turno' : 'Avversario'}</small>`;
   v.appendChild(b);
-  setTimeout(() => b.remove(), fx.turn ? 1450 : fx.mine ? 950 : 1250);
+  later(() => b.remove(), fx.turn ? 1450 : fx.mine ? 950 : 1250);
 }
 /* elemento del tavolo che corrisponde a un luogo del motore */
 function locEl(lp) {
@@ -2149,7 +2187,7 @@ function cancelAttack(animate) {
   const p = D && D.atkPose;
   if (!p) return;
   D.atkPose = null;
-  if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }); setTimeout(() => aim.remove(), 260); }
+  if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }); later(() => aim.remove(), 260); }
   if (p.lethalFx) lethalDrop(p.lethalFx);
   const el = view() && view().querySelector(`.dc[data-k="${p.key}"]`);
   if (!el) return;
@@ -2193,10 +2231,10 @@ function strikeAttack(fx) {
   const done = () => { el.style.zIndex = ''; };
   anim.onfinish = done; anim.oncancel = done;
   // la traccia si "consuma" durante lo scatto
-  if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.wind + T.dash, fill: 'forwards' }); setTimeout(() => aim.remove(), T.wind + T.dash + 50); }
+  if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.wind + T.dash, fill: 'forwards' }); later(() => aim.remove(), T.wind + T.dash + 50); }
   if (p.lethalFx) lethalGo(p.lethalFx, g, T);
   // scia durante lo scatto
-  setTimeout(() => {
+  later(() => {
     if (!el.isConnected) return;
     const NG = GFX === 'low' ? 0 : lethal ? (GFX === 'high' ? 10 : 8) : (GFX === 'high' ? 5 : 4);
     for (let k = 1; k <= NG; k++) {
@@ -2208,11 +2246,11 @@ function strikeAttack(fx) {
       const dly = k * 24;
       ghost.animate([{ transform: atkPose(g, -0.09, 1.28), opacity: 0 }, { transform: atkPose(g, g.reach * 0.5, 1.22), opacity: Math.max(0.08, 0.5 - k * (lethal ? 0.05 : 0.08)), offset: 0.4 }, { transform: atkPose(g, g.reach, 1.16), opacity: 0 }],
         { duration: T.dash + 60, delay: dly, easing: 'cubic-bezier(.55, 0, 1, .6)', fill: 'both' });
-      setTimeout(() => ghost.remove(), T.dash + 140 + dly);
+      later(() => ghost.remove(), T.dash + 140 + dly);
     }
   }, T.wind);
   // impatto
-  setTimeout(() => {
+  later(() => {
     const ix = g.direct ? g.bx : g.ax + g.dx * (g.reach + 0.12), iy = g.direct ? g.by : g.ay + g.dy * (g.reach + 0.12);
     const burst = document.createElement('div');
     burst.className = 'datk-burst' + (g.direct ? ' direct' : '') + (lethal ? ' lethal' : '');
@@ -2221,7 +2259,7 @@ function strikeAttack(fx) {
     burst.innerHTML = '<i class="f"></i><i class="r"></i><i class="r r2"></i>' + (lethal ? '<i class="r r3"></i>' : '') +
       Array.from({ length: NS }, (_, k) => `<b style="--a:${(k / NS) * 360 + Math.random() * 20}deg;--d:${(lethal ? 120 : 60) + Math.random() * (lethal ? 160 : 60)}px"></b>`).join('');
     document.body.appendChild(burst);
-    setTimeout(() => burst.remove(), lethal ? 1500 : 900);
+    later(() => burst.remove(), lethal ? 1500 : 900);
     if (lethal) lethalImpact(v, ix, iy, 1 - p.attacker);
     const tgt = !g.direct && v.querySelector(`.dc[data-k="${p.tkey}"]`);
     if (tgt && !tgt.classList.contains('empty')) {
@@ -2285,15 +2323,15 @@ function lethalHold(v, g) {
   document.body.appendChild(vd);
   const h = { ov, field, vd, body, timers: [] };
   // fusione: le due sfere girano una attorno all'altra sempre più veloci e si uniscono
-  h.timers.push(setTimeout(() => {
+  h.timers.push(later(() => {
     vd.classList.add('fuse');
     sfx('cutin');
   }, VOID_FUSE - 550));
-  h.timers.push(setTimeout(() => {
+  h.timers.push(later(() => {
     vd.classList.add('fused');
-    const fl = document.createElement('div'); fl.className = 'vo-fuseflash'; document.body.appendChild(fl); setTimeout(() => fl.remove(), 700);
+    const fl = document.createElement('div'); fl.className = 'vo-fuseflash'; document.body.appendChild(fl); later(() => fl.remove(), 700);
     const rg = document.createElement('div'); rg.className = 'vo-fusering';
-    Object.assign(rg.style, { left: g.ax + 'px', top: g.ay + 'px' }); document.body.appendChild(rg); setTimeout(() => rg.remove(), 900);
+    Object.assign(rg.style, { left: g.ax + 'px', top: g.ay + 'px' }); document.body.appendChild(rg); later(() => rg.remove(), 900);
     if (body) body.animate([{ transform: 'none' }, { transform: 'translate(5px, -3px)' }, { transform: 'translate(-4px, 3px)' }, { transform: 'translate(2px, 1px)' }, { transform: 'none' }], { duration: 320 });
   }, VOID_FUSE));
   return h;
@@ -2301,13 +2339,13 @@ function lethalHold(v, g) {
 /* l'attacco parte: la sfera viola vola sul bersaglio, ingrandendosi, e cancella tutto lungo la strada */
 function lethalGo(h, g, T) {
   const travel = T.wind + T.dash;
-  setTimeout(() => { if (h.field) h.field.classList.remove('dl-zoom'); }, travel + 200);
-  setTimeout(() => h.ov.classList.add('go'), travel);
-  setTimeout(() => h.ov.remove(), travel + 900);
+  later(() => { if (h.field) h.field.classList.remove('dl-zoom'); }, travel + 200);
+  later(() => h.ov.classList.add('go'), travel);
+  later(() => h.ov.remove(), travel + 900);
   const vd = h.vd;
   vd.classList.add('fused');
   const tx = g.bx - g.ax, ty = g.by - g.ay;
-  setTimeout(() => {
+  later(() => {
     // la scia: un solco di vuoto viola-nero
     const len = Math.hypot(tx, ty);
     const tr = document.createElement('div');
@@ -2317,8 +2355,8 @@ function lethalGo(h, g, T) {
     tr.style.setProperty('--t', (T.dash + 80) + 'ms');
     tr.innerHTML = '<i></i>';
     document.body.appendChild(tr);
-    setTimeout(() => tr.classList.add('out'), T.dash + 500);
-    setTimeout(() => tr.remove(), T.dash + 1300);
+    later(() => tr.classList.add('out'), T.dash + 500);
+    later(() => tr.remove(), T.dash + 1300);
   }, T.wind);
   vd.animate([
     { transform: 'translate(0, 0) scale(1)' },
@@ -2327,19 +2365,19 @@ function lethalGo(h, g, T) {
   ], { duration: travel, easing: 'cubic-bezier(.6, 0, .9, .6)', fill: 'forwards' });
   if (h.body) h.body.animate([{ transform: 'none' }, { transform: 'translate(3px, -2px)' }, { transform: 'translate(-3px, 2px)' }, { transform: 'translate(2px, 2px)' }, { transform: 'translate(-2px, -1px)' }, { transform: 'none' }],
     { duration: T.dash, delay: T.wind, iterations: 1 });
-  setTimeout(() => vd.remove(), travel + 40);
-  setTimeout(() => { if (h.body) h.body.classList.remove('dl-void'); }, travel + 700);
+  later(() => vd.remove(), travel + 40);
+  later(() => { if (h.body) h.body.classList.remove('dl-void'); }, travel + 700);
 }
 function lethalDrop(h) {
   h.timers.forEach(clearTimeout);
   if (h.field) h.field.classList.remove('dl-zoom');
   if (h.body) h.body.classList.remove('dl-void');
-  h.ov.classList.add('go'); setTimeout(() => h.ov.remove(), 900);
-  h.vd.classList.add('out'); setTimeout(() => h.vd.remove(), 500);
+  h.ov.classList.add('go'); later(() => h.ov.remove(), 900);
+  h.vd.classList.add('out'); later(() => h.vd.remove(), 500);
 }
 /* impatto: la sfera esplode in una cupola viola che riempie lo schermo, poi onde d'urto e scintille */
 function lethalImpact(v, ix, iy, loser) {
-  const add = (cls, ms, style) => { const e = document.createElement('div'); e.className = cls; if (style) Object.assign(e.style, style); document.body.appendChild(e); setTimeout(() => e.remove(), ms); return e; };
+  const add = (cls, ms, style) => { const e = document.createElement('div'); e.className = cls; if (style) Object.assign(e.style, style); document.body.appendChild(e); later(() => e.remove(), ms); return e; };
   add('vo-blast', 1300, { left: ix + 'px', top: iy + 'px' });
   add('dl-flash', 1100);
   for (let k = 0; k < 3; k++) {
@@ -2367,7 +2405,7 @@ function lpKo(v, p, from) {
   d.className = 'dlpko ' + (p === D.me ? 'me' : 'opp');
   d.innerHTML = `<small>${p === D.me ? 'I tuoi LP' : "LP dell'avversario"}</small><b>${from}</b>`;
   v.appendChild(d);
-  const b = d.querySelector('b'), myD = D, t0 = performance.now(), dur = 1700;
+  const b = d.querySelector('b'), myD = D, t0 = performance.now(), dur = 1700 * TS;
   const frame = now => {
     if (D !== myD || !d.isConnected) return;
     const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 2.4);
@@ -2375,8 +2413,8 @@ function lpKo(v, p, from) {
     if (k < 1) requestAnimationFrame(frame); else d.classList.add('zero');
   };
   requestAnimationFrame(frame);
-  setTimeout(() => d.classList.add('out'), dur + 900);
-  setTimeout(() => d.remove(), dur + 1400);
+  later(() => d.classList.add('out'), dur + 900);
+  later(() => d.remove(), dur + 1400);
 }
 
 const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2432,7 +2470,7 @@ function makePortal(cx, cy, w, cls = '') {
   return pt;
 }
 function closePortal(pt, after = 0) {
-  setTimeout(() => {
+  later(() => {
     pt.classList.add('closing');
     // onda d'urto quando il portale si richiude
     const sw = document.createElement('div');
@@ -2440,8 +2478,8 @@ function closePortal(pt, after = 0) {
     Object.assign(sw.style, { left: pt.style.left, top: pt.style.top });
     sw.style.setProperty('--w', pt.style.getPropertyValue('--w'));
     document.body.appendChild(sw);
-    setTimeout(() => sw.remove(), 600);
-    setTimeout(() => pt.remove(), 380);
+    later(() => sw.remove(), 600);
+    later(() => pt.remove(), 380);
   }, after);
 }
 function portalBanish(fx, a, b, show, toEl) {
@@ -2454,7 +2492,7 @@ function portalBanish(fx, a, b, show, toEl) {
   const vf = document.createElement('div');
   vf.className = 'dportal-flash';
   document.body.appendChild(vf);
-  setTimeout(() => vf.remove(), 1300);
+  later(() => vf.remove(), 1300);
   const card = document.createElement('div');
   card.className = 'dfly dportal-card';
   card.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
@@ -2473,7 +2511,7 @@ function portalBanish(fx, a, b, show, toEl) {
   // 2) la zona delle carte bandite resta vuota finché la carta non esce dal secondo portale
   const pile = toEl && toEl.classList.contains('dpile') ? toEl : null;
   if (pile) pile.style.visibility = 'hidden';
-  setTimeout(() => {
+  later(() => {
     card.remove();
     const p2 = makePortal(bx, by, Math.max(b.width, b.height) * 2.3, 'out');
     const c2 = document.createElement('div');
@@ -2490,9 +2528,9 @@ function portalBanish(fx, a, b, show, toEl) {
       { transform: `scale(${fit}) rotate(${landRot}deg)`, filter: 'brightness(1)', opacity: 1 }
     ], { duration: 650, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'both' });
     closePortal(p2, 520);
-    setTimeout(() => { c2.remove(); if (pile) pile.style.visibility = ''; }, 700);
+    later(() => { c2.remove(); if (pile) pile.style.visibility = ''; }, 700);
   }, 1050);
-  setTimeout(() => { if (pile) pile.style.visibility = ''; }, 2200);   // sicurezza
+  later(() => { if (pile) pile.style.visibility = ''; }, 2200);   // sicurezza
 }
 
 /* ---------- effetti della grafica Alta ---------- */
@@ -2523,7 +2561,7 @@ function summonFx(el, fx) {
   else inner = '<i class="pillar"></i><i class="ring"></i>' + (kind === 'pendulum' ? '<i class="arc"></i>' : '');
   box.innerHTML = inner;
   document.body.appendChild(box);
-  setTimeout(() => box.remove(), 1500);
+  later(() => box.remove(), 1500);
 }
 /* mostro importante: striscia con l'illustrazione che attraversa lo schermo (come in Master Duel) */
 function cutIn(fx) {
@@ -2538,7 +2576,7 @@ function cutIn(fx) {
     <div class="ci-name"><small>${fx.how === 60 ? 'Evocazione Normale' : 'Evocazione Speciale'}</small><b>${esc(nameOf(fx.code))}</b><span>ATK ${ci.data.attack}${t & T.LINK ? '' : ' / DEF ' + ci.data.defense}</span></div>`;
   view().appendChild(d);
   sfx('cutin');
-  setTimeout(() => d.remove(), 1500);
+  later(() => d.remove(), 1500);
 }
 /* carta che lascia il campo: si spezza in frammenti (con la sua immagine) che volano verso il Cimitero */
 function debris(fx, a, b, banish) {
@@ -2558,7 +2596,7 @@ function debris(fx, a, b, banish) {
       { transform: `translate(${ox}px, ${oy}px) rotate(${rot * 0.4}deg) scale(.95)`, opacity: 1, filter: 'brightness(1.1)', offset: 0.35 },
       { transform: `translate(${bx}px, ${by}px) rotate(${rot}deg) scale(.25)`, opacity: 0, filter: banish ? 'brightness(2) hue-rotate(180deg)' : 'brightness(.6)' }
     ], { duration: 780 + Math.random() * 200, delay: dl, easing: 'cubic-bezier(.3, .6, .4, 1)', fill: 'both' });
-    setTimeout(() => f.remove(), 1100 + dl);
+    later(() => f.remove(), 1100 + dl);
   }
   // lampo dove c'era la carta
   const fl = document.createElement('div');
@@ -2566,14 +2604,14 @@ function debris(fx, a, b, banish) {
   Object.assign(fl.style, { left: a.left + a.width / 2 + 'px', top: a.top + a.height / 2 + 'px' });
   fl.style.setProperty('--w', a.width + 'px');
   document.body.appendChild(fl);
-  setTimeout(() => fl.remove(), 600);
+  later(() => fl.remove(), 600);
   const toEl = locEl(fx.to);
-  if (toEl && toEl.classList.contains('dc')) { toEl.style.visibility = 'hidden'; setTimeout(() => { toEl.style.visibility = ''; }, 900); }
+  if (toEl && toEl.classList.contains('dc')) { toEl.style.visibility = 'hidden'; later(() => { toEl.style.visibility = ''; }, 900); }
 }
 
 function pulse(el, cls, ms) {
   el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
-  setTimeout(() => el.classList.remove(cls), ms);
+  later(() => el.classList.remove(cls), ms);
 }
 /* la carta attivata si ingrandisce al centro dello schermo con un bagliore */
 /* numeri della catena sulle carte del tavolo (1, 2, 3…) finché non si risolvono */
@@ -2592,7 +2630,7 @@ function addChainBadge(fx) {
 function dropChainBadge(n) {
   const b = D.chainBadges && D.chainBadges[n];
   if (!b) return;
-  b.classList.add('done'); setTimeout(() => b.remove(), 450);
+  b.classList.add('done'); later(() => b.remove(), 450);
   delete D.chainBadges[n];
 }
 /* carta scelta come bersaglio: mirino che si stringe sulla carta (rosso se l'ha scelta l'avversario);
@@ -2610,9 +2648,9 @@ function showTarget(fx) {
   t.innerHTML = '<i class="tg-frame"></i><i class="tg-ring"></i><b class="tg-c a"></b><b class="tg-c b"></b><b class="tg-c c"></b><b class="tg-c d"></b>'
     + (fx.mine ? '' : '<span class="tg-tag">BERSAGLIO</span>');
   document.body.appendChild(t);
-  const drop = () => { if (!t.isConnected) return; t.classList.add('out'); setTimeout(() => t.remove(), 350); };
-  if (fx.hold && !fx.mine) { D.targetMarks = D.targetMarks || []; D.targetMarks.push({ n: fx.link, drop }); setTimeout(drop, 20000); }
-  else setTimeout(drop, fx.mine ? 900 : 1900);
+  const drop = () => { if (!t.isConnected) return; t.classList.add('out'); later(() => t.remove(), 350); };
+  if (fx.hold && !fx.mine) { D.targetMarks = D.targetMarks || []; D.targetMarks.push({ n: fx.link, drop }); later(drop, 20000); }
+  else later(drop, fx.mine ? 900 : 1900);
 }
 function clearTargetMarks(n) {
   if (!D || !D.targetMarks) return;
@@ -2639,7 +2677,7 @@ function showResolve(fx) {
   d.innerHTML = `<div class="rs-num"><small>Catena</small><b>${fx.n}</b></div>
     <div class="rs-card"><img src="${imgS(fx.code)}" alt=""><span><small>Si risolve${fx.total ? ` · ${fx.total - fx.n + 1} di ${fx.total}` : ''}</small><b>${esc(nameOf(fx.code))}</b><em>${fx.mine ? 'Tu' : 'Avversario'}</em></span></div>`;
   v.appendChild(d);
-  setTimeout(() => d.remove(), 1800);
+  later(() => d.remove(), 1800);
 }
 /* ---------- particelle di luce che galleggiano sul campo ---------- */
 /* prestazioni (fase 4): quando il campo non si vede (finestra di scelta grande, carta ingrandita, altra scheda
@@ -2657,7 +2695,7 @@ function idleCheck() {
   document.documentElement.classList.toggle('duel-idle', c);
   setArenaPaused(c);
 }
-function idleSoon() { if (!idleRaf) idleRaf = requestAnimationFrame(idleCheck); else return; setTimeout(() => { if (idleRaf) { cancelAnimationFrame(idleRaf); idleCheck(); } }, 300); }
+function idleSoon() { if (!idleRaf) idleRaf = requestAnimationFrame(idleCheck); else return; later(() => { if (idleRaf) { cancelAnimationFrame(idleRaf); idleCheck(); } }, 300); }
 function fxIdleWatch(v) {
   if (typeof MutationObserver === 'undefined') return;
   if (!idleObs) {
@@ -2709,17 +2747,17 @@ function statChanges(v) {
   // fino al momento giusto si vedono ancora i valori vecchi
   const setVals = (el, atk, def) => { const is = el.querySelectorAll('.stat i'); if (is[0]) is[0].textContent = atk; if (is[1]) is[1].textContent = def; };
   changes.forEach(ch => { const el = v.querySelector(`.dc[data-k="${ch.k}"]`); if (el) setVals(el, ch.old.atk, ch.old.def); });
-  const wait = Math.max(0, fxBusyUntil - performance.now() - 350);
+  const wait = Math.max(0, fxBusyUntil - vnow() - 350);
   const myD = D;
-  setTimeout(() => {
+  later(() => {
     if (D !== myD) return;
-    changes.forEach((ch, i) => setTimeout(() => {
+    changes.forEach((ch, i) => later(() => {
       const el = view().querySelector(`.dc[data-k="${ch.k}"]`);
       if (!el) return;
       const dA = ch.cur.atk - ch.old.atk, dD = ch.cur.def - ch.old.def;
       const delta = dA || dD, up = delta > 0;
       // numero che scorre
-      const t0 = performance.now(), dur = 650;
+      const t0 = performance.now(), dur = 650 * TS;
       const tick = t => {
         const e = view().querySelector(`.dc[data-k="${ch.k}"]`);
         if (!e || D !== myD) return;
@@ -2736,7 +2774,7 @@ function statChanges(v) {
       tag.innerHTML = `<i>${up ? '▲' : '▼'}</i>${up ? '+' : '−'}${Math.abs(delta)}${dA ? '' : ' <small>DEF</small>'}`;
       Object.assign(tag.style, { left: r.left + r.width / 2 + 'px', top: r.top + 'px' });
       document.body.appendChild(tag);
-      setTimeout(() => tag.remove(), 1500);
+      later(() => tag.remove(), 1500);
       if (i === 0) sfx(up ? 'heal' : 'move');
     }, i * 140));
   }, wait);
@@ -2758,7 +2796,7 @@ function burnCard(fx) {
   c.style.setProperty('--ox', ox + '%'); c.style.setProperty('--oy', oy + '%');
   c.innerHTML = (fx.code ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>') + '<i class="bn-edge"></i>';
   document.body.appendChild(c);
-  setTimeout(() => c.remove(), 1550);
+  later(() => c.remove(), 1550);
   sfx('move');
   // braci che salgono e cenere che cade, dal fronte del fuoco
   const N = gfxHigh() ? 22 : 12;
@@ -2780,7 +2818,7 @@ function burnCard(fx) {
       { transform: `translate(${dx * 0.3}px, ${dy * 0.25}px) scale(1)`, opacity: 1, offset: 0.15 },
       { transform: `translate(${dx}px, ${dy}px) scale(.4) rotate(${ash ? 180 : 0}deg)`, opacity: 0 }
     ], { duration: dur, delay: dl, easing: 'cubic-bezier(.2, .6, .4, 1)', fill: 'both' });
-    setTimeout(() => p.remove(), dur + dl + 20);
+    later(() => p.remove(), dur + dl + 20);
   }
 }
 
@@ -2803,7 +2841,7 @@ function flipCover(fx, delay) {
   el.style.visibility = 'hidden';
   fx.cover = ov;
   // sicurezza: se qualcosa va storto il dorso sparisce comunque
-  setTimeout(() => { if (ov.isConnected) { ov.remove(); const e = view().querySelector(`.dc[data-k="${fx.key}"]`); if (e) e.style.visibility = ''; } }, delay + 2500);
+  later(() => { if (ov.isConnected) { ov.remove(); const e = view().querySelector(`.dc[data-k="${fx.key}"]`); if (e) e.style.visibility = ''; } }, delay + 2500);
 }
 function flipCard(fx) {
   const ov = fx.cover;
@@ -2818,7 +2856,7 @@ function flipCard(fx) {
     { transform: 'perspective(700px) translateZ(0) rotateY(0deg)', filter: 'brightness(1)' },
     { transform: 'perspective(700px) translateZ(40px) rotateY(90deg)', filter: 'brightness(1.6)' }
   ], { duration: 260, easing: 'cubic-bezier(.5, 0, .9, .5)', fill: 'forwards' });
-  setTimeout(() => {
+  later(() => {
     ov.remove();
     const e = view().querySelector(`.dc[data-k="${fx.key}"]`);
     if (!e) return;
@@ -2834,7 +2872,7 @@ function flipCard(fx) {
     const sh = document.createElement('i');
     sh.className = 'dflip-shine';
     e.appendChild(sh);
-    setTimeout(() => sh.remove(), 800);
+    later(() => sh.remove(), 800);
   }, 250);
 }
 
@@ -2855,7 +2893,7 @@ function activateFx(el, fx) {
   d.innerHTML = '<i class="ac-glow"></i><i class="ac-ring"></i><i class="ac-ring r2"></i><i class="ac-pillar"></i>' +
     Array.from({ length: gfxHigh() ? 18 : 12 }, (_, k) => `<b style="--x:${(Math.random() * 2 - 1).toFixed(2)};--dl:${(k * 0.05 + Math.random() * 0.12).toFixed(2)}s;--h:${(0.7 + Math.random() * 0.6).toFixed(2)}"></b>`).join('');
   view().appendChild(d);   // sotto la carta grande della catena
-  setTimeout(() => d.remove(), 1600);
+  later(() => d.remove(), 1600);
   // la carta si solleva un poco, con il bagliore del suo colore
   el.animate([
     { scale: '1', filter: 'none' },
@@ -2879,7 +2917,7 @@ function dissolveCard(fx) {
   Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
   c.innerHTML = `<img src="${imgS(fx.code)}" alt=""><i></i>`;
   document.body.appendChild(c);
-  setTimeout(() => c.remove(), 1000);
+  later(() => c.remove(), 1000);
   // dove va la luce: verso il mostro appena evocato (o verso l'alto)
   const tEl = fx.toKey && view().querySelector(`.dc[data-k="${fx.toKey}"]`);
   const tr = tEl && tEl.getBoundingClientRect();
@@ -2900,10 +2938,10 @@ function dissolveCard(fx) {
       { transform: `translate(${ox}px, ${oy}px) scale(1)`, opacity: 1, offset: 0.4 },
       { transform: `translate(${tx - sx}px, ${ty - sy}px) scale(.3)`, opacity: tr ? 0.9 : 0 }
     ], { duration: dur, delay: dl, easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'both' });
-    setTimeout(() => p.remove(), dur + dl + 20);
+    later(() => p.remove(), dur + dl + 20);
   }
   // all'arrivo, un piccolo bagliore sul mostro nuovo
-  if (tEl) setTimeout(() => { const e = view().querySelector(`.dc[data-k="${fx.toKey}"]`); if (e) e.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.8) drop-shadow(0 0 12px #ffd27a)' }, { filter: 'brightness(1)' }], { duration: 600 }); }, 950);
+  if (tEl) later(() => { const e = view().querySelector(`.dc[data-k="${fx.toKey}"]`); if (e) e.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(1.8) drop-shadow(0 0 12px #ffd27a)' }, { filter: 'brightness(1)' }], { duration: 600 }); }, 950);
 }
 
 function showChainCard(fx) {
@@ -2913,7 +2951,7 @@ function showChainCard(fx) {
   d.className = 'dfx-card' + (fx.mine ? '' : ' opp') + (ct & T.SPELL ? ' spell' : ct & T.TRAP ? ' trap' : '');
   d.innerHTML = `<div class="dfx-glow"></div><img src="${imgL(fx.code)}" alt="" onerror="this.src='${imgS(fx.code)}'"><span>Catena ${fx.n} · ${esc(nameOf(fx.code))}</span>`;
   v.appendChild(d);
-  setTimeout(() => d.remove(), 1800);
+  later(() => d.remove(), 1800);
 }
 
 
@@ -3074,11 +3112,11 @@ function peekCode(code, hl) {
   document.body.appendChild(z);
   scrollMark(z);
   // il dito ancora appoggiato non deve chiuderla subito
-  const opened = performance.now();
+  const opened = vnow();
   z.addEventListener('click', e => {
-    if (performance.now() - opened < 350) return;
+    if (vnow() - opened < 350) return;
     if (e.target.closest('.dz-info') && e.target.closest('.dz-info').scrollHeight > e.target.closest('.dz-info').clientHeight) return;
-    z.classList.add('out'); setTimeout(() => z.remove(), 180);
+    z.classList.add('out'); later(() => z.remove(), 180);
   });
 }
 (function sheetPeek() {
@@ -3086,14 +3124,14 @@ function peekCode(code, hl) {
   if (!sh) return;
   let timer = null, fired = false, xy = null;
   const html = document.documentElement;
-  const release = () => { clearTimeout(timer); xy = null; setTimeout(() => html.classList.remove('no-select'), 700); };
+  const release = () => { clearTimeout(timer); xy = null; later(() => html.classList.remove('no-select'), 700); };
   sh.addEventListener('pointerdown', e => {
     const b = e.target.closest('[data-code]');
     if (!b || e.button > 0 || !D) return;
     fired = false; xy = [e.clientX, e.clientY];
     html.classList.add('no-select');
     clearTimeout(timer);
-    timer = setTimeout(() => {
+    timer = later(() => {
       fired = true;
       try { const sl = window.getSelection(); if (sl) sl.removeAllRanges(); } catch { /* niente */ }
       if (navigator.vibrate) { try { navigator.vibrate(12); } catch { /* niente */ } }
@@ -3122,7 +3160,7 @@ function closeZoom() {
   const z = v && v.querySelector('.dzoom');
   if (!z) return;
   z.classList.add('out');
-  setTimeout(() => z.remove(), 180);
+  later(() => z.remove(), 180);
 }
 function openZoom(code, c, where, acts, srcEl, hl) {
   const old = view().querySelector('.dzoom');
@@ -3173,7 +3211,7 @@ function onPile(pk) {
     const k = keyOf(p, loc, i);
     return `<button class="dtile${acts.has(k) ? ' act' : ''}" data-k="${k}" data-code="${c.code}"><img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')"><span>${esc(nameOf(c.code))}</span></button>`;
   }).reverse().join('')}</div>` : '<p class="muted">Vuoto.</p>'}`, { tall: true });
-  document.querySelectorAll('#sheet .dtile').forEach(b => { b.onclick = () => { dismissSheet(); setTimeout(() => onCard(b.dataset.k), 240); }; });
+  document.querySelectorAll('#sheet .dtile').forEach(b => { b.onclick = () => { dismissSheet(); later(() => onCard(b.dataset.k), 240); }; });
 }
 
 /* ---------- finestre di scelta ---------- */
@@ -3387,22 +3425,24 @@ function askAnnounce(req, onClose) {
     document.getElementById('annRes').innerHTML = out.map(ci => `<button class="dchain" data-id="${ci.data.code}"><img src="${imgS(ci.data.code)}" alt="" onerror="this.classList.add('noimg')"><span><b>${esc(ci.name)}</b></span></button>`).join('');
     document.querySelectorAll('#annRes [data-id]').forEach(b => { b.onclick = () => answer({ type: 18, card: +b.dataset.id }); });
   };
-  setTimeout(() => inp.focus(), 260);
+  later(() => inp.focus(), 260);
 }
 
 function finish() {
   if (!D.over) D.over = { winner: -1 };
+  saveReplay();
   const won = D.over.winner === D.me;
   render();
   const myD = D;
-  const wait = Math.max(0, fxBusyUntil - performance.now()) + (fxBusyUntil > performance.now() ? 900 : 0);
-  setTimeout(() => { if (D === myD) showEnd(won); }, wait);
+  const wait = Math.max(0, fxBusyUntil - vnow()) + (fxBusyUntil > vnow() ? 900 : 0);
+  later(() => { if (D === myD) showEnd(won); }, wait);
 }
 function showEnd(won) {
-  setTimeout(() => sfx(D && D.over && D.over.winner < 0 ? 'phase' : won ? 'win' : 'lose'), 300);
+  if (D && D.watch) return watchEnd();
+  later(() => sfx(D && D.over && D.over.winner < 0 ? 'phase' : won ? 'win' : 'lose'), 300);
   openSheet(`<div class="dend ${won ? 'won' : 'lost'}"><b>${D.over.winner < 0 ? 'Duello terminato' : won ? 'Hai vinto!' : 'Hai perso'}</b>
     <span>Turno ${D.turn} · LP ${D.lp[D.me]} contro ${D.lp[1 - D.me]}</span></div>
-    <div class="row-btns"><button class="btn" data-do="exit">Esci</button><button class="btn primary" data-do="again">Rigioca</button></div>`);
+    <div class="row-btns"><button class="btn" data-do="exit">Esci</button><button class="btn" data-do="rewatch">🎬 Rivedi</button><button class="btn primary" data-do="again">Rigioca</button></div>`);
   document.querySelectorAll('#sheet [data-do]').forEach(b => { b.onclick = () => { dismissSheet(); barAction(b.dataset.do); }; });
 }
 
@@ -3425,7 +3465,8 @@ function barAction(what) {
     case 'm2': return answer({ type: 0, action: 2, index: null });
     case 'autoplace': return answer({ type: r.type === 18 ? 10 : 9, places: freePlaces(r) });
     case 'reopen': D.minimized = false; render(); return ask(r);
-    case 'again': return start(D.cfg);
+    case 'again': return start(D.watch ? D.watch.rep.cfg0 || D.cfg : D.cfg);
+    case 'rewatch': { const r = D.watch ? D.watch.rep : loadReplays()[0]; return r ? watchReplay(r) : toast('Nessun replay salvato'); }
     case 'exit': return closeDuel();
   }
 }
@@ -3496,7 +3537,7 @@ function rollDice(body, ai) {
         if (a === b) {
           res.textContent = `Pareggio (${a} a ${b}): si rilancia!`;
           sfx('phase');
-          return setTimeout(roll, 1100);
+          return later(roll, 1100);
         }
         const iWon = a > b;
         (iWon ? slotMe : slotOp).classList.add('win');
@@ -3512,7 +3553,7 @@ function rollDice(body, ai) {
           const cpuFirst = (D_cfgAi === 'easy' || D_cfgAi === 'off') ? chance(0.5) : true /* normale e difficile iniziano */;
           sfx('turn');
           res.innerHTML = `${a} contro ${b}: vince l'avversario, che sceglie di <b>${cpuFirst ? 'iniziare' : 'passare: inizi tu'}</b>`;
-          setTimeout(() => resolve(cpuFirst ? 'opp' : 'me'), 1900);
+          later(() => resolve(cpuFirst ? 'opp' : 'me'), 1900);
         }
       }, 90);
     };
@@ -3549,7 +3590,7 @@ function fieldArenaSoon() {
     if (l && l.key.endsWith('|8|5') && !(D.solvedDone && D.solvedDone.has(n))) return;   // in catena: si aspetta
   }
   clearTimeout(fieldArenaT);
-  fieldArenaT = setTimeout(updateFieldArena, Math.max(0, fxBusyUntil - performance.now()));
+  fieldArenaT = later(updateFieldArena, Math.max(0, fxBusyUntil - vnow()));
 }
 function updateFieldArena() {
   if (!D || !D.cfg.fieldArena || !D.state) return;
@@ -3631,7 +3672,7 @@ function revealDraw(code, from, done) {
   a1.onfinish = () => {
     // 2) si gira
     el.querySelector('.ddc-inner').animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(180deg)' }], { duration: 420, easing: 'ease-in-out', fill: 'forwards' });
-    setTimeout(() => {
+    later(() => {
       // 3) vola nella mano (in fondo a destra della mano)
       const hand = v.querySelector('.dhand');
       const hr = hand ? hand.getBoundingClientRect() : { left: window.innerWidth / 2, top: window.innerHeight - 80, width: 0, height: 80 };
@@ -3683,6 +3724,8 @@ function ensureView() {
       if (b.dataset.do === 'log') return showLog();
       if (b.dataset.do === 'undo') return undo();
       if (b.dataset.do === 'pause') return togglePause();
+      if (b.dataset.do === 'rp-one') return watchOne();
+      if (b.dataset.do === 'rp-speed') return watchSpeed(+b.dataset.s);
       if (b.dataset.do === 'sound') return toggleSound(b);
       if (b.dataset.do === 'chainmode') {
         const order = ['auto', 'always', 'never'];
@@ -3705,15 +3748,15 @@ function ensureView() {
       if (D.mode === 'target' && onTarget(card.dataset.k)) return;
       pulse(card, 'tap', 260);
       sfx('tap');
-      setTimeout(() => onCard(card.dataset.k, card), 140);
+      later(() => onCard(card.dataset.k, card), 140);
     }
   });
   return v;
 }
 
 function confirmQuit() {
-  if (D && D.over) return closeDuel();
-  openSheet(`<h2>Uscire dal duello?</h2><p class="muted">Il duello in corso andrà perso.</p>
+  if (D && (D.over || D.watch)) return closeDuel();
+  openSheet(`<h2>Uscire dal duello?</h2><p class="muted">Il duello in corso finirà qui (resta nei replay fino a questo punto).</p>
     <div class="row-btns"><button class="btn" data-x="0">Continua a giocare</button><button class="btn primary" data-x="1">Esci</button></div>`);
   document.querySelectorAll('#sheet [data-x]').forEach(b => { b.onclick = () => { dismissSheet(); if (b.dataset.x === '1') closeDuel(); }; });
 }
@@ -3721,6 +3764,8 @@ function confirmQuit() {
 function closeDuel() {
   dismissSheet();
   closeZoom();
+  if (D && !D.over) saveReplay();          // partita interrotta: si salva lo stesso fin dove è arrivata
+  setTimeScale(1);
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
   stopArena();
   const v = view();
@@ -3729,8 +3774,11 @@ function closeDuel() {
   if (typeof renderHome === 'function') renderHome();
 }
 
-async function start(cfg) {
+async function start(cfg, rep) {
   const v = ensureView();
+  setTimeScale(1);
+  v.querySelectorAll('.dreplay').forEach(x => x.remove());
+  v.classList.toggle('watching', !!rep);
   fxIdleWatch(v);
   dismissSheet();
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
@@ -3754,6 +3802,14 @@ async function start(cfg) {
     if (miss.length) toast(`Carte non ancora disponibili nel motore: ${miss.slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}`);
     progress('Preparo gli effetti delle carte…');
     await prepareScripts([...cfg.mine.cards, ...cfg.opp.cards]);
+    if (rep) {
+      createDuel(cfg, null, { me: rep.setup.me, seed: rep.setup.seed.map(x => BigInt(x)), orders: rep.setup.orders });
+      D.watch = { rep, q: rep.history.slice(), n: 0, total: rep.history.length };
+      setTimeScale(watchSpeedSaved());
+      replayBar();
+      step();
+      return;
+    }
     const first = cfg.first === 'random' ? await rollDice(body, cfg.ai) : cfg.first;
     createDuel(cfg, first);
     if (cfg.ai === 'hard') simWorker();
@@ -3764,6 +3820,89 @@ async function start(cfg) {
       <div>Controlla la connessione e riprova: la prima volta servono circa 10 MB.</div>
       <button class="btn primary" data-do="exit">Torna indietro</button></div>`;
   }
+}
+
+/* ============================================================
+   REPLAY: le ultime 20 partite. Il motore è deterministico: basta salvare impostazione iniziale
+   (deck mescolati e seme) e l'elenco delle scelte; per rivederla si rigiocano le stesse scelte.
+   Un replay pesa pochi KB.
+   ============================================================ */
+const REPLAY_KEY = 'combolab.replays.v1', REPLAY_MAX = 20;
+export function loadReplays() { try { return JSON.parse(localStorage.getItem(REPLAY_KEY)) || []; } catch { return []; } }
+function storeReplays(list) {
+  for (let n = list.length; n > 0; n--) {
+    try { localStorage.setItem(REPLAY_KEY, JSON.stringify(list.slice(0, n))); return true; } catch {}   // spazio pieno: si tolgono i più vecchi
+  }
+  return false;
+}
+function saveReplay() {
+  if (!D || D.sim || D.watch || D.savedReplay || D.history.length < 4) return;
+  D.savedReplay = true;
+  const c = D.cfg;
+  const side = x => ({ name: x.name, cards: x.cards, hand: x.hand || [], board: x.board || null, versions: x.versions || null });
+  const r = {
+    v: 1, id: Date.now().toString(36), at: Date.now(), mine: c.mine.name || 'Tu', opp: c.opp.name || 'Avversario',
+    result: !D.over ? 'stop' : D.over.winner === D.me ? 'won' : D.over.winner < 0 ? 'draw' : 'lost',
+    turn: D.turn, lp: [D.lp[D.me], D.lp[1 - D.me]],
+    cfg: { rules: c.rules, sandbox: c.sandbox, test: c.test, ai: c.ai, speed: c.speed, arena: c.arena, gfx: c.gfx, fieldArena: c.fieldArena, first: c.first, mine: side(c.mine), opp: side(c.opp) },
+    setup: { me: D.setup.me, seed: D.setup.seed.map(String), orders: D.setup.orders },
+    history: JSON.parse(JSON.stringify(D.history, (k, v) => typeof v === 'bigint' ? v.toString() : v))
+  };
+  storeReplays([r, ...loadReplays()].slice(0, REPLAY_MAX));
+}
+export function watchReplay(r) {
+  const cfg = Object.assign({}, r.cfg, { ai: 'off' });
+  r.cfg0 = r.cfg;
+  return start(cfg, r);
+}
+const RP_SPEEDS = [0.5, 1, 1.5, 2];
+const watchSpeedSaved = () => { const v = +(settings.replaySpeed || 1); return RP_SPEEDS.includes(v) ? v : 1; };
+function watchSpeed(v) {
+  if (!RP_SPEEDS.includes(v)) return;
+  settings.replaySpeed = v; saveJSON(KEY_SETTINGS, settings);
+  setTimeScale(v);
+  replayBar();
+}
+/* in pausa: una mossa avanti */
+function watchOne() {
+  if (!D || !D.watch || D.over) return;
+  if (!D.paused) { D.paused = true; pauseUI(); replayBar(); return; }
+  D.watch.one = true;
+  if (D.onResume) { const f = D.onResume; D.onResume = null; f(); }
+}
+function replayBar() {
+  const v = view();
+  if (!v || !D || !D.watch) return;
+  let b = v.querySelector('.dreplay');
+  if (!b) { b = document.createElement('div'); b.className = 'dreplay'; v.appendChild(b); }
+  const W = D.watch, sp = watchSpeedSaved(), pct = W.total ? Math.round(W.n / W.total * 100) : 100;
+  b.innerHTML = `<span class="rp-tag">🎬 Replay</span>
+    <button class="rp-btn" data-do="pause" aria-label="${D.paused ? 'Riprendi' : 'Pausa'}">${D.paused ? '▶' : '⏸'}</button>
+    <button class="rp-btn" data-do="rp-one" aria-label="Una mossa avanti" title="Una mossa avanti">⏭</button>
+    <span class="rp-speeds">${RP_SPEEDS.map(x => `<button class="rp-sp${x === sp ? ' on' : ''}" data-do="rp-speed" data-s="${x}">${String(x).replace('.', ',')}x</button>`).join('')}</span>
+    <span class="rp-n">T${D.turn} · ${W.n}/${W.total}</span>
+    <span class="rp-pos"><i style="width:${pct}%"></i></span>`;
+}
+function watchEnd() {
+  if (!D || !D.watch) return;
+  const r = D.watch.rep, cut = r.result === 'stop';
+  replayBar();
+  openSheet(`<div class="dend"><b>Fine del replay</b>
+    <span>${esc(r.mine)} contro ${esc(r.opp)} · ${cut ? 'partita interrotta a questo punto' : resultText(r)}</span></div>
+    <div class="row-btns"><button class="btn" data-do="exit">Esci</button><button class="btn primary" data-do="rewatch">🎬 Rivedi da capo</button></div>`);
+  document.querySelectorAll('#sheet [data-do]').forEach(b => { b.onclick = () => { dismissSheet(); barAction(b.dataset.do); }; });
+}
+const resultText = r => r.result === 'won' ? 'hai vinto' : r.result === 'lost' ? 'hai perso' : r.result === 'draw' ? 'pareggio' : 'interrotta';
+/* elenco dei replay (dalla schermata Duella) */
+export function openReplays() {
+  const list = loadReplays();
+  const when = t => new Date(t).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  openSheet(`<h2>🎬 Replay</h2><p class="muted small">Le ultime ${REPLAY_MAX} partite, anche quelle interrotte. Tocca per rivederla.</p>
+    ${list.length ? `<div class="rp-list">${list.map((r, i) => `<button class="rp-item ${r.result}" data-i="${i}">
+      <b>${esc(r.mine)} <small>contro</small> ${esc(r.opp)}</b>
+      <span>${when(r.at)} · Turno ${r.turn} · ${resultText(r)} · LP ${r.lp[0]} – ${r.lp[1]}</span></button>`).join('')}</div>`
+      : '<p class="muted">Ancora nessun replay: gioca un duello e comparirà qui.</p>'}`, { tall: true });
+  document.querySelectorAll('#sheet .rp-item').forEach(b => { b.onclick = () => { closeSheet(); watchReplay(list[+b.dataset.i]); }; });
 }
 
 /* cfg: { mine: { name, cards: [codici] }, opp: { name, cards }, first: 'me' | 'opp' | 'random' } */
@@ -3799,4 +3938,4 @@ export async function prepareOffline(decks, progress) {
 }
 
 // per i test automatici
-export const _test = { get D() { return D; }, get E() { return E; }, answer, step, render, info, bot, proxyAnswer, effectHighlight, fx: f => { D.fx.push(f); render(); } };
+export const _test = { get D() { return D; }, get E() { return E; }, closeDuel, answer, step, render, info, bot, proxyAnswer, effectHighlight, fx: f => { D.fx.push(f); render(); } };

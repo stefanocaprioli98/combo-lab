@@ -58,6 +58,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Offline**: con "✈️ Prepara per giocare offline" si scarica tutto e si può duellare senza internet (es. in aereo).
 - **Qualità grafica** Alta / Media / Bassa: in Alta effetti per ogni tipo di evocazione, striscia con l'illustrazione dei mostri importanti e carte che si spezzano.
 - **Bersagli sul campo**: quando un effetto sceglie carte sul campo le tocchi direttamente sul tavolo (mirino rosso).
+- **Replay**: le ultime 20 partite si salvano da sole e si possono rivedere con pausa, una mossa avanti e velocità 0,5x–2x.
 - **Effetto attivato in arancione**: durante una catena, toccando la carta attivata (o la sua riga nella finestra di risposta) vedi evidenziata la parte del testo che si sta attivando.
 - **Bersagli dell'avversario**: le carte che l'avversario prende di mira o sceglie con un effetto si illuminano con un mirino rosso "BERSAGLIO".
 - **Leggi l'effetto** tenendo premuto su una miniatura nelle finestre di scelta (es. carte da aggiungere dal Deck); su computer col tasto destro.

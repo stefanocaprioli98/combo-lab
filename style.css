@@ -2410,3 +2410,34 @@ html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }
   .dz-card img { max-height: 38vh; }
 }
 .sheet-body { overflow-x: hidden; }
+/* ---------- Replay ---------- */
+.duel-replays { width: 100%; margin-top: 8px; }
+#duelView.watching .dbar, #duelView.watching .undo-btn, #duelView.watching .dresume { display: none; }
+.dreplay { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 10px); transform: translateX(-50%); z-index: 22;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 16px);
+  padding: 6px 8px; border-radius: 14px; background: rgba(12, 12, 18, .92); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+.rp-tag { font-size: 11px; font-weight: 700; color: var(--accent); padding: 0 4px; }
+.rp-btn { width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 15px; }
+.rp-speeds { display: flex; gap: 3px; }
+.rp-sp { min-width: 40px; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--muted); font-size: 12px; font-weight: 700; }
+.rp-sp.on { background: var(--accent); color: #1a1200; border-color: var(--accent); }
+.rp-pos { position: relative; flex: 1 1 100%; height: 18px; border-radius: 9px; background: var(--panel2); overflow: hidden; }
+.rp-pos i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.rp-pos small { position: relative; display: block; text-align: center; font-size: 11px; line-height: 18px; color: var(--text); }
+.rp-list { display: grid; gap: 8px; }
+.rp-item { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line);
+  background: var(--panel2); color: var(--text); font: inherit; border-left: 4px solid var(--muted); }
+.rp-item.won { border-left-color: #4caf7a; }
+.rp-item.lost { border-left-color: #e0566a; }
+.rp-item b { font-size: 14px; }
+.rp-item b small { color: var(--muted); font-weight: 400; }
+.rp-item span { font-size: 12px; color: var(--muted); }
+#duelView.watching .duel-body { padding-bottom: 92px; }
+/* barra del replay compatta: una riga, avanzamento come linea sottile in alto */
+.dreplay { flex-wrap: nowrap; gap: 5px; padding: 7px 8px 6px; bottom: calc(env(safe-area-inset-bottom) + 6px); overflow: hidden; }
+.rp-btn { width: 32px; height: 30px; font-size: 13px; flex: none; }
+.rp-sp { min-width: 0; height: 28px; padding: 0 7px; font-size: 11px; }
+.rp-tag { font-size: 10px; white-space: nowrap; }
+.rp-pos { position: absolute; left: 0; right: 0; top: 0; height: 3px; flex: none; border-radius: 0; background: rgba(255, 255, 255, .08); }
+.rp-pos small { display: none; }
+.rp-n { font-size: 10px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }

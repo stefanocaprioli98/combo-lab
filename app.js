@@ -1095,6 +1095,7 @@ function renderDuelSetup() {
       <p class="muted small" id="duelChainInfo"></p>
     </div>
     <button class="btn primary big" id="duelStart">Inizia il duello</button>
+    <button class="btn duel-replays" id="duelReplays">🎬 Replay delle ultime partite</button>
     <p class="muted small">La prima volta vengono scaricati circa 10 MB (motore, database ed effetti delle carte), poi restano sul dispositivo.</p>
     <div class="offline-row"><button class="btn offline-btn" id="duelOffline">✈️ Prepara per giocare offline</button>${settings.duelOffline ? '<button class="btn offline-del" id="duelOfflineDel" title="Rimuovi i dati offline">🗑 Rimuovi</button>' : ''}</div>
     <p class="muted small" id="duelOfflineInfo">${settings.duelOffline ? `Pronto offline dal ${new Date(settings.duelOffline.at).toLocaleDateString('it-IT')} per ${settings.duelOffline.decks} deck (${settings.duelOffline.cards} carte). Se aggiungi deck o carte, ripetilo.` : 'Scarica tutto il necessario per duellare senza internet (aereo, metro…) con i tuoi deck attuali.'}</p>
@@ -1253,6 +1254,10 @@ function renderDuelSetup() {
       toast('Non sono riuscito a rimuovere i dati');
       delBtn.disabled = false;
     }
+  };
+  $('#duelReplays').onclick = async () => {
+    const m = await import('./duel.js');
+    m.openReplays();
   };
   $('#duelStart').onclick = async () => {
     const mine = pick.mine, opp = pick.opp;

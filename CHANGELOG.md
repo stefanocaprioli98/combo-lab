@@ -5,6 +5,19 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 12 dicembre 2026
+
+### v110 — Duella: replay delle ultime 20 partite
+- Ogni partita viene salvata da sola come **replay**, anche se la interrompi (fino al punto in cui sei arrivato).
+  Si tengono le ultime 20.
+- **Dove trovarli**: nella schermata Duella, "🎬 Replay delle ultime partite"; a fine duello c'è anche "🎬 Rivedi".
+- **Durante la visione**: pausa/play, ⏭ una mossa avanti (in pausa) e velocità **0,5x · 1x · 1,5x · 2x**. La velocità
+  vale per tutto: animazioni, fasce delle fasi, pause tra le mosse. Resta quella scelta l'ultima volta.
+- Un replay pesa pochi KB (circa 3-5 KB a partita): si salvano solo il mazzo mescolato e le scelte fatte, e la partita
+  viene rigiocata dal motore. Prove fatte: la partita rivista è identica all'originale, mossa per mossa.
+- Limite: se in futuro cambia lo script di una carta usata nella partita, un replay vecchio potrebbe andare diversamente
+  da quel punto.
+
 ## 7 dicembre 2026
 
 ### v109 — CPU: risposte più intelligenti e staple usate come al tavolo
