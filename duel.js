@@ -614,14 +614,14 @@ function onMsg(m) {
       const link = D.chainLinks[m.chain_size];
       log(`  …${link ? nameOf(link.code) + ': ' : ''}${m.type === 75 ? 'attivazione annullata' : 'effetto annullato'}`, 'chain');
       // l'animazione va sulla carta che nega (l'anello che si sta risolvendo), non su quella negata
-      const by = D.solving && D.solving !== m.chain_size ? D.chainLinks[D.solving] : null;
+      // l'animazione (congelamento) va sulla carta negata
       if (link) {
-        const key = by ? by.key : link.key, kl = +String(key).split('|')[1];
+        const key = link.key, kl = +String(key).split('|')[1];
         // posizione della carta adesso (a fine catena potrebbe essere già nel Cimitero)
         const fv = !D.sim && (kl === L.MZONE || kl === L.SZONE) && view() ? view().querySelector(`.dfield .dc[data-k="${key}"]`) : null;
         const rect = fv && !fv.classList.contains('empty') ? fv.getBoundingClientRect() : null;
-        D.fx.push({ kind: 'negate', code: by ? by.code : link.code, key, rect: rect && rect.width ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
-          mine: by ? by.mine : link.mine, n: m.chain_size, act: m.type === 75 });
+        D.fx.push({ kind: 'negate', code: link.code, key, rect: rect && rect.width ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : null,
+          mine: link.mine, n: m.chain_size, act: m.type === 75 });
       }
       break;
     }
@@ -1813,7 +1813,7 @@ function playFx() {
     else if (fx.kind === 'chain') cur += 1150;
     else if (fx.kind === 'resolve') cur += 1900;     // ogni anello della catena si risolve con calma
     else if (fx.kind === 'resolved') cur += 250;
-    else if (fx.kind === 'negate') cur += SEAL_MS;
+    else if (fx.kind === 'negate') cur += FREEZE_MS;
     else if (fx.kind === 'move') {
       const ban = GFX !== 'low' && (fx.to.location & 0x3ff) === L.REMOVED && (fx.from.location & 0x3ff) !== L.REMOVED;
       // tributo / materiale: si scioglie in luce che va verso il mostro evocato subito dopo
@@ -1931,17 +1931,17 @@ function showNegate(fx) {
   // la zona c'è ma la carta se n'è già andata: la copia della carta va esattamente in quella zona
   const zr = el && el.getBoundingClientRect();
   if (el && (el.classList.contains('empty') || !zr.width)) { if (zr && zr.width) fx.rect = { left: zr.left, top: zr.top, width: zr.width, height: zr.height }; el = null; }
-  sfx('seal');
+  sfx('negate');
   if (reduceMotion()) return;
   // la carta non è sul campo (es. hand trap dalla mano): una copia della carta, grande come quelle del tavolo,
-  // compare nella metà del campo di chi l'ha attivata e viene sigillata lì
+  // compare nella metà del campo di chi l'ha attivata e viene congelata lì
   let ghost = null;
   if (!el) {
     const ref = v.querySelector('.dzones .dc, .dc[data-k]'), vr = v.getBoundingClientRect();
     const w = fx.rect ? fx.rect.width : ref ? ref.getBoundingClientRect().width : 62, h = fx.rect ? fx.rect.height : w * 86 / 59;
     ghost = document.createElement('div');
     ghost.className = 'dseal-ghost';
-    // nella zona dove stava la carta che nega; se non era sul campo (es. dalla mano) nella metà campo di chi l'ha usata
+    // nella zona dove stava la carta negata; se non era sul campo (es. dalla mano) nella metà campo di chi l'ha attivata
     Object.assign(ghost.style, { width: w + 'px', height: h + 'px',
       left: (fx.rect ? fx.rect.left : vr.left + vr.width / 2 - w / 2) + 'px',
       top: (fx.rect ? fx.rect.top : vr.top + vr.height * (fx.mine ? 0.62 : 0.3) - h / 2) + 'px' });
@@ -1949,65 +1949,48 @@ function showNegate(fx) {
     document.body.appendChild(ghost);
     el = ghost;
   }
-  sealCard(el);
-  if (ghost) later(() => ghost.remove(), SEAL_MS + 100);
+  freezeCard(el);
+  if (ghost) later(() => ghost.remove(), FREEZE_MS + 80);
 }
-/* negazione: un sigillo magico si apre sotto la carta, due catene la incrociano e un lucchetto-sigillo la blocca;
-   la carta si spegne, poi le catene si spezzano e tutto svanisce (circa 2 secondi) */
-const SEAL_MS = 2000;
-function sealCard(el) {
-  const r = el.getBoundingClientRect();
-  const f = document.createElement('div');
-  f.className = 'dseal' + (GFX === 'low' ? ' lite' : '');
-  const diag = Math.hypot(r.width, r.height), ang = Math.atan2(r.height, r.width) * 180 / Math.PI;
-  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  f.style.setProperty('--cw', r.width + 'px');
-  f.style.setProperty('--len', diag * 1.18 + 'px');
-  f.style.setProperty('--ang', ang + 'deg');
-  const R = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
-  const bits = GFX === 'low' ? 0 : gfxHigh() ? 18 : 10;
-  f.innerHTML = `<i class="sl-circle"><svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="47" class="c1"/><circle cx="50" cy="50" r="40" class="c2"/>
-      <path class="hx" d="M50 12 L83 69 L17 69 Z M50 88 L17 31 L83 31 Z"/>
-      <circle cx="50" cy="50" r="26" class="c3"/></svg></i>
-    <i class="sl-dim"></i>
-    <i class="sl-chain a"><u></u></i><i class="sl-chain b"><u></u></i>
-    <i class="sl-wave"></i>
-    <i class="sl-lock"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" class="o"/>
-      <circle cx="20" cy="20" r="13.5" class="i"/><path class="k" d="M20 12.5a4 4 0 0 1 2.2 7.3l1.6 8.2h-7.6l1.6-8.2A4 4 0 0 1 20 12.5z"/></svg></i>`
-    + Array.from({ length: bits }, (_, k) => `<b class="sl-bit" style="--a:${Math.round(k * 360 / bits + Math.random() * 14)}deg;--d:${R(0.8, 1.5)};--s:${R(0.6, 1.2)}"></b>`).join('');
-  document.body.appendChild(f);
-  el.classList.add('sealed');
-  // il lucchetto si chiude: la carta sobbalza
-  later(() => { if (el.isConnected) pulse(el, 'sl-hit', 300); }, 650);
-  later(() => f.classList.add('break'), SEAL_MS - 420);
-  later(() => { f.remove(); el.classList.remove('sealed'); }, SEAL_MS);
-}
-/* la carta negata sul tavolo si congela: brina che avanza dai bordi, schegge di ghiaccio che schizzano,
-   fiocchi e vapore gelido intorno per tutta la durata, poi si scioglie in polvere di ghiaccio (circa 3 secondi) */
-const FREEZE_HOLD = 2600;
+/* negazione = congelamento (circa 1,5 s), solo trasformazioni e opacità (fluido su iPhone):
+   il ghiaccio sale dal basso e copre la carta, brina e cristalli crescono dai bordi, il ghiaccio si incrina
+   con un piccolo scossone, un riflesso passa sopra, poi tutto si scioglie */
+const FREEZE_MS = 1500;
+const FROST_SVG = `<svg viewBox="0 0 59 86" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linecap="round">
+  <path d="M0 0L14 12M6 5L4 11M9 8L15 6M14 12L22 15M14 12L16 21" stroke-width=".9"/>
+  <path d="M59 0L45 13M53 5L55 12M50 9L44 7M45 13L37 16M45 13L43 22" stroke-width=".9"/>
+  <path d="M0 86L13 72M5 81L3 74M9 76L16 79M13 72L21 69M13 72L15 63" stroke-width=".9"/>
+  <path d="M59 86L46 73M54 81L56 74M50 77L43 79M46 73L38 70M46 73L44 64" stroke-width=".9"/>
+  <path d="M29.5 30v26M18 43h23M21 35l17 16M38 35L21 51M29.5 34l-3-3M29.5 34l3-3M29.5 52l-3 3M29.5 52l3 3M22 43l-3-3M22 43l-3 3M37 43l3-3M37 43l3 3" stroke-width="1.1" opacity=".85"/>
+</g></svg>`;
+const CRACK_SVG = `<svg viewBox="0 0 59 86" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M31 40L24 28L27 18L21 6M24 28L14 25L6 29M31 40L42 34L50 37L57 30M42 34L44 22M31 40L28 53L34 64L31 78M28 53L17 58L10 69M34 64L45 67L52 79" stroke-width="1.1"/>
+</g></svg>`;
 function freezeCard(el) {
+  // centro dalla posizione attuale, misure "vere" della carta (senza ingrandimenti/rimpicciolimenti in corso)
   const r = el.getBoundingClientRect();
+  const w = el.offsetWidth || r.width, h = el.offsetHeight || r.height;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   const f = document.createElement('div');
-  f.className = 'dfreeze';
-  Object.assign(f.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  f.style.setProperty('--cw', r.width + 'px');
-  const R = (a, b) => (a + Math.random() * (b - a)).toFixed(2);
-  f.innerHTML = '<i class="fz-ring"></i><i class="fz-frost"></i><i class="fz-shine"></i>'
-    // schegge di ghiaccio che schizzano via quando la carta si congela
-    + Array.from({ length: 16 }, (_, k) => `<b class="fz-chip" style="--a:${Math.round(k * 22.5 + Math.random() * 15)}deg;--d:${R(0.7, 1.3)};--s:${R(0.6, 1.2)}"></b>`).join('')
-    // stelline di ghiaccio che continuano a brillare
-    + Array.from({ length: 9 }, () => `<b class="fz-spark" style="--x:${R(6, 94)}%;--y:${R(6, 94)}%;--dl:${R(0.15, 1.2)}s;--s:${R(0.6, 1.3)}"></b>`).join('')
-    // fiocchi di neve che girano intorno alla carta
-    + Array.from({ length: 26 }, () => `<b class="fz-snow" style="--x:${R(-15, 115)}%;--y:${R(-10, 105)}%;--dx:${R(-26, 26)}px;--dy:${R(-40, 24)}px;--dl:${R(0, 1.4)}s;--t:${R(1.2, 2.2)}s;--s:${R(0.8, 1.8)}"></b>`).join('')
-    // vapore gelido che sale
-    + Array.from({ length: 5 }, () => `<b class="fz-mist" style="--x:${R(10, 90)}%;--dl:${R(0.2, 1.6)}s;--s:${R(0.8, 1.4)}"></b>`).join('')
-    // polvere e pezzetti di ghiaccio che cadono quando si scioglie
-    + Array.from({ length: 16 }, () => `<b class="fz-dust" style="--x:${R(0, 100)}%;--y:${R(15, 90)}%;--dx:${R(-24, 24)}px;--dl:${R(0, 0.25)}s;--s:${R(0.6, 1.6)}"></b>`).join('');
+  f.className = 'dfz' + (GFX === 'low' ? ' lite' : '');
+  Object.assign(f.style, { left: cx - w / 2 + 'px', top: cy - h / 2 + 'px', width: w + 'px', height: h + 'px' });
+  // cristalli dai bordi: posizione (%), rotazione (verso l'esterno), ritardo
+  const spikes = GFX === 'low' ? [] : [[8, 0, -30, 0], [50, 0, 0, 40], [92, 0, 30, 20], [100, 35, 90, 60], [100, 75, 100, 10],
+    [92, 100, 150, 50], [45, 100, 180, 30], [6, 100, 210, 70], [0, 60, 270, 20], [0, 22, 260, 50]];
+  const nSnow = GFX === 'high' ? 12 : GFX === 'medium' ? 7 : 0;
+  const R = (a, b) => (a + Math.random() * (b - a)).toFixed(1);
+  f.innerHTML = `<i class="fz-ice"></i><i class="fz-frost">${FROST_SVG}</i>
+    ${spikes.map(([x, y, a, d]) => `<i class="fz-sp" style="left:${x}%;top:${y}%;--r:${a}deg;--d:${d}ms;--s:${R(0.75, 1.15)}"></i>`).join('')}
+    <i class="fz-crack">${CRACK_SVG}</i><i class="fz-shine"></i>
+    ${Array.from({ length: nSnow }, () => `<i class="fz-snow" style="left:${R(10, 90)}%;top:${R(15, 85)}%;--x:${R(-38, 38)}px;--y:${R(-46, 10)}px;--d:${R(80, 420)}ms"></i>`).join('')}`;
   document.body.appendChild(f);
-  el.classList.add('frozen');
-  later(() => f.classList.add('melt'), FREEZE_HOLD);
-  later(() => { f.remove(); el.classList.remove('frozen'); }, FREEZE_HOLD + 600);
+  // scossone quando il ghiaccio si incrina (proprietà "translate": separata da transform, non tocca il layout)
+  if (GFX !== 'low' && el.animate) {
+    try { el.animate([{ translate: '0 0' }, { translate: '-2px 0' }, { translate: '2px 0' }, { translate: '-1px 0' }, { translate: '0 0' }],
+      { duration: 220 * TS, delay: 360 * TS, easing: 'linear' }); } catch {}
+  }
+  speedAnims();
+  later(() => f.remove(), FREEZE_MS);
 }
 
 /* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */

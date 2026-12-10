@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v111 — Duella: la negazione congela la carta negata
+- Nuova animazione della negazione: **la carta negata si congela**. Il ghiaccio sale dal basso e la copre, brina e
+  cristalli crescono dai bordi, il ghiaccio si incrina con un piccolo scossone, passa un riflesso e poi si scioglie.
+- Dura circa **1,5 secondi** (prima 2) e compare **solo sulla carta negata**. Se la carta negata non è sul campo
+  (es. un hand trap dalla mano), ne compare una copia nella metà campo di chi l'ha attivata.
+- Suono di ghiaccio che si forma e si incrina al posto delle catene.
+- Fluida su iPhone: si animano solo trasformazioni e opacità; con grafica Bassa niente cristalli né fiocchi.
+- Nei replay segue la velocità scelta (0,5x–2x).
+
 ### v110 — Duella: replay delle ultime 20 partite
 - Ogni partita viene salvata da sola come **replay**, anche se la interrompi (fino al punto in cui sei arrivato).
   Si tengono le ultime 20.
