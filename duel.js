@@ -310,6 +310,8 @@ function createDuel(cfg, first, setup) {
   const me = setup ? setup.me : first === 'opp' ? 1 : 0;
   const seed = setup ? setup.seed : [r64(), r64(), r64(), r64()];
   const orders = setup ? setup.orders : {};
+  // Regno delle Ombre (solo Edison): una volta per duello, a inizio di un turno casuale tra il 3 e il 6
+  const shadowTurn = setup ? setup.shadowTurn || 0 : cfg.rules === 'edison' && !cfg.sandbox ? 3 + rnd(4) : 0;
   // Life Points e carte in mano iniziali (Modalità Sperimentale: per giocatore)
   const boardOf = p => (p === me ? cfg.mine.board : cfg.opp.board) || null;
   const teamOf = p => {
@@ -386,7 +388,7 @@ function createDuel(cfg, first, setup) {
   const lp0 = teamOf(0).startingLP, lp1 = teamOf(1).startingLP;
   D = { h, me, cfg, fx: [], prev: new Map(), prevHand: new Map(), lp: [lp0, lp1], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
     mode: null, picks: [], minimized: false, botRetry: 0, missing, busy: false,
-    setup: { me, seed, orders }, history: [], checkpoints: [], chainLinks: {} };
+    setup: { me, seed, orders, shadowTurn }, history: [], checkpoints: [], chainLinks: {} };
   core.startDuel(h);
   if (skipped && !setup) toast(`${skipped} carte non trovate nel database del motore: saltate`);
 }
@@ -419,7 +421,7 @@ function step(resumeSt) {
     if (!req) { console.warn('in attesa senza richiesta'); render(); return; }
     // rigioco dopo "Annulla": le risposte registrate vengono rimandate uguali
     if (D.replay && D.replay.length) { send(D.replay.shift()); continue; }
-    if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.lpDisp = [...D.lp]; D.lpPend = [0, 0]; D.prevHand = new Map(); D.silent = true; D.uiPhase = D.uiTurn = D.uiTp = undefined; }
+    if (D.replay) { D.replay = null; D.fx = []; D.shownLp = [...D.lp]; D.lpDisp = [...D.lp]; D.lpPend = [0, 0]; D.prevHand = new Map(); D.silent = true; D.uiPhase = D.uiTurn = D.uiTp = undefined; shadowState(!!D.shadow); }
     // replay: si rigiocano le scelte registrate, una alla volta, con le animazioni
     if (D.watch) {
       const W = D.watch;
@@ -620,7 +622,9 @@ function onMsg(m) {
     }
     case 73: D.fx.push({ kind: 'resolved', n: m.chain_size }); (D.solvedDone || (D.solvedDone = new Set())).add(m.chain_size); D.solved = Math.max(D.solved || 0, m.chain_size); break;
     case 74: D.chainBy = null; D.chainMax = 0; D.solvedDone = null; D.solved = 0; D.fx.push({ kind: 'chainend' }); break;
-    case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); D.fx.push({ kind: 'banner', turn: D.turn, mine: m.player === D.me }); break;
+    case 40: D.oppEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); D.fx.push({ kind: 'banner', turn: D.turn, mine: m.player === D.me });
+      if (D.setup.shadowTurn && D.turn === D.setup.shadowTurn && !D.shadow) { D.shadow = true; log('Il duello entra nel Regno delle Ombre', 'big'); D.fx.push({ kind: 'shadow' }); }
+      break;
     case 41:
       if (D.atkPose || D.fx.some(f => f.kind === 'attack')) D.fx.push({ kind: 'atkcancel' });   // fase finita: niente colpo in sospeso
       D.phase = m.phase;
@@ -1966,6 +1970,7 @@ function playFx() {
     else if (fx.kind === 'resolve') cur += 1900;     // ogni anello della catena si risolve con calma
     else if (fx.kind === 'resolved') cur += 250;
     else if (fx.kind === 'negate') cur += FREEZE_MS;
+    else if (fx.kind === 'shadow') cur += reduceMotion() ? 0 : SHADOW_IN_MS;
     else if (fx.kind === 'move') {
       const ban = GFX !== 'low' && (fx.to.location & 0x3ff) === L.REMOVED && (fx.from.location & 0x3ff) !== L.REMOVED;
       // tributo / materiale: si scioglie in luce che va verso il mostro evocato subito dopo
@@ -1973,6 +1978,8 @@ function playFx() {
         const next = list.slice(list.indexOf(fx) + 1).find(f => f.kind === 'summon');
         fx.toKey = next ? next.key : null; fx.dissolve = true;
         cur += 380;
+      } else if (D.shadowShown && GFX !== 'low' && (fx.from.location & 0x3ff) === L.MZONE && (fx.to.location & 0x3ff) === L.GRAVE && fx.code) {
+        fx.drag = true; cur += 760;                // Regno delle Ombre: il mostro viene trascinato via da mani d'ombra
       } else if (isBurn(fx) && !ban && GFX !== 'low') { fx.burn = true; cur += 420; }
       else cur += ban ? 650 : 110;
       moved = true;
@@ -2006,8 +2013,9 @@ function playFx() {
       if (fx.kind === 'resolved') { clearTargetMarks(fx.n); return dropChainBadge(fx.n); }
       if (fx.kind === 'chainend') return clearChainBadges();
       if (fx.kind === 'target') return showTarget(fx);
+      if (fx.kind === 'shadow') return shadowEnter();
       if (fx.kind !== 'strike' && fx.kind !== 'atkcancel') sfx(fx.kind === 'move' ? ((fx.from.location & 0x3ff) === L.DECK && (fx.to.location & 0x3ff) === L.HAND ? 'draw' : 'move') : fx.kind);
-      if (fx.kind === 'move') return fx.dissolve ? dissolveCard(fx) : fx.burn ? burnCard(fx) : fly(fx);
+      if (fx.kind === 'move') return fx.dissolve ? dissolveCard(fx) : fx.drag ? shadowDrag(fx) : fx.burn ? burnCard(fx) : fly(fx);
       if (fx.kind === 'flip') return flipCard(fx);
       if (fx.kind === 'hit' || fx.kind === 'heal') {
         // prima compare il numero grande (es. −2000), subito dopo i Life Points scendono
@@ -2143,6 +2151,95 @@ function freezeCard(el) {
   }
   speedAnims();
   later(() => f.remove(), FREEZE_MS);
+}
+
+/* ============================================================
+   REGNO DELLE OMBRE (solo Edison): una volta per duello il campo viene inghiottito dall'ombra e si resta lì
+   fino alla fine. Nebbia viola, vignetta, occhi che si aprono nel buio, carte "possedute", mostri trascinati
+   nel Cimitero da mani d'ombra. Le Magie Terreno non cambiano più lo sfondo. Solo transform/opacity.
+   ============================================================ */
+const SHADOW_IN_MS = 2800;
+let shadowEyesT = 0;
+function shadowState(on) {
+  const v = view();
+  if (!v) return;
+  if (D) D.shadowShown = on;
+  v.classList.toggle('shadow-realm', on);
+  v.querySelectorAll('.dshadow, .dshadow-vig').forEach(x => x.remove());
+  clearTimeout(shadowEyesT);
+  if (!on) return;
+  const sh = document.createElement('div');
+  sh.className = 'dshadow';
+  sh.innerHTML = `<i class="sh-base"></i>${gfxStill() ? '' : '<i class="sh-fog f1"></i><i class="sh-fog f2"></i><i class="sh-fog f3"></i>'}<div class="sh-eyes"></div>`;
+  const arena = v.querySelector('.duel-body');
+  v.insertBefore(sh, arena);
+  const vig = document.createElement('div');
+  vig.className = 'dshadow-vig';
+  v.appendChild(vig);
+  v.querySelectorAll('.dfieldart').forEach(a => a.remove());
+  if (D) D.curFieldArt = 'shadow';
+  setArenaPaused(true);
+  if (!gfxStill()) shadowEyesSoon(2500);
+}
+/* occhi che si aprono nel buio, ogni tanto, ai lati del campo */
+function shadowEyesSoon(ms) {
+  clearTimeout(shadowEyesT);
+  const myD = D;
+  shadowEyesT = later(() => {
+    if (D !== myD || !D || !D.shadowShown) return;
+    const v = view(), box = v && v.querySelector('.sh-eyes');
+    if (box && !document.documentElement.classList.contains('duel-idle') && box.childElementCount < 2) {
+      const e = document.createElement('div');
+      const left = Math.random() < 0.5;
+      e.className = 'sh-eye' + (Math.random() < 0.3 ? ' red' : '');
+      const size = 0.7 + Math.random() * 0.7;
+      Object.assign(e.style, { left: (left ? 2 + Math.random() * 14 : 70 + Math.random() * 16) + '%', top: (8 + Math.random() * 74) + '%' });
+      e.style.setProperty('--s', size.toFixed(2));
+      e.style.setProperty('--look', (left ? 1 : -1) * (2 + Math.random() * 3) + 'px');
+      e.innerHTML = '<i><b></b></i><i><b></b></i>';
+      box.appendChild(e);
+      later(() => e.remove(), 3200);
+    }
+    shadowEyesSoon(4500 + Math.random() * 6500);
+  }, ms);
+}
+/* ingresso: il campo viene inghiottito dall'ombra che si espande dal centro, tutto trema, lampo viola */
+function shadowEnter() {
+  sfx('shadow');
+  if (reduceMotion()) return shadowState(true);
+  const v = view(), field = v.querySelector('.dfield');
+  const fr = (field || v).getBoundingClientRect();
+  const o = document.createElement('div');
+  o.className = 'dshadow-in';
+  o.style.setProperty('--cx', fr.left + fr.width / 2 + 'px');
+  o.style.setProperty('--cy', fr.top + fr.height / 2 + 'px');
+  o.style.setProperty('--r', Math.hypot(innerWidth, innerHeight) / 40 + '');
+  o.innerHTML = `<i class="si-void"></i>${GFX === 'low' ? '' : '<i class="si-ring"></i><i class="si-ring r2"></i>'}<i class="si-flash"></i>`;
+  document.body.appendChild(o);
+  if (field && field.animate && GFX !== 'low') {
+    try { field.animate([{ translate: '0 0' }, { translate: '-2px 1px' }, { translate: '3px -1px' }, { translate: '-4px 2px' }, { translate: '4px -2px' }, { translate: '-3px 1px' }, { translate: '0 0' }],
+      { duration: 1200 * TS, delay: 300 * TS, easing: 'linear' }); } catch {}
+  }
+  speedAnims();
+  later(() => shadowState(true), 1550);
+  later(() => o.remove(), SHADOW_IN_MS);
+}
+/* un mostro mandato al Cimitero: mani d'ombra escono da sotto la carta, la afferrano e la trascinano giù */
+const SHADOW_HAND = `<svg viewBox="0 0 40 64" aria-hidden="true"><path d="M13 64L11 36Q6 31 5 19Q5 14 8.5 15.5L11.5 28L11 8Q11 4 14 4Q16.5 4 16.5 8L17.5 25L18.5 3Q19 0 21.5 0Q24.5 .5 24 4.5L23.2 25.5L26.5 7Q27.5 3.5 30 4.5Q32.5 5.5 31.5 9.5L28.5 29L33 21.5Q35 18.5 37 20.5Q38.5 22.5 36.5 25.5L29.5 40L28 64Z"/></svg>`;
+function shadowDrag(fx) {
+  if (reduceMotion()) return;
+  const toEl = locEl(fx.to);
+  const a = fx.rect;
+  if (!a || !a.width) return fly(fx);
+  const g = document.createElement('div');
+  g.className = 'dshadow-drag';
+  Object.assign(g.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  g.innerHTML = `<i class="sd-pool"></i><div class="sd-card"><img src="${imgS(fx.code)}" alt=""></div><i class="sd-hand l">${SHADOW_HAND}</i><i class="sd-hand r">${SHADOW_HAND}</i>`;
+  document.body.appendChild(g);
+  const isCell = toEl && toEl.classList.contains('dc');
+  if (isCell) toEl.style.visibility = 'hidden';
+  speedAnims();
+  later(() => { g.remove(); if (isCell) toEl.style.visibility = ''; }, 900);
 }
 
 /* ---------- Annulla: torna a prima della mia ultima mossa, rigiocando la partita da capo ---------- */
@@ -2828,7 +2925,7 @@ function idleCheck() {
   idleRaf = 0;
   const c = fieldCovered();
   document.documentElement.classList.toggle('duel-idle', c);
-  setArenaPaused(c);
+  setArenaPaused(c || !!(D && D.shadowShown));
 }
 function idleSoon() { if (!idleRaf) idleRaf = requestAnimationFrame(idleCheck); else return; later(() => { if (idleRaf) { cancelAnimationFrame(idleRaf); idleCheck(); } }, 300); }
 function fxIdleWatch(v) {
@@ -3729,6 +3826,7 @@ function fieldArenaSoon() {
 }
 function updateFieldArena() {
   if (!D || !D.cfg.fieldArena || !D.state) return;
+  if (D.shadowShown) { D.curFieldArt = 'shadow'; view().querySelectorAll('.dfieldart').forEach(a => a.remove()); return; }
   const S = D.state;
   D.fieldSeen = D.fieldSeen || {};
   for (const p of [0, 1]) {
@@ -3914,6 +4012,7 @@ async function start(cfg, rep) {
   setTimeScale(1);
   v.querySelectorAll('.dreplay').forEach(x => x.remove());
   v.classList.toggle('watching', !!rep);
+  shadowState(false);
   fxIdleWatch(v);
   dismissSheet();
   if (D) { try { E.core.destroyDuel(D.h); } catch {} D = null; }
@@ -3938,7 +4037,7 @@ async function start(cfg, rep) {
     progress('Preparo gli effetti delle carte…');
     await prepareScripts([...cfg.mine.cards, ...cfg.opp.cards]);
     if (rep) {
-      createDuel(cfg, null, { me: rep.setup.me, seed: rep.setup.seed.map(x => BigInt(x)), orders: rep.setup.orders });
+      createDuel(cfg, null, { me: rep.setup.me, seed: rep.setup.seed.map(x => BigInt(x)), orders: rep.setup.orders, shadowTurn: rep.setup.shadowTurn || 0 });
       D.watch = { rep, q: rep.history.slice(), n: 0, total: rep.history.length };
       setTimeScale(watchSpeedSaved());
       replayBar();
@@ -3980,7 +4079,7 @@ function saveReplay() {
     result: !D.over ? 'stop' : D.over.winner === D.me ? 'won' : D.over.winner < 0 ? 'draw' : 'lost',
     turn: D.turn, lp: [D.lp[D.me], D.lp[1 - D.me]],
     cfg: { rules: c.rules, sandbox: c.sandbox, test: c.test, ai: c.ai, speed: c.speed, arena: c.arena, gfx: c.gfx, fieldArena: c.fieldArena, first: c.first, mine: side(c.mine), opp: side(c.opp) },
-    setup: { me: D.setup.me, seed: D.setup.seed.map(String), orders: D.setup.orders },
+    setup: { me: D.setup.me, seed: D.setup.seed.map(String), orders: D.setup.orders, shadowTurn: D.setup.shadowTurn || 0 },
     history: JSON.parse(JSON.stringify(D.history, (k, v) => typeof v === 'bigint' ? v.toString() : v))
   };
   storeReplays([r, ...loadReplays()].slice(0, REPLAY_MAX));
@@ -4073,4 +4172,4 @@ export async function prepareOffline(decks, progress) {
 }
 
 // per i test automatici
-export const _test = { get D() { return D; }, get E() { return E; }, closeDuel, answer, step, render, info, bot, proxyAnswer, effectHighlight, fx: f => { D.fx.push(f); render(); } };
+export const _test = { get D() { return D; }, get E() { return E; }, closeDuel, answer, step, render, info, bot, proxyAnswer, effectHighlight, shadowDrag, fx: f => { D.fx.push(f); render(); } };

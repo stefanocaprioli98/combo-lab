@@ -754,6 +754,14 @@ function playSfx(name) {
       noise(0.05, 0.9, { filter: 'highpass', freq: 4000, to: 9000, gain: 0.14, attack: 0.01 });
       for (let i = 0; i < 16; i++) tone(2200 + Math.random() * 4200, 0.1 + Math.random() * 1.1, 0.06 + Math.random() * 0.12, { type: 'sine', gain: 0.04 + Math.random() * 0.05 });
       break;
+    case 'shadow':   // Regno delle Ombre: rombo che sale, il vuoto risucchia la luce, colpo sordo e un lamento lontano
+      tone(55, 0, 2.2, { type: 'sawtooth', to: 31, gain: 0.07, attack: 0.7 });
+      tone(82, 0.1, 2.0, { type: 'triangle', to: 41, gain: 0.12, attack: 0.6 });
+      noise(0, 1.5, { filter: 'lowpass', freq: 250, to: 1600, gain: 0.22, attack: 1.2 });
+      tone(622, 0.35, 1.2, { type: 'sine', to: 233, gain: 0.025, attack: 0.5 }); tone(659, 0.4, 1.2, { type: 'sine', to: 247, gain: 0.02, attack: 0.5 });
+      tone(38, 1.55, 1.0, { type: 'sine', to: 26, gain: 0.32 }); noise(1.55, 0.45, { freq: 180, q: 1, gain: 0.35 });
+      tone(311, 1.9, 1.4, { type: 'sine', to: 277, gain: 0.03, attack: 0.4 });
+      break;
     case 'seal':     // sigillo che si apre, catene che sferragliano, lucchetto che si chiude
       tone(220, 0, 0.6, { type: 'sine', to: 330, gain: 0.08, attack: 0.15 }); tone(331, 0.05, 0.55, { type: 'sine', to: 495, gain: 0.05, attack: 0.15 });
       for (let i = 0; i < 9; i++) noise(0.2 + i * 0.045 + Math.random() * 0.015, 0.035, { freq: 3800 + Math.random() * 2600, q: 6, gain: 0.22 });

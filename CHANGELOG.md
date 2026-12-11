@@ -7,6 +7,19 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v113 — Regno delle Ombre (Edison)
+- Nei duelli **Edison**, una volta per duello e a inizio di un turno casuale tra il 3° e il 6°, si entra nel
+  **Regno delle Ombre** e ci si resta fino alla fine del duello.
+- **Ingresso**: un vuoto nero si apre al centro del campo e lo inghiotte, anelli viola, il campo trema, lampo viola
+  con un rombo sordo e un lamento lontano.
+- **Atmosfera**: sfondo blu/viola/nero, nebbia che scorre lenta, bordi dello schermo che si chiudono nel buio, occhi
+  (a volte rossi) che si aprono ai lati del campo, sbattono le palpebre e ti guardano.
+- **Carte possedute**: le carte in campo hanno un alone d'ombra; un mostro mandato al Cimitero dal campo viene
+  afferrato e trascinato giù da **mani d'ombra**.
+- Nel Regno delle Ombre le **Magie Terreno non cambiano lo sfondo** del campo (gli effetti funzionano normalmente).
+- Leggero sull'iPhone: solo animazioni di posizione e trasparenza; con grafica Bassa niente nebbia, occhi e mani.
+  Replay e Annulla rientrano nel Regno nello stesso turno.
+
 ### v112 — CPU Difficile: piano del turno intero
 - La CPU Difficile non sceglie più una mossa alla volta: nel Worker prova **sequenze di mosse** (ricerca a fascio:
   tiene le 3 strade migliori, le allunga di una mossa alla volta, fino a 5 mosse o circa 3 secondi) e gioca la migliore
