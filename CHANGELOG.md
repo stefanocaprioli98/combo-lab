@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v115 — Campo 3D (grafica, fase 1)
+- Nuova opzione **Vista del campo** nella schermata Duella: **🧊 3D** (predefinita) o **Piatta**.
+- In 3D il tavolo è inclinato in prospettiva (16°, prima era 11° e solo con grafica Media/Alta): le carte avversarie sono
+  più lontane, le tue più vicine, e la tua fila resta della sua misura così niente esce dallo schermo.
+- Le carte in campo e in mano hanno **spessore** (bordo inferiore a strati) e un'**ombra** proiettata sul tavolo.
+- "Piatta" toglie del tutto l'inclinazione.
+- Nessun costo per l'iPhone: è un'inclinazione fissa, nessuna animazione continua in più (misurato: stessa fluidità).
+- Corretto: dopo lo zoom dell'attacco letale il perno del campo restava spostato.
+
 ### v114 — "Conferma" sempre visibile quando scegli i bersagli
 - Corretto: sul telefono, scegliendo più bersagli sul campo (es. Brionac, Drago della Barriera di Ghiaccio: scarti 3 carte e
   scegli 3 bersagli) il pulsante **Conferma** finiva sotto la mano, fuori dallo schermo, e il duello sembrava bloccato.

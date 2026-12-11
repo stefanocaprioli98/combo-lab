@@ -1089,6 +1089,8 @@ function renderDuelSetup() {
       <label class="lbl">Qualità grafica</label>
       ${seg('duelGfx', 'gx', [['high', '✨ Alta'], ['medium', 'Media'], ['low', 'Bassa']], ds.gfx || 'high')}
       <p class="muted small" id="duelGfxInfo"></p>
+      <label class="lbl">Vista del campo</label>
+      ${seg('duelPersp', 'vw', [['3d', '🧊 3D'], ['flat', 'Piatta']], ds.view || '3d')}
       <label class="lbl">Velocità della CPU</label>
       ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
       <label class="lbl">Chi inizia</label>
@@ -1183,7 +1185,7 @@ function renderDuelSetup() {
   };
   const showGfxInfo = () => { const b = $('#duelGfx .on'); $('#duelGfxInfo').textContent = GFX_INFO[b ? b.dataset.gx : 'high']; };
   showGfxInfo();
-  ['#duelAi', '#duelSpeed', '#duelFirst', '#duelGfx'].forEach(sel => {
+  ['#duelAi', '#duelSpeed', '#duelFirst', '#duelGfx', '#duelPersp'].forEach(sel => {
     $(sel).onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -1276,7 +1278,8 @@ function renderDuelSetup() {
     const arena = arenaSel === 'random' ? Object.keys(ARENAS).filter(k => k !== 'classic')[Math.floor(Math.random() * (Object.keys(ARENAS).length - 1))] : arenaSel;
     const fieldBg = $('#duelBg .on') ? $('#duelBg .on').dataset.bg : 'fixed';
     const gfx = $('#duelGfx .on') ? $('#duelGfx .on').dataset.gx : 'high';
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx };
+    const view3d = $('#duelPersp .on') ? $('#duelPersp .on').dataset.vw : '3d';
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx, view: view3d };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
@@ -1298,7 +1301,7 @@ function renderDuelSetup() {
     btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine, board: boards.mine, versions: deckVersions(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp, board: boards.opp, versions: deckVersions(opp) }, first: firstSel, ai, speed, arena, gfx, fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine), names: duelDeckNames(mine), hand: hands.mine, board: boards.mine, versions: deckVersions(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp), names: duelDeckNames(opp), hand: hands.opp, board: boards.opp, versions: deckVersions(opp) }, first: firstSel, ai, speed, arena, gfx, view3d: view3d !== 'flat', fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');

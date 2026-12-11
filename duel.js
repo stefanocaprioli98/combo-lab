@@ -2536,7 +2536,8 @@ function lethalHold(v, g) {
   const field = v.querySelector('.dfield');
   if (field) {
     const fr = field.getBoundingClientRect();
-    field.style.transformOrigin = `${g.ax - fr.left}px ${g.ay - fr.top}px`;
+    // con il campo 3D il perno resta in basso al centro (spostarlo cambierebbe l'inclinazione)
+    if (!v.classList.contains('v3d')) field.style.transformOrigin = `${g.ax - fr.left}px ${g.ay - fr.top}px`;
     field.classList.add('dl-zoom');
   }
   const R = Math.max(70, g.a.width * 1.15);
@@ -4021,6 +4022,7 @@ async function start(cfg, rep) {
   GFX = ['high', 'medium', 'low'].includes(cfg.gfx) ? cfg.gfx : 'high';
   v.classList.remove('gfx-high', 'gfx-medium', 'gfx-low');
   v.classList.add('gfx-' + GFX);
+  v.classList.toggle('v3d', cfg.view3d !== false);   // campo in prospettiva, carte con spessore e ombra
   startArena(cfg.arena || 'classic');
   v.querySelector('.duel-status').innerHTML = '<b>Duello</b><small>Preparazione…</small>';
   const body = v.querySelector('.duel-body');

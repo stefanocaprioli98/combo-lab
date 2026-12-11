@@ -2053,10 +2053,10 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 
 /* ================= campo in prospettiva ================= */
 #duelView .duel-body { position: relative; z-index: 1; }
-#duelView:not(.gfx-low) .duel-body { perspective: 1000px; perspective-origin: 50% 20%; }
-#duelView:not(.gfx-low) .dfield { rotate: x 11deg; transform-origin: 50% 100%; }
-#duelView:not(.gfx-low) .dfield .dc:not(.empty), #duelView:not(.gfx-low) .dfield .dpile {
-  box-shadow: 0 6px 9px -3px rgba(0, 0, 0, .65), 0 2px 3px rgba(0, 0, 0, .35); }
+/* la prospettiva sta nella trasformazione del campo (non sul contenitore: altrimenti gli elementi "fixed" come la
+   barra Conferma fluttuante seguirebbero il contenitore invece dello schermo) */
+#duelView.v3d .dfield { transform-origin: 50% 100%; transform: perspective(1000px) rotateX(16deg); }
+#duelView.v3d .dfield.dl-zoom { transform: perspective(1000px) rotateX(16deg) scale(1.06); }
 
 /* ================= particelle d'ambiente ================= */
 .dambient { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
@@ -2553,3 +2553,10 @@ html.duel-idle #duelView .dshadow *, html.duel-idle #duelView .dshadow-vig, html
   #duelView .dbar.dbar-float .dhint { flex: 1 1 100%; font-size: 13px; }
   #duelView .duel-body:has(.dbar-float) { padding-bottom: 110px; }
 }
+/* ---------- Campo 3D: tavolo in prospettiva, carte con spessore e ombra (solo transform statici, niente animazioni continue) ---------- */
+/* spessore: bordo inferiore scuro a strati e ombra proiettata sul tavolo */
+#duelView.v3d .dfield .dc:not(.empty), #duelView.v3d .dfield .dpile {
+  box-shadow: 0 1px 0 rgba(60, 46, 30, .95), 0 2px 0 rgba(36, 26, 16, .95), 0 3px 0 rgba(20, 14, 8, .9), 0 9px 12px -2px rgba(0, 0, 0, .6); }
+#duelView.v3d .dfield .dc.empty { box-shadow: inset 0 0 14px rgba(0, 0, 0, .25); }
+/* la mano: carte leggermente inclinate verso di te, sollevate quando sono giocabili */
+#duelView.v3d .dhand .dc { box-shadow: 0 2px 0 rgba(30, 22, 12, .9), 0 10px 16px -4px rgba(0, 0, 0, .6); }
