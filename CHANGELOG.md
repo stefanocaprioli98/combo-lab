@@ -7,6 +7,25 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v117 — Particelle WebGL (grafica, fase 3)
+- Nuovo livello di **particelle calcolate dalla GPU** (WebGL, scritto da zero: nessuna libreria in più, ~8 KB).
+  Le particelle nascono con posizione, velocità, colore e durata e poi è la scheda grafica a muoverle: il telefono non
+  fa calcoli per ogni particella, e quando non ce ne sono il disegno si ferma del tutto.
+- Dove si vedono:
+  - **evocazioni**: scintille del colore del tipo che schizzano sul piano del tavolo e braci che salgono (molte di più
+    nello schianto dei mostri importanti);
+  - **scena dei mostri importanti**: tempesta di braci dal basso;
+  - **attacchi**: esplosione di scintille all'impatto (enorme e viola/rosa nel colpo finale);
+  - **carte distrutte**: braci arancioni che salgono (azzurre se bandite);
+  - **Magie e Trappole attivate**: luci verdi o viola che salgono a spirale;
+  - **negazione**: schegge di ghiaccio quando la carta si congela;
+  - **Regno delle Ombre**: particelle viola risucchiate a spirale verso il centro;
+  - **danni e recuperi di LP**: scintille rosse o verdi attorno ai Life Points.
+- Grafica Alta: tutte le particelle; Media: la metà; Bassa (o movimento ridotto): nessuna. Senza WebGL restano gli
+  effetti di prima.
+- WebGL si prepara durante il caricamento del duello, non alla prima esplosione. Misurato con processore rallentato 4
+  volte: stessa fluidità della versione precedente.
+
 ### v116 — Evocazioni, boss e attacchi cinematografici (grafica, fase 2)
 - **Evocazioni**: il mostro cade dall'alto sulla sua zona, con l'ombra sul tavolo che si stringe man mano che scende;
   all'impatto si schiaccia un attimo e rimbalza, parte un'onda d'urto a due anelli del colore del tipo (Synchro bianco,

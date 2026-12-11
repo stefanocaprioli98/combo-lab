@@ -7,6 +7,7 @@
    ============================================================ */
 import createCore, { OcgDuelMode, OcgProcessResult, cardMatchesOpcode } from './engine/index.js';
 import { startArena as arenaStart, stopArena as arenaStop, showFieldArt, shatterFieldArt, setArenaPaused } from './arena.js';
+import { setFxClock, setFxLevel, fxOn, fxLand, fxImpact, fxEmbers, fxActivate, fxBossEmbers, fxIce, fxVoid, fxHit } from './gl-fx.js';
 
 const RAW = 'https://raw.githubusercontent.com/ProjectIgnis';
 const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;
@@ -2037,6 +2038,8 @@ function playFx() {
         const el = v.querySelector(`.dlp[data-p="${fx.player}"]`);
         if (el) {
           pulse(el, 'fx-' + fx.kind, 700);
+          const lr = el.getBoundingClientRect();
+          fxHit(lr.left + lr.width / 2, lr.top + lr.height / 2, fx.kind === 'heal');
         }
         // colpo finale: al posto del numero del danno, i LP grandi al centro che scendono fino a 0
         if (fx.kind === 'hit' && fx.to === 0 && fx.from > 0) { const myD = D; later(() => { if (D === myD) lpKo(v, fx.player, fx.from); }, 350); return; }
@@ -2140,6 +2143,7 @@ function freezeCard(el) {
   const r = el.getBoundingClientRect();
   const w = el.offsetWidth || r.width, h = el.offsetHeight || r.height;
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  later(() => fxIce(cx, cy, w), 340);   // schegge di ghiaccio quando la carta si blocca
   const f = document.createElement('div');
   f.className = 'dfz' + (GFX === 'low' ? ' lite' : '');
   Object.assign(f.style, { left: cx - w / 2 + 'px', top: cy - h / 2 + 'px', width: w + 'px', height: h + 'px' });
@@ -2223,6 +2227,7 @@ function shadowEnter() {
   o.style.setProperty('--cx', fr.left + fr.width / 2 + 'px');
   o.style.setProperty('--cy', fr.top + fr.height / 2 + 'px');
   o.style.setProperty('--r', Math.hypot(innerWidth, innerHeight) / 40 + '');
+  fxVoid(fr.left + fr.width / 2, fr.top + fr.height / 2);
   o.innerHTML = `<i class="si-void"></i>${GFX === 'low' ? '' : '<i class="si-ring"></i><i class="si-ring r2"></i>'}<i class="si-flash"></i>`;
   document.body.appendChild(o);
   if (field && field.animate && GFX !== 'low') {
@@ -2506,6 +2511,7 @@ function strikeAttack(fx) {
       Array.from({ length: NS }, (_, k) => `<b style="--a:${(k / NS) * 360 + Math.random() * 20}deg;--d:${(lethal ? 120 : 60) + Math.random() * (lethal ? 160 : 60)}px"></b>`).join('');
     document.body.appendChild(burst);
     later(() => burst.remove(), lethal ? 1500 : 900);
+    fxImpact(ix, iy, lethal);
     if (lethal) lethalImpact(v, ix, iy, 1 - p.attacker);
     const tgt = !g.direct && v.querySelector(`.dc[data-k="${p.tkey}"]`);
     if (tgt && !tgt.classList.contains('empty')) {
@@ -2836,13 +2842,15 @@ function summonDrop(el, fx, big) {
   Object.assign(fx2.style, { left: cx + 'px', top: cy + 'px' });
   fx2.style.setProperty('--w', w + 'px');
   fx2.style.setProperty('--c', col);
-  const NP = GFX === 'high' ? (big ? 22 : 12) : (big ? 12 : 6);
+  const gl = fxOn();
+  const NP = gl ? 0 : GFX === 'high' ? (big ? 22 : 12) : (big ? 12 : 6);   // con WebGL la polvere la fanno le particelle
   fx2.innerHTML = '<i class="ld-shadow"></i><i class="ld-flash"></i><i class="ld-ring"></i><i class="ld-ring r2"></i>' + (big ? '<i class="ld-ring r3"></i><i class="ld-crack"></i>' : '') +
     Array.from({ length: NP }, (_, k) => { const an = (k / NP) * 360 + Math.random() * 18; return `<b style="--a:${an.toFixed(0)}deg;--d:${(0.7 + Math.random() * 0.7).toFixed(2)};--s:${(0.6 + Math.random() * 0.8).toFixed(2)}"></b>`; }).join('');
   document.body.appendChild(fx2);
   speedAnims();
   later(() => {
     sfx(big ? 'slam' : 'land');
+    if (gl) fxLand(cx, cy, w, col, big);
     fieldQuake(big ? 7 : GFX === 'high' ? 2.5 : 1.5, big ? 520 : 260);
     if (big) camera(cx, cy, [[0, 1.06], [520, 1]]);
     if (gfxHigh()) summonFx(el, fx);
@@ -2864,7 +2872,8 @@ function bossScene(el, fx) {
   d.style.setProperty('--c', col);
   const letters = [...name].map((ch, i) => `<i style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('');
   const stats = t & T.LINK ? `ATK ${ci.data.attack} · LINK-${ci.data.level & 0xff}` : `ATK ${ci.data.attack} / DEF ${ci.data.defense}`;
-  const NE = 16;
+  const NE = fxOn() ? 0 : 16;
+  if (NE === 0) later(() => fxBossEmbers(col), 200);
   d.innerHTML = `<i class="bs-dim"></i><i class="bs-rays"></i>
     <div class="bs-band"><div class="bs-art" style="background-image:url('${imgArt(fx.code)}')"></div><i class="bs-lines"></i><i class="bs-shine"></i></div>
     <i class="bs-edge e1"></i><i class="bs-edge e2"></i>
@@ -2915,6 +2924,7 @@ function summonFx(el, fx) {
 }
 /* carta che lascia il campo: si spezza in frammenti (con la sua immagine) che volano verso il Cimitero */
 function debris(fx, a, b, banish) {
+  fxEmbers(a.left + a.width / 2, a.top + a.height / 2, a.width, banish);
   const cols = 3, rows = 4, url = imgS(fx.code);
   const bx = b.left + b.width / 2 - (a.left + a.width / 2), by = b.top + b.height / 2 - (a.top + a.height / 2);
   const fw = a.width / cols, fh = a.height / rows;
@@ -3220,6 +3230,7 @@ function activateFx(el, fx) {
   if (!kind) return;
   const col = kind === 'spell' ? '#3fe0a6' : '#d06bff';
   const r = el.getBoundingClientRect();
+  fxActivate(r.left + r.width / 2, r.top + r.height / 2, r.width, kind === 'trap');
   const d = document.createElement('div');
   d.className = 'dact ' + kind;
   const sz = Math.max(r.width, r.height) * 2.2;
@@ -4124,7 +4135,11 @@ async function start(cfg, rep) {
   GFX = ['high', 'medium', 'low'].includes(cfg.gfx) ? cfg.gfx : 'high';
   v.classList.remove('gfx-high', 'gfx-medium', 'gfx-low');
   v.classList.add('gfx-' + GFX);
-  v.classList.toggle('v3d', cfg.view3d !== false);   // campo in prospettiva, carte con spessore e ombra
+  v.classList.toggle('v3d', cfg.view3d !== false);
+  // particelle WebGL (fase 3): Alta piene, Media dimezzate, Bassa o movimento ridotto spente
+  setFxClock(vnow);
+  setFxLevel(reduceMotion() || GFX === 'low' ? 0 : GFX === 'high' ? 1 : 0.5);
+  fxOn();   // WebGL e shader si preparano adesso, durante il caricamento, non alla prima particella in pieno duello   // campo in prospettiva, carte con spessore e ombra
   startArena(cfg.arena || 'classic');
   v.querySelector('.duel-status').innerHTML = '<b>Duello</b><small>Preparazione…</small>';
   const body = v.querySelector('.duel-body');
