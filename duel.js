@@ -1984,7 +1984,16 @@ function playFx() {
       else cur += ban ? 650 : 110;
       moved = true;
     }
-    else if (fx.kind === 'summon' && gfxHigh()) cur += isBoss(fx.code) ? 1500 : 380;   // grafica Alta: c'è l'effetto da vedere
+    else if (fx.kind === 'summon' && GFX !== 'low' && !reduceMotion()) {
+      // la carta cade sul tavolo; i mostri importanti (grafica Alta) hanno prima la loro scena
+      fx.boss = gfxHigh() && isBoss(fx.code);
+      // la carta arriva cadendo dall'alto: il volo dalla mano/Extra Deck verso quella zona non serve (sarebbe doppio)
+      for (let k = list.indexOf(fx) - 1; k >= 0; k--) {
+        const mv = list[k];
+        if (mv.kind === 'move' && mv.to && keyOf(mv.to.controller, mv.to.location & 0x3ff, mv.to.sequence) === fx.key) { mv.skipFly = true; break; }
+      }
+      cur += fx.boss ? BOSS_MS + LAND_MS : LAND_MS + (gfxHigh() ? 140 : 0);
+    }
     else if (fx.kind === 'attack') {
       // dichiarazione: il mostro si solleva e punta il bersaglio, poi si aspettano le risposte
       fx.lethal = fx.lethal || list.some(f => (f.kind === 'hit') && f.to === 0 && f.from > 0);
@@ -2043,8 +2052,8 @@ function playFx() {
       if (fx.kind === 'attack') return declareAttack(fx);
       if (fx.kind === 'strike') return strikeAttack(fx);
       if (fx.kind === 'atkcancel') return cancelAttack(true);
+      if (el && fx.kind === 'summon' && GFX !== 'low' && !reduceMotion()) return fx.boss ? bossScene(el, fx) : summonDrop(el, fx);
       if (el) pulse(el, 'fx-' + fx.kind, fx.kind === 'chain' ? 1500 : 900);
-      if (el && fx.kind === 'summon' && gfxHigh()) { summonFx(el, fx); if (isBoss(fx.code)) cutIn(fx); }
       if (fx.kind === 'chain') { if (el && GFX !== 'low') activateFx(el, fx); showChainCard(fx); addChainBadge(fx); }
     }, delay);
   }
@@ -2447,6 +2456,11 @@ function strikeAttack(fx) {
   el.getAnimations().forEach(a => a.cancel());
   el.style.transform = ''; el.style.boxShadow = ''; el.style.zIndex = 8;
   sfx('attack');
+  // telecamera: la visuale si avvicina allo scontro durante lo scatto, all'impatto un colpo in avanti, poi torna indietro
+  if (GFX !== 'low') {
+    const ix = g.direct ? g.bx : g.ax + g.dx * (g.reach + 0.12), iy = g.direct ? g.by : g.ay + g.dy * (g.reach + 0.12);
+    camera((g.ax + ix) / 2, (g.ay + iy) / 2, [[0, 1], [T.wind + T.dash + SL - 40, lethal ? 1.07 : 1.045], [T.wind + T.dash + SL + 70, lethal ? 1.13 : 1.075], [T.wind + T.dash + SL + T.back * 0.85, 1]]);
+  }
   const anim = el.animate([
     { transform: hold, boxShadow: lethal ? GLOW_L : GLOW_A, easing: 'ease-in-out' },
     { transform: atkPose(g, lethal ? -0.14 : -0.09, lethal ? 1.42 : 1.28), boxShadow: glowB(lethal), offset: at(T.wind), easing: 'cubic-bezier(.55, 0, 1, .6)' },
@@ -2657,7 +2671,7 @@ const gfxStill = () => reduceMotion() || GFX === 'low';   // sfondi fermi, nient
 const gfxHigh = () => GFX === 'high' && !reduceMotion();
 /* la carta "vola" dal luogo di partenza a quello di arrivo */
 function fly(fx) {
-  if (reduceMotion()) return;
+  if (reduceMotion() || fx.skipFly) return;
   const toEl = locEl(fx.to);
   if (!toEl) return;
   const a = fx.rect, b = cardRect(toEl);
@@ -2680,11 +2694,14 @@ function fly(fx) {
   const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
   const sc = Math.min(b.width / a.width, b.height / a.height) || 1;
   const mid = Math.max(1, (1 + sc) / 2) * 1.18;
+  // dalla mano al campo la carta si inclina in volo come se venisse lanciata sul tavolo
+  const toss = fromLoc === L.HAND && (toLoc === L.MZONE || toLoc === L.SZONE) && GFX !== 'low';
+  const tilt = toss ? (dx > 0 ? -1 : 1) : 0;
   const anim = el.animate([
-    { transform: 'translate(0, 0) scale(1)', opacity: .95 },
-    { transform: `translate(${dx * .5}px, ${dy * .5 - 26}px) scale(${mid})`, opacity: 1, offset: .45 },
-    { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, opacity: .85 }
-  ], { duration: 520, easing: 'cubic-bezier(.35, .1, .25, 1)' });
+    { transform: `perspective(700px) translate(0, 0) scale(1) rotateX(0deg) rotateY(0deg)`, opacity: .95 },
+    { transform: `perspective(700px) translate(${dx * .5}px, ${dy * .5 - (toss ? 40 : 26)}px) scale(${mid * (toss ? 1.1 : 1)}) rotateX(${toss ? 28 : 0}deg) rotateY(${tilt * 14}deg)`, opacity: 1, offset: .45 },
+    { transform: `perspective(700px) translate(${dx}px, ${dy}px) scale(${sc}) rotateX(${toss ? 12 : 0}deg) rotateY(0deg)`, opacity: .85 }
+  ], { duration: toss ? 560 : 520, easing: 'cubic-bezier(.35, .1, .25, 1)' });
   const done = () => { el.remove(); if (isCell) toEl.style.visibility = ''; };
   anim.onfinish = done; anim.oncancel = done;
 }
@@ -2767,6 +2784,106 @@ function portalBanish(fx, a, b, show, toEl) {
 }
 
 /* ---------- effetti della grafica Alta ---------- */
+/* ============================================================
+   FASE 2 GRAFICA: evocazioni che cadono sul tavolo, scena dei mostri importanti, telecamera negli attacchi.
+   Solo transform/opacity (niente filtri o ombre animate); particelle in base alla qualità grafica.
+   ============================================================ */
+const LAND_MS = 460;          // durata della caduta fino a fine rimbalzo
+const LAND_HIT = 250;         // momento in cui la carta tocca il tavolo
+const BOSS_MS = 2150;         // scena del mostro importante, prima della caduta
+const KIND_COL = { synchro: '#e8f4ff', xyz: '#8a6cff', link: '#36b8ff', fusion: '#c46cff', ritual: '#5c9dff', pendulum: '#3fe0a6', light: '#ffc861' };
+function summonKind(code) {
+  const ci = info(code), t = ci ? ci.data.type : 0;
+  return t & T.SYNCHRO ? 'synchro' : t & T.XYZ ? 'xyz' : t & T.LINK ? 'link' : t & T.FUSION ? 'fusion' : t & T.RITUAL ? 'ritual' : t & T.PENDULUM ? 'pendulum' : 'light';
+}
+/* telecamera: zoom di tutto lo schermo attorno a un punto. keys = [[ms, scala], ...] */
+let camAnim = null;
+function camera(px, py, keys) {
+  if (reduceMotion() || GFX === 'low') return;
+  const b = document.body, total = keys[keys.length - 1][0];
+  if (camAnim) { try { camAnim.cancel(); } catch {} }
+  b.style.transformOrigin = `${Math.round(px)}px ${Math.round(py)}px`;
+  camAnim = b.animate(keys.map(([ms, sc]) => ({ transform: sc === 1 ? 'none' : `scale(${sc})`, offset: total ? ms / total : 0 })),
+    { duration: total * TS, easing: 'cubic-bezier(.3, .1, .3, 1)' });
+  const a = camAnim;
+  a.onfinish = a.oncancel = () => { if (camAnim === a) { camAnim = null; b.style.transformOrigin = ''; } };
+}
+/* il tavolo sobbalza (proprietà "translate", così non tocca l'inclinazione 3D) */
+function fieldQuake(amp, ms) {
+  const f = view() && view().querySelector('.dfield');
+  if (!f || !f.animate || amp <= 0) return;
+  const k = [0, 1, -0.8, 0.55, -0.3, 0.12, 0].map((m, i) => ({ translate: `${(i % 2 ? 1 : -0.6) * amp * Math.abs(m)}px ${amp * m}px` }));
+  try { f.animate(k, { duration: ms * TS, easing: 'ease-out' }); } catch {}
+}
+/* evocazione: la carta cade dall'alto sul suo posto, ombra che si stringe, onda d'urto e polvere sul tavolo */
+function summonDrop(el, fx, big) {
+  const kind = summonKind(fx.code), col = KIND_COL[kind];
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, w = Math.max(40, r.width);
+  el.style.zIndex = 7;
+  const a = el.animate([
+    { transform: `translateY(${-r.height * 0.9}px) scale(${big ? 2.6 : 1.9})`, opacity: 0, easing: 'cubic-bezier(.55, 0, .9, .45)' },
+    { transform: `translateY(${-r.height * 0.45}px) scale(${big ? 1.8 : 1.45})`, opacity: 1, offset: 0.3, easing: 'cubic-bezier(.6, 0, 1, .6)' },
+    { transform: 'translateY(0) scale(.93, .9)', opacity: 1, offset: LAND_HIT / LAND_MS, easing: 'cubic-bezier(.2, .7, .3, 1)' },
+    { transform: 'translateY(-3px) scale(1.03)', offset: 0.78, easing: 'ease-in-out' },
+    { transform: 'none', opacity: 1 }
+  ], { duration: LAND_MS });
+  a.onfinish = a.oncancel = () => { el.style.zIndex = ''; };
+  // ombra sul tavolo che si stringe e si scurisce man mano che la carta scende
+  const fx2 = document.createElement('div');
+  fx2.className = 'dland' + (big ? ' big' : '');
+  Object.assign(fx2.style, { left: cx + 'px', top: cy + 'px' });
+  fx2.style.setProperty('--w', w + 'px');
+  fx2.style.setProperty('--c', col);
+  const NP = GFX === 'high' ? (big ? 22 : 12) : (big ? 12 : 6);
+  fx2.innerHTML = '<i class="ld-shadow"></i><i class="ld-flash"></i><i class="ld-ring"></i><i class="ld-ring r2"></i>' + (big ? '<i class="ld-ring r3"></i><i class="ld-crack"></i>' : '') +
+    Array.from({ length: NP }, (_, k) => { const an = (k / NP) * 360 + Math.random() * 18; return `<b style="--a:${an.toFixed(0)}deg;--d:${(0.7 + Math.random() * 0.7).toFixed(2)};--s:${(0.6 + Math.random() * 0.8).toFixed(2)}"></b>`; }).join('');
+  document.body.appendChild(fx2);
+  speedAnims();
+  later(() => {
+    sfx(big ? 'slam' : 'land');
+    fieldQuake(big ? 7 : GFX === 'high' ? 2.5 : 1.5, big ? 520 : 260);
+    if (big) camera(cx, cy, [[0, 1.06], [520, 1]]);
+    if (gfxHigh()) summonFx(el, fx);
+  }, LAND_HIT);
+  later(() => fx2.remove(), big ? 1400 : 1000);
+}
+/* mostro importante: scena a tutto schermo con l'illustrazione, raggi di luce, linee di velocità e il nome che
+   arriva lettera per lettera; poi la carta si schianta sul tavolo */
+function bossScene(el, fx) {
+  const ci = info(fx.code);
+  if (!ci) return summonDrop(el, fx);
+  const kind = summonKind(fx.code), col = KIND_COL[kind], t = ci.data.type;
+  const how = fx.how === 60 ? 'Evocazione Normale' : fx.how === 64 ? 'Evocazione di Scoperta' : kind === 'light' ? 'Evocazione Speciale'
+    : 'Evocazione ' + { synchro: 'Synchro', xyz: 'Xyz', link: 'Link', fusion: 'Fusion', ritual: 'Rituale', pendulum: 'Pendulum' }[kind];
+  const name = nameOf(fx.code);
+  el.style.opacity = '0';
+  const d = document.createElement('div');
+  d.className = 'dboss ' + kind + (fx.mine ? '' : ' opp');
+  d.style.setProperty('--c', col);
+  const letters = [...name].map((ch, i) => `<i style="--i:${i}">${ch === ' ' ? '&nbsp;' : esc(ch)}</i>`).join('');
+  const stats = t & T.LINK ? `ATK ${ci.data.attack} · LINK-${ci.data.level & 0xff}` : `ATK ${ci.data.attack} / DEF ${ci.data.defense}`;
+  const NE = 16;
+  d.innerHTML = `<i class="bs-dim"></i><i class="bs-rays"></i>
+    <div class="bs-band"><div class="bs-art" style="background-image:url('${imgArt(fx.code)}')"></div><i class="bs-lines"></i><i class="bs-shine"></i></div>
+    <i class="bs-edge e1"></i><i class="bs-edge e2"></i>
+    <div class="bs-embers">${Array.from({ length: NE }, () => `<b style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(0.9 + Math.random() * 0.9).toFixed(2)}s;--dl:${(Math.random() * 0.9).toFixed(2)}s;--s:${(0.5 + Math.random()).toFixed(2)}"></b>`).join('')}</div>
+    <div class="bs-text"><small>${esc(how)}</small><b class="bs-name" style="--n:${name.length}">${letters}</b><span>${esc(stats)}</span></div>
+    <i class="bs-flash"></i>`;
+  document.body.appendChild(d);
+  speedAnims();
+  sfx('cutin');
+  later(() => sfx('rise'), 120);
+  later(() => {
+    d.classList.add('out');
+    const e = view().querySelector(`.dc[data-k="${fx.key}"]`) || el;
+    e.style.opacity = '';
+    if (e !== el) el.style.opacity = '';
+    summonDrop(e, fx, true);
+  }, BOSS_MS);
+  later(() => d.remove(), BOSS_MS + 500);
+}
 const isBoss = code => {
   const ci = info(code);
   if (!ci) return false;
@@ -2795,21 +2912,6 @@ function summonFx(el, fx) {
   box.innerHTML = inner;
   document.body.appendChild(box);
   later(() => box.remove(), 1500);
-}
-/* mostro importante: striscia con l'illustrazione che attraversa lo schermo (come in Master Duel) */
-function cutIn(fx) {
-  const ci = info(fx.code);
-  if (!ci) return;
-  const t = ci.data.type;
-  const col = t & T.SYNCHRO ? '#e8f4ff' : t & T.XYZ ? '#6a4cff' : t & T.LINK ? '#2ab4ff' : t & T.FUSION ? '#b45cff' : t & T.RITUAL ? '#4c8dff' : '#ffb84a';
-  const d = document.createElement('div');
-  d.className = 'dcutin' + (fx.mine ? '' : ' opp');
-  d.style.setProperty('--c', col);
-  d.innerHTML = `<div class="ci-strip"><div class="ci-art" style="background-image:url('${imgArt(fx.code)}')"></div><i class="ci-lines"></i></div>
-    <div class="ci-name"><small>${fx.how === 60 ? 'Evocazione Normale' : 'Evocazione Speciale'}</small><b>${esc(nameOf(fx.code))}</b><span>ATK ${ci.data.attack}${t & T.LINK ? '' : ' / DEF ' + ci.data.defense}</span></div>`;
-  view().appendChild(d);
-  sfx('cutin');
-  later(() => d.remove(), 1500);
 }
 /* carta che lascia il campo: si spezza in frammenti (con la sua immagine) che volano verso il Cimitero */
 function debris(fx, a, b, banish) {

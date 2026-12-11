@@ -62,6 +62,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Effetto attivato in arancione**: durante una catena, toccando la carta attivata (o la sua riga nella finestra di risposta) vedi evidenziata la parte del testo che si sta attivando.
 - **Regno delle Ombre** (solo duelli Edison): una volta per duello, a inizio di un turno casuale tra il 3° e il 6°, il campo viene inghiottito dall'ombra e ci resta fino alla fine: nebbia viola, occhi nel buio, carte possedute, mostri trascinati nel Cimitero da mani d'ombra. Le Magie Terreno non cambiano più lo sfondo.
 - **Campo 3D** (opzione "Vista del campo" nella schermata Duella): il tavolo è in prospettiva, le carte hanno spessore e ombra; "Piatta" lo riporta dritto.
+- **Evocazioni e attacchi cinematografici**: i mostri evocati cadono sul tavolo con ombra, onda d'urto e polvere; i mostri importanti (grafica Alta) hanno una scena a tutto schermo prima dello schianto; negli attacchi la visuale si avvicina allo scontro.
 - **Bersagli dell'avversario**: le carte che l'avversario prende di mira o sceglie con un effetto si illuminano con un mirino rosso "BERSAGLIO".
 - **Leggi l'effetto** tenendo premuto su una miniatura nelle finestre di scelta (es. carte da aggiungere dal Deck); su computer col tasto destro.
 - Tasto **⇄ Inverti** per scambiare il tuo deck con quello dell'avversario.

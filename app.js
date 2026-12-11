@@ -731,6 +731,17 @@ function playSfx(name) {
       noise(1.05, 0.5, { freq: 300, to: 3000, q: 2, gain: 0.14, attack: 0.05 });
       tone(180, 1.05, 0.5, { type: 'sine', to: 700, gain: 0.08 });
       break;
+    case 'land':     // la carta evocata tocca il tavolo: tonfo corto
+      tone(120, 0, 0.18, { type: 'sine', to: 55, gain: 0.22 }); noise(0, 0.12, { freq: 900, to: 200, q: 0.8, gain: 0.12 });
+      break;
+    case 'slam':     // il mostro importante si schianta: colpo profondo, crepa e coda che vibra
+      tone(70, 0, 0.6, { type: 'sine', to: 30, gain: 0.38 }); tone(140, 0, 0.25, { type: 'triangle', to: 50, gain: 0.18 });
+      noise(0, 0.45, { freq: 1600, to: 180, q: 0.6, gain: 0.3 }); noise(0.05, 0.25, { freq: 4200, to: 1500, q: 1.2, gain: 0.08 });
+      break;
+    case 'rise':     // scena del mostro importante: energia che sale
+      noise(0, 1.6, { freq: 300, to: 3200, q: 1.4, gain: 0.08, attack: 1.2 });
+      tone(110, 0, 1.8, { type: 'sawtooth', to: 220, gain: 0.04, attack: 1.2 }); tone(165, 0.1, 1.7, { type: 'triangle', to: 330, gain: 0.05, attack: 1.1 });
+      break;
     case 'cutin':    // striscia del mostro importante: fruscio e accordo
       noise(0, 0.5, { freq: 600, to: 4500, q: 0.7, gain: 0.18, attack: 0.05 });
       tone(392, 0.12, 0.6, { type: 'triangle', gain: 0.12 }); tone(587, 0.18, 0.6, { type: 'triangle', gain: 0.1 }); tone(784, 0.24, 0.7, { type: 'sine', gain: 0.08 });

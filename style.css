@@ -1615,28 +1615,6 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
   transform: rotate(var(--a)) translateY(calc(var(--w) * -1)); animation: sfxFlame 1s ease-out var(--dl) forwards; opacity: 0; }
 @keyframes sfxFlame { 0% { opacity: 0; } 30% { opacity: 1; } 100% { transform: rotate(var(--a)) translateY(calc(var(--w) * -1.5)) scale(.3); opacity: 0; } }
 
-/* Alta: striscia del mostro importante */
-.dcutin { position: absolute; left: 0; right: 0; top: 42%; height: 0; z-index: 31; pointer-events: none; }
-.ci-strip { position: absolute; left: -10%; right: -10%; top: -62px; height: 124px; overflow: hidden; transform: skewY(-6deg);
-  border-top: 3px solid var(--c); border-bottom: 3px solid var(--c); box-shadow: 0 0 30px var(--c), 0 0 0 100vmax rgba(0, 0, 0, .35);
-  animation: ciStrip 1.5s cubic-bezier(.2, .8, .2, 1) forwards; background: #000; }
-.ci-art { position: absolute; inset: -40% -5%; background-size: cover; background-position: center 35%; transform: skewY(6deg);
-  animation: ciPan 1.5s linear forwards; }
-.ci-lines { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0) 0 22px, rgba(255, 255, 255, .18) 22px 24px);
-  animation: ciLines .5s linear infinite; mix-blend-mode: overlay; }
-.ci-name { position: absolute; right: 6%; top: 24px; text-align: right; display: flex; flex-direction: column; align-items: flex-end;
-  animation: ciName 1.5s cubic-bezier(.2, .8, .2, 1) forwards; text-shadow: 0 2px 8px #000, 0 0 16px var(--c); }
-.dcutin.opp .ci-name { right: auto; left: 6%; align-items: flex-start; text-align: left; }
-.ci-name small { font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--c); font-weight: 800; }
-.ci-name b { font-size: clamp(18px, 5.5vw, 34px); font-weight: 900; font-style: italic; color: #fff; line-height: 1.1; max-width: 80vw; }
-.ci-name span { font-size: 12px; font-weight: 800; color: #ffd27a; letter-spacing: 1px; }
-@keyframes ciStrip { 0% { transform: skewY(-6deg) scaleY(0); } 14% { transform: skewY(-6deg) scaleY(1); } 82% { transform: skewY(-6deg) scaleY(1); opacity: 1; } 100% { transform: skewY(-6deg) scaleY(0); opacity: 0; } }
-@keyframes ciPan { from { transform: skewY(6deg) translateX(6%) scale(1.15); } to { transform: skewY(6deg) translateX(-6%) scale(1.05); } }
-@keyframes ciLines { to { background-position: -24px 0; } }
-@keyframes ciName { 0% { transform: translateX(60px); opacity: 0; } 18% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(-40px); opacity: 0; } }
-.dcutin.opp .ci-strip { transform: skewY(6deg); animation-name: ciStripO; }
-@keyframes ciStripO { 0% { transform: skewY(6deg) scaleY(0); } 14% { transform: skewY(6deg) scaleY(1); } 82% { transform: skewY(6deg) scaleY(1); opacity: 1; } 100% { transform: skewY(6deg) scaleY(0); opacity: 0; } }
-
 /* Alta: frammenti della carta che lascia il campo */
 .ddebris { position: fixed; z-index: 33; pointer-events: none; border-radius: 1px; box-shadow: 0 0 6px rgba(255, 160, 80, .6); will-change: transform, opacity; }
 .ddebris.ban { box-shadow: 0 0 8px rgba(140, 200, 255, .9); }
@@ -2560,3 +2538,101 @@ html.duel-idle #duelView .dshadow *, html.duel-idle #duelView .dshadow-vig, html
 #duelView.v3d .dfield .dc.empty { box-shadow: inset 0 0 14px rgba(0, 0, 0, .25); }
 /* la mano: carte leggermente inclinate verso di te, sollevate quando sono giocabili */
 #duelView.v3d .dhand .dc { box-shadow: 0 2px 0 rgba(30, 22, 12, .9), 0 10px 16px -4px rgba(0, 0, 0, .6); }
+/* ================= FASE 2: atterraggio delle evocazioni ================= */
+/* il contenitore è schiacciato in verticale (piano del tavolo visto in prospettiva): dentro tutto è tondo */
+.dland { position: fixed; width: 0; height: 0; z-index: 6; pointer-events: none; transform: scaleY(.42); }
+.dland > * { position: absolute; display: block; left: 0; top: 0; border-radius: 50%; }
+.dland .ld-shadow { width: calc(var(--w) * 1.6); height: calc(var(--w) * 1.6); margin: calc(var(--w) * -.8);
+  background: radial-gradient(circle, rgba(0, 0, 0, .75), rgba(0, 0, 0, .35) 45%, transparent 70%); animation: ldShadow .7s ease-out both; }
+@keyframes ldShadow { 0% { transform: scale(2.4); opacity: 0; } 36% { transform: scale(1); opacity: 1; } 100% { transform: scale(.9); opacity: 0; } }
+.dland .ld-flash { width: calc(var(--w) * 2.6); height: calc(var(--w) * 2.6); margin: calc(var(--w) * -1.3);
+  background: radial-gradient(circle, rgba(255, 255, 255, .95), color-mix(in srgb, var(--c) 70%, transparent) 30%, transparent 68%);
+  opacity: 0; animation: ldFlash .55s ease-out .24s forwards; }
+@keyframes ldFlash { 0% { transform: scale(.3); opacity: 0; } 15% { opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+.dland .ld-ring { width: calc(var(--w) * 1.2); height: calc(var(--w) * 1.2); margin: calc(var(--w) * -.6);
+  border: 3px solid var(--c); box-shadow: 0 0 12px var(--c), inset 0 0 10px var(--c); opacity: 0; animation: ldRing .62s cubic-bezier(.15, .7, .3, 1) .25s forwards; }
+.dland .ld-ring.r2 { border-width: 2px; animation-delay: .33s; animation-duration: .75s; }
+.dland .ld-ring.r3 { border-width: 5px; border-color: #fff; animation-delay: .25s; animation-duration: .95s; }
+@keyframes ldRing { 0% { transform: scale(.35); opacity: 1; } 100% { transform: scale(3.2); opacity: 0; } }
+.dland.big .ld-ring { animation-name: ldRingBig; }
+@keyframes ldRingBig { 0% { transform: scale(.4); opacity: 1; } 100% { transform: scale(6); opacity: 0; } }
+.dland .ld-crack { width: calc(var(--w) * 3); height: calc(var(--w) * 3); margin: calc(var(--w) * -1.5);
+  background: repeating-conic-gradient(from 7deg, transparent 0 40deg, rgba(255, 255, 255, .85) 40deg 41.5deg, transparent 41.5deg 63deg, color-mix(in srgb, var(--c) 85%, #fff) 63deg 64.5deg);
+  -webkit-mask: radial-gradient(circle, #000 12%, transparent 62%); mask: radial-gradient(circle, #000 12%, transparent 62%);
+  opacity: 0; animation: ldCrack 1.1s ease-out .25s forwards; }
+@keyframes ldCrack { 0% { transform: scale(.2); opacity: 0; } 10% { opacity: 1; } 60% { opacity: .8; } 100% { transform: scale(1.1); opacity: 0; } }
+/* polvere: schizza in fuori sul piano del tavolo */
+.dland b { width: 6px; height: 6px; margin: -3px; background: color-mix(in srgb, var(--c) 55%, #fff);
+  box-shadow: 0 0 6px var(--c); opacity: 0; animation: ldDust calc(var(--d) * .7s) cubic-bezier(.1, .7, .3, 1) .26s forwards; }
+@keyframes ldDust {
+  0% { transform: rotate(var(--a)) translateX(calc(var(--w) * .3)) scale(var(--s)); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(calc(var(--w) * 1.3 * var(--d))) scale(calc(var(--s) * .3)); opacity: 0; } }
+.dland.big b { width: 9px; height: 9px; margin: -4.5px; animation-name: ldDustBig; animation-duration: calc(var(--d) * 1s); }
+@keyframes ldDustBig {
+  0% { transform: rotate(var(--a)) translateX(calc(var(--w) * .3)) scale(var(--s)); opacity: 1; }
+  100% { transform: rotate(var(--a)) translateX(calc(var(--w) * 2.8 * var(--d))) scale(calc(var(--s) * .3)); opacity: 0; } }
+
+/* ================= FASE 2: scena del mostro importante ================= */
+.dboss { position: fixed; inset: 0; z-index: 46; pointer-events: none; overflow: hidden; }
+.dboss > * { position: absolute; display: block; }
+.dboss .bs-dim { inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(0, 0, 0, .35), rgba(0, 0, 0, .86) 70%); animation: bsFade .3s ease-out both; }
+@keyframes bsFade { from { opacity: 0; } }
+.dboss .bs-rays { left: 50%; top: 50%; width: 160vmax; height: 160vmax; margin: -80vmax 0 0 -80vmax; opacity: .5;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--c) 55%, transparent) 0deg 3deg, transparent 3deg 14deg);
+  -webkit-mask: radial-gradient(circle, transparent 6%, #000 20%, transparent 55%); mask: radial-gradient(circle, transparent 6%, #000 20%, transparent 55%);
+  animation: bsRays 2.6s linear both; }
+@keyframes bsRays { 0% { transform: rotate(0deg) scale(.6); opacity: 0; } 12% { opacity: .55; } 100% { transform: rotate(28deg) scale(1.05); opacity: .4; } }
+/* banda diagonale con l'illustrazione */
+.dboss .bs-band { left: -15%; right: -15%; top: 50%; height: min(46vh, 74vw); margin-top: calc(min(46vh, 74vw) / -2); overflow: hidden;
+  transform: rotate(-8deg); background: #000; animation: bsBand 2.15s cubic-bezier(.2, .8, .2, 1) both; }
+.dboss.opp .bs-band { transform: rotate(8deg); animation-name: bsBandO; }
+@keyframes bsBand { 0% { transform: rotate(-8deg) scaleY(0); } 12% { transform: rotate(-8deg) scaleY(1.08); } 18% { transform: rotate(-8deg) scaleY(1); } 100% { transform: rotate(-8deg) scaleY(1); } }
+@keyframes bsBandO { 0% { transform: rotate(8deg) scaleY(0); } 12% { transform: rotate(8deg) scaleY(1.08); } 18% { transform: rotate(8deg) scaleY(1); } 100% { transform: rotate(8deg) scaleY(1); } }
+.dboss .bs-art { position: absolute; inset: -30% -4%; background-size: cover; background-position: center 30%; animation: bsArt 2.4s cubic-bezier(.25, .6, .35, 1) both; }
+@keyframes bsArt { 0% { transform: rotate(8deg) scale(1.45) translateX(9%); } 100% { transform: rotate(8deg) scale(1.08) translateX(-4%); } }
+.dboss.opp .bs-art { animation-name: bsArtO; }
+@keyframes bsArtO { 0% { transform: rotate(-8deg) scale(1.45) translateX(-9%); } 100% { transform: rotate(-8deg) scale(1.08) translateX(4%); } }
+/* linee di velocità: un grande strato che scorre (transform, non background-position) */
+.dboss .bs-lines { position: absolute; top: 0; bottom: 0; left: -50%; width: 200%;
+  background: repeating-linear-gradient(90deg, transparent 0 34px, rgba(255, 255, 255, .22) 34px 36px, transparent 36px 61px, rgba(255, 255, 255, .1) 61px 62px);
+  animation: bsLines .45s linear infinite; }
+@keyframes bsLines { from { transform: translateX(0); } to { transform: translateX(62px); } }
+.dboss .bs-shine { position: absolute; top: -20%; bottom: -20%; left: 0; width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .55), transparent); animation: bsShine 1.1s ease-in-out .35s both; }
+@keyframes bsShine { from { transform: translateX(-120%) skewX(-18deg); } to { transform: translateX(460%) skewX(-18deg); } }
+/* bordi luminosi della banda */
+.dboss .bs-edge { left: -15%; right: -15%; top: 50%; height: 3px; background: var(--c); box-shadow: 0 0 14px 2px var(--c);
+  animation: bsEdge1 2.15s cubic-bezier(.2, .8, .2, 1) both; }
+.dboss .bs-edge.e1 { --y: calc(min(46vh, 74vw) / -2); }
+.dboss .bs-edge.e2 { --y: calc(min(46vh, 74vw) / 2); }
+@keyframes bsEdge1 { 0% { transform: rotate(-8deg) translateY(0) scaleX(0); } 12% { transform: rotate(-8deg) translateY(calc(var(--y) * 1.08)) scaleX(1); } 18%, 100% { transform: rotate(-8deg) translateY(var(--y)) scaleX(1); } }
+.dboss.opp .bs-edge { animation-name: bsEdgeO; }
+@keyframes bsEdgeO { 0% { transform: rotate(8deg) translateY(0) scaleX(0); } 12% { transform: rotate(8deg) translateY(calc(var(--y) * 1.08)) scaleX(1); } 18%, 100% { transform: rotate(8deg) translateY(var(--y)) scaleX(1); } }
+/* braci che salgono */
+.dboss .bs-embers { inset: 0; }
+.dboss .bs-embers b { position: absolute; left: var(--x); bottom: -10px; width: 6px; height: 6px; border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 50%, #fff); box-shadow: 0 0 8px 2px var(--c); opacity: 0;
+  animation: bsEmber var(--d) ease-out var(--dl) both; }
+@keyframes bsEmber { 0% { transform: translateY(0) scale(var(--s)); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-70vh) scale(calc(var(--s) * .3)); opacity: 0; } }
+/* nome: lettere che arrivano una dopo l'altra */
+.dboss .bs-text { left: 6%; right: 6%; top: calc(50% + min(23vh, 37vw) + 10px); display: flex; flex-direction: column; align-items: flex-end; text-align: right;
+  text-shadow: 0 2px 10px #000, 0 0 18px var(--c); }
+.dboss.opp .bs-text { align-items: flex-start; text-align: left; top: auto; bottom: calc(50% + min(23vh, 37vw) + 10px); }
+.dboss .bs-text small { font-size: 12px; font-weight: 800; letter-spacing: 4px; text-transform: uppercase; color: var(--c); animation: bsSmall .4s ease-out .25s both; }
+@keyframes bsSmall { from { transform: translateX(40px); opacity: 0; } }
+.dboss .bs-name { font-family: var(--font-name); font-size: clamp(22px, 7.4vw, 48px); font-weight: 900; font-style: italic; color: #fff; line-height: 1.05; max-width: 100%; }
+.dboss .bs-name i { display: inline-block; font-style: inherit; animation: bsLetter .34s cubic-bezier(.2, 1.4, .4, 1) calc(.32s + var(--i) * .035s) both; }
+@keyframes bsLetter { 0% { transform: translateY(-40px) scale(2.2); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.dboss .bs-text span { margin-top: 4px; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; color: #ffd27a; animation: bsSmall .4s ease-out .75s both; }
+/* lampi d'entrata e d'uscita */
+.dboss .bs-flash { inset: 0; background: radial-gradient(circle, #fff, color-mix(in srgb, var(--c) 60%, #fff) 50%, transparent 85%); opacity: 0; animation: bsFlash .5s ease-out both; }
+@keyframes bsFlash { 0% { opacity: .9; } 100% { opacity: 0; } }
+/* uscita: la banda si chiude, tutto sfuma, un ultimo lampo */
+.dboss.out > * { animation: bsOut .32s ease-in both !important; }
+.dboss.out .bs-band { animation: bsBandOut .32s cubic-bezier(.6, 0, .9, .4) both !important; }
+.dboss.out .bs-flash { animation: bsFlash .45s ease-out both !important; }
+@keyframes bsOut { to { opacity: 0; } }
+@keyframes bsBandOut { from { transform: rotate(-8deg) scaleY(1); } to { transform: rotate(-8deg) scaleY(0); opacity: .4; } }
+.dboss.opp.out .bs-band { animation-name: bsBandOutO !important; }
+@keyframes bsBandOutO { from { transform: rotate(8deg) scaleY(1); } to { transform: rotate(8deg) scaleY(0); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .dboss, .dland { display: none; } }

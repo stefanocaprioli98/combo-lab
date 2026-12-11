@@ -7,6 +7,24 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v116 — Evocazioni, boss e attacchi cinematografici (grafica, fase 2)
+- **Evocazioni**: il mostro cade dall'alto sulla sua zona, con l'ombra sul tavolo che si stringe man mano che scende;
+  all'impatto si schiaccia un attimo e rimbalza, parte un'onda d'urto a due anelli del colore del tipo (Synchro bianco,
+  Xyz viola, Link azzurro, Fusione magenta, Rituale blu, Pendulum verde, gli altri oro), schizza polvere sul tavolo e il
+  campo sobbalza con un tonfo. Con grafica Media e Alta (con Alta in più c'è l'effetto del tipo di evocazione).
+  Non c'è più il doppio movimento "vola dalla mano e poi appare": la carta arriva cadendo.
+- **Mostri importanti** (grafica Alta: Extra Deck, Rituali e mostri con ATK 2800 o più): scena a tutto schermo al posto
+  della vecchia striscia. Lo schermo si scurisce, raggi di luce ruotano, una banda diagonale si apre con l'illustrazione
+  che scorre in profondità, linee di velocità e un riflesso, braci che salgono, il tipo di evocazione e il nome che arriva
+  lettera per lettera, ATK/DEF. Poi la banda si chiude con un lampo e la carta si **schianta** sul tavolo: onda d'urto
+  grande, crepe di luce, scossa del campo, la visuale che sobbalza, colpo profondo.
+- **Attacchi con la telecamera**: durante lo scatto la visuale si avvicina allo scontro, all'impatto dà un colpo in avanti
+  e poi torna indietro (più forte nel colpo finale).
+- **Carte dalla mano**: quando posizioni una carta, si inclina in volo come se la lanciassi sul tavolo.
+- Nuovi suoni: tonfo dell'evocazione, schianto del mostro importante, energia che sale nella scena.
+- Fluido: solo animazioni di posizione/scala/trasparenza; misurato con processore rallentato 4 volte, stessa fluidità
+  della versione precedente.
+
 ### v115 — Campo 3D (grafica, fase 1)
 - Nuova opzione **Vista del campo** nella schermata Duella: **🧊 3D** (predefinita) o **Piatta**.
 - In 3D il tavolo è inclinato in prospettiva (16°, prima era 11° e solo con grafica Media/Alta): le carte avversarie sono
