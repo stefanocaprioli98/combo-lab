@@ -1822,7 +1822,7 @@ function render() {
     <div class="dphases">${phasesHTML(r)}${atkTotalHTML()}</div>
     <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${lpShow(me) < 2000 ? ' low' : ''}" data-p="${me}">${lpShow(me)}</span></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
-    <div class="dbar">${bar}</div>
+    <div class="dbar${r && !D.over && (D.mode === 'target' || D.mode === 'place') ? ' dbar-float' : ''}">${bar}</div>
     ${r && D.minimized && D.mode !== 'place' ? `<button class="dresume" data-do="reopen"><span>▲</span> Riprendi la scelta<small>${esc(D.hint || '')}</small></button>` : ''}
     ${wide() ? `<aside class="dside-l">${previewHTML()}</aside>
     <aside class="dside-r"><h3>Cronologia</h3><div class="dlog live">${D.log.slice(-120).map(l => `<div class="${l.cls}">${esc(l.text)}</div>`).join('')}</div></aside>` : ''}`);

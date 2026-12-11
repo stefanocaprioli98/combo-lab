@@ -7,6 +7,11 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v114 — "Conferma" sempre visibile quando scegli i bersagli
+- Corretto: sul telefono, scegliendo più bersagli sul campo (es. Brionac, Drago della Barriera di Ghiaccio: scarti 3 carte e
+  scegli 3 bersagli) il pulsante **Conferma** finiva sotto la mano, fuori dallo schermo, e il duello sembrava bloccato.
+  Ora mentre scegli bersagli o zone la barra con Conferma/Lista/Annulla resta fissa in basso, sempre visibile.
+
 ### v113 — Regno delle Ombre (Edison)
 - Nei duelli **Edison**, una volta per duello e a inizio di un turno casuale tra il 3° e il 6°, si entra nel
   **Regno delle Ombre** e ci si resta fino alla fine del duello.
