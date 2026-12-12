@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v120 — ATK totale sempre visibile
+- Il riquadro **⚔ ATK totale** dei tuoi mostri in Attacco ora si vede in **qualsiasi fase** (anche nel turno
+  dell'avversario), non solo in Battle Phase. Fuori dalla Battle Phase ha uno stile tranquillo (dorato), in Battle Phase
+  torna rosso.
+- Durante la Battle Phase dell'avversario, al suo posto si vede l'ATK totale dell'avversario (è lui che attacca).
+- "LETALE" compare solo quando quel giocatore può davvero attaccare in quel turno (mai nel primo turno del duello).
+
 ### v119 — Scena dei mostri importanti nitida su PC
 - Su schermi grandi (es. 2K) l'illustrazione nella scena del mostro importante era sfocata: le illustrazioni esistono
   al massimo a 624×624 pixel e venivano stirate su tutta la larghezza dello schermo (fino a 5 volte).

@@ -1921,14 +1921,17 @@ function statLine(c, ci, t) {
 
 /* Battle Phase: ATK totale dei mostri in Attacco di chi sta attaccando (e se basta per vincere) */
 function atkTotalHTML() {
-  if (!(D.phase & (8 | 16 | 32 | 64 | 128)) || !D.state) return '';
-  const p = D.tp, foe = 1 - p;
+  if (!D.state || !D.phase) return '';
+  // il tuo ATK totale si vede sempre; durante la Battle Phase dell'avversario si vede il suo (è lui che attacca)
+  const oppBattle = D.tp !== D.me && (D.phase & (8 | 16 | 32 | 64 | 128));
+  const p = oppBattle ? D.tp : D.me, foe = 1 - p;
   const mons = (D.state[p].m || []).filter(c => exists(c) && c.code && (c.position & 0x1));
   if (!mons.length) return '';
   const tot = mons.reduce((t, c) => t + (c.attack || 0), 0);
   const foeEmpty = !(D.state[foe].m || []).some(c => exists(c) && (c.code || c.position));
-  const lethal = foeEmpty && tot >= D.lp[foe];
-  return `<span class="datk-total${p === D.me ? '' : ' opp'}${lethal ? ' lethal' : ''}" title="ATK totale dei mostri in Attacco">⚔ ${tot}${lethal ? ' <b>LETALE</b>' : ''}</span>`;
+  const lethal = p === D.tp && D.turn > 1 && foeEmpty && tot >= D.lp[foe];   // "LETALE" solo quando quel giocatore può attaccare in questo turno
+  const calm = !(D.phase & (8 | 16 | 32 | 64 | 128));   // fuori dalla Battle Phase: stile tranquillo
+  return `<span class="datk-total${p === D.me ? '' : ' opp'}${calm ? ' calm' : ''}${lethal ? ' lethal' : ''}" title="ATK totale dei mostri in Attacco">⚔ ${tot}${lethal ? ' <b>LETALE</b>' : ''}</span>`;
 }
 /* barra delle fasi: DP → SP → M1 → BP → M2 → EP; si toccano quelle a cui si può passare */
 const PHASES = [['DP', 'Draw Phase', 1], ['SP', 'Standby Phase', 2], ['M1', 'Main Phase 1', 4],

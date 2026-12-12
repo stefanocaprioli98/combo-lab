@@ -2577,3 +2577,6 @@ html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }
 }
 @keyframes bsArtW { 0% { transform: rotate(8deg) scale(1.14) translateX(3%); } 100% { transform: rotate(8deg) scale(1.02) translateX(-2%); } }
 @keyframes bsArtWO { 0% { transform: rotate(-8deg) scale(1.14) translateX(-3%); } 100% { transform: rotate(-8deg) scale(1.02) translateX(2%); } }
+/* ATK totale fuori dalla Battle Phase: sempre visibile, ma tranquillo */
+.datk-total.calm { color: #ffe7a8; background: rgba(30, 22, 10, .82); border-color: rgba(255, 207, 74, .45); box-shadow: none; }
+.datk-total.calm.lethal { border-color: #ffcf4a; }
