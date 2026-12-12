@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v119 — Scena dei mostri importanti nitida su PC
+- Su schermi grandi (es. 2K) l'illustrazione nella scena del mostro importante era sfocata: le illustrazioni esistono
+  al massimo a 624×624 pixel e venivano stirate su tutta la larghezza dello schermo (fino a 5 volte).
+- Ora sugli schermi larghi l'illustrazione è mostrata **nitida al centro**, vicina alla sua misura reale, con i bordi che
+  sfumano; ai lati c'è la stessa immagine volutamente sfocata e scurita, come fanno i videogiochi. Sul telefono non
+  cambia niente.
+
 ### v118 — Tolto il Regno delle Ombre
 - Rimosso il Regno delle Ombre dei duelli Edison (ingresso, nebbia, occhi, carte possedute, mani d'ombra, suono e
   particelle). Le Magie Terreno tornano a cambiare lo sfondo anche nei duelli Edison lunghi.

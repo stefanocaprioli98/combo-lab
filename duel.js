@@ -2777,7 +2777,7 @@ function bossScene(el, fx) {
   const NE = fxOn() ? 0 : 16;
   if (NE === 0) later(() => fxBossEmbers(col), 200);
   d.innerHTML = `<i class="bs-dim"></i><i class="bs-rays"></i>
-    <div class="bs-band"><div class="bs-art" style="background-image:url('${imgArt(fx.code)}')"></div><i class="bs-lines"></i><i class="bs-shine"></i></div>
+    <div class="bs-band"><div class="bs-art bg" style="background-image:url('${imgArt(fx.code)}')"></div><div class="bs-art fg" style="background-image:url('${imgArt(fx.code)}')"></div><i class="bs-lines"></i><i class="bs-shine"></i></div>
     <i class="bs-edge e1"></i><i class="bs-edge e2"></i>
     <div class="bs-embers">${Array.from({ length: NE }, () => `<b style="--x:${(Math.random() * 100).toFixed(1)}%;--d:${(0.9 + Math.random() * 0.9).toFixed(2)}s;--dl:${(Math.random() * 0.9).toFixed(2)}s;--s:${(0.5 + Math.random()).toFixed(2)}"></b>`).join('')}</div>
     <div class="bs-text"><small>${esc(how)}</small><b class="bs-name" style="--n:${name.length}">${letters}</b><span>${esc(stats)}</span></div>

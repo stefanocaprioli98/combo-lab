@@ -2564,3 +2564,16 @@ html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .dboss, .dland { display: none; } }
 /* ---------- particelle WebGL (fase 3) ---------- */
 .dglfx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 47; }
+/* scena del mostro importante su schermi larghi: l'illustrazione esiste al massimo a 624×624, quindi invece di
+   stirarla su tutta la banda (sfocata) la si mostra nitida al centro, vicina alla sua misura reale, e ai lati
+   c'è la stessa immagine volutamente sfocata e scurita come sfondo */
+.dboss .bs-art.fg { display: none; }
+@media (min-width: 700px) {
+  .dboss .bs-art.bg { filter: blur(18px) brightness(.38) saturate(1.2); }
+  .dboss .bs-art.fg { display: block; left: 0; right: 0; margin: 0 auto; width: min(100%, 1000px);
+    -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+    animation-name: bsArtW; }
+  .dboss.opp .bs-art.fg { animation-name: bsArtWO; }
+}
+@keyframes bsArtW { 0% { transform: rotate(8deg) scale(1.14) translateX(3%); } 100% { transform: rotate(8deg) scale(1.02) translateX(-2%); } }
+@keyframes bsArtWO { 0% { transform: rotate(-8deg) scale(1.14) translateX(-3%); } 100% { transform: rotate(-8deg) scale(1.02) translateX(2%); } }
