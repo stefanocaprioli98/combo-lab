@@ -742,6 +742,15 @@ function playSfx(name) {
       noise(0, 1.6, { freq: 300, to: 3200, q: 1.4, gain: 0.08, attack: 1.2 });
       tone(110, 0, 1.8, { type: 'sawtooth', to: 220, gain: 0.04, attack: 1.2 }); tone(165, 0.1, 1.7, { type: 'triangle', to: 330, gain: 0.05, attack: 1.1 });
       break;
+    case 'timestop': // colpo finale: il tempo si ferma (suono che si allunga e scende)
+      tone(880, 0, 1.2, { type: 'sine', to: 110, gain: 0.06, attack: 0.05 }); tone(1320, 0.02, 1.1, { type: 'sine', to: 165, gain: 0.03 });
+      noise(0, 1.1, { filter: 'lowpass', freq: 3000, to: 200, gain: 0.12, attack: 0.05 });
+      break;
+    case 'slash':    // il fendente: sibilo tagliente e lama che vibra
+      noise(0, 0.28, { freq: 1500, to: 9000, q: 1.5, gain: 0.32, attack: 0.01 });
+      tone(2400, 0.05, 0.9, { type: 'sine', to: 2200, gain: 0.05 }); tone(3600, 0.06, 0.8, { type: 'sine', to: 3400, gain: 0.03 });
+      tone(160, 0.02, 0.3, { type: 'triangle', to: 60, gain: 0.12 });
+      break;
     case 'cutin':    // striscia del mostro importante: fruscio e accordo
       noise(0, 0.5, { freq: 600, to: 4500, q: 0.7, gain: 0.18, attack: 0.05 });
       tone(392, 0.12, 0.6, { type: 'triangle', gain: 0.12 }); tone(587, 0.18, 0.6, { type: 'triangle', gain: 0.1 }); tone(784, 0.24, 0.7, { type: 'sine', gain: 0.08 });

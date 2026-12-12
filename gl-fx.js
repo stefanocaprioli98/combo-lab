@@ -131,11 +131,19 @@ export function emit(o) {
   for (let i = 0; i < n; i++) {
     const j = (head % MAX) * STRIDE;
     head++;
-    const ang = R(o.angle || [0, 360]) * Math.PI / 180, sp = R(o.speed || [60, 220]);
+    let ang = R(o.angle || [0, 360]) * Math.PI / 180, sp = R(o.speed || [60, 220]);
     const sr = o.spread ? Math.sqrt(Math.random()) * o.spread : 0, sa = Math.random() * Math.PI * 2;
     const c = cols[(Math.random() * cols.length) | 0];
     const life = R(o.life || [0.5, 1.1]);
-    data[j] = o.x + Math.cos(sa) * sr; data[j + 1] = o.y + Math.sin(sa) * sr * (o.flat ? 0.42 : 1);
+    let px = o.x + Math.cos(sa) * sr, py = o.y + Math.sin(sa) * sr * (o.flat ? 0.42 : 1);
+    if (o.line) { const k = Math.random(); px = o.x + (o.line[0] - o.x) * k; py = o.y + (o.line[1] - o.y) * k; }   // nascono lungo un segmento
+    if (o.inward) {
+      // nascono su un cerchio e vengono risucchiate verso il centro, arrivandoci a fine vita
+      const rr = R(o.inward), dk = o.drag ?? 2.2, reach = (1 - Math.exp(-dk * life * 0.92)) / dk;
+      px = o.x + Math.cos(sa) * rr; py = o.y + Math.sin(sa) * rr;
+      ang = sa + Math.PI; sp = rr / reach;
+    }
+    data[j] = px; data[j + 1] = py;
     data[j + 2] = Math.cos(ang) * sp; data[j + 3] = Math.sin(ang) * sp;
     data[j + 4] = c[0]; data[j + 5] = c[1]; data[j + 6] = c[2]; data[j + 7] = o.alpha ?? 1;
     data[j + 8] = t0; data[j + 9] = life; data[j + 10] = R(o.size || [3, 7]); data[j + 11] = o.g || 0;
@@ -190,4 +198,47 @@ export function fxIce(x, y, w) {
 /* danno ai Life Points: scintille attorno al numero */
 export function fxHit(x, y, heal) {
   emit({ x, y, n: 60, colors: heal ? ['#7dffb0', '#ffffff'] : ['#ff4d6a', '#ffb0b0', '#ffffff'], speed: [60, 260], life: [0.3, 0.8], size: [2, 5], drag: 3, g: heal ? -120 : 200, spread: 20 });
+}
+
+/* ---------------- attacchi ---------------- */
+/* scia dello scatto: scintille che restano indietro rispetto alla direzione dell'attacco */
+export function fxTrail(x, y, dirDeg, col, lethal) {
+  emit({ x, y, n: lethal ? 40 : 18, colors: [col, '#ffffff', '#ffd27a'], speed: [60, 220], angle: [dirDeg + 150, dirDeg + 210],
+    life: [0.25, 0.6], size: [2.5, lethal ? 8 : 6], drag: 3.5, spread: 10 });
+}
+/* impatto direzionale: un cono di scintille che prosegue nella direzione del colpo + anello sul tavolo + schegge */
+export function fxStrike(x, y, dirDeg, col) {
+  emit({ x, y, n: 110, colors: [col, '#ffe9a8', '#ffffff'], speed: [220, 760], angle: [dirDeg - 38, dirDeg + 38], life: [0.3, 0.75], size: [2.5, 7], drag: 3, g: 300 });
+  emit({ x, y, n: 70, colors: [col, '#ffffff'], speed: [160, 420], life: [0.35, 0.7], size: [2.5, 6], drag: 3.4, flat: 1 });
+  emit({ x, y, n: 26, colors: ['#5a3a2a', '#8a6a50', '#3a2a20'], speed: [120, 380], angle: [dirDeg - 70, dirDeg + 70], life: [0.5, 0.9], size: [4, 8], drag: 1.6, g: 900, alpha: 0.9 });
+}
+/* il mostro si alza per attaccare: polvere sul tavolo sotto di lui */
+export function fxLift(x, y, w, col) {
+  emit({ x, y, n: 36, colors: [col, '#ffffff'], speed: [40, 160], life: [0.4, 0.8], size: [2, 5], drag: 3, flat: 1, spread: w * 0.3 });
+}
+/* colpo finale: energia risucchiata a spirale verso il mostro */
+export function fxCharge(x, y, r, ms) {
+  if (!fxOn()) return;
+  const steps = Math.max(1, Math.round(ms / 180));
+  for (let k = 0; k < steps; k++) emit({ x, y, n: 34, colors: ['#ffe9a8', '#ffffff', '#ffb347', '#ff6a3a'], inward: [r * 0.9, r * 1.6],
+    life: [0.55, 0.8], size: [2.5, 7], drag: 1.4, spin: [-1.2, 1.2], delay: k * 180 });
+}
+/* colpo finale: il tempo si ferma, polvere di luce che galleggia lenta */
+export function fxSlow(x, y, r) {
+  emit({ x, y, n: 120, colors: ['#fff3c8', '#ffffff', '#ffcf4a'], speed: [4, 26], life: [1.0, 1.6], size: [2, 5], drag: 0.6, spread: r });
+}
+/* colpo finale: scintille lungo tutto il fendente, spinte via ai due lati del taglio */
+export function fxSlash(x1, y1, x2, y2) {
+  if (!fxOn()) return;
+  const deg = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  emit({ x: x1, y: y1, line: [x2, y2], n: 260, colors: ['#ffffff', '#fff3c8', '#ffcf4a'], speed: [80, 420], angle: [deg + 70, deg + 110], life: [0.35, 0.9], size: [2, 6], drag: 3 });
+  emit({ x: x1, y: y1, line: [x2, y2], n: 260, colors: ['#ffffff', '#fff3c8', '#ff9a3c'], speed: [80, 420], angle: [deg - 110, deg - 70], life: [0.35, 0.9], size: [2, 6], drag: 3 });
+}
+/* colpo finale: esplosione lungo il taglio e al centro */
+export function fxFinisher(x, y, x1, y1, x2, y2) {
+  if (!fxOn()) return;
+  emit({ x, y, n: 600, colors: ['#ffffff', '#fff3c8', '#ffcf4a', '#ff7a3a', '#ff3a3a'], speed: [300, 1500], life: [0.7, 1.8], size: [3, 11], drag: 2.2, g: 220 });
+  emit({ x, y, n: 160, colors: ['#ffffff'], speed: [40, 220], life: [0.2, 0.45], size: [14, 34], drag: 4 });
+  emit({ x, y, n: 220, colors: ['#ffcf4a', '#ffffff'], speed: [400, 1100], life: [0.5, 1], size: [3, 8], drag: 2.6, flat: 1 });
+  emit({ x: x1, y: y1, line: [x2, y2], n: 320, colors: ['#ffffff', '#ffd27a', '#ff6a3a'], speed: [60, 500], life: [0.6, 1.4], size: [3, 8], drag: 2, g: -80 });
 }

@@ -7,6 +7,22 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v121 — Nuovo colpo finale "Fendente", freccia d'attacco, attacchi più 3D
+- **Colpo finale** (l'attacco che porta i LP a 0) rifatto da zero, al posto delle due sfere che si rincorrevano:
+  1. **carica**: il campo si scurisce, bande nere al cinema, il mostro si solleva con un'aura dorata sul tavolo e
+     l'energia viene risucchiata a spirale verso di lui; un lampo a stella quando è pronto;
+  2. **scatto** e poi **il tempo si ferma**: il mostro resta sospeso davanti al bersaglio, polvere di luce che galleggia,
+     suono che si allunga;
+  3. **fendente**: una lama di luce attraversa tutto lo schermo in diagonale, con scintille lungo il taglio e un sibilo;
+  4. un attimo di silenzio, poi **esplosione** lungo il taglio: lampo, onde d'urto, tempesta di scintille, telecamera che
+     dà un colpo in avanti, e i LP che crollano a 0. In tutto circa 4,5 secondi.
+- **Freccia d'attacco**: la linea che indica il bersaglio ora è una **freccia dritta luminosa** con energia che scorre
+  verso la punta, e un **mirino** che si stringe e ruota sul mostro attaccato (dorata nel colpo finale).
+- **Attacchi normali più 3D e particellari**: quando il mostro si alza compare la sua **ombra sul tavolo** con un po' di
+  polvere; durante lo scatto lascia una **scia di scintille**; all'impatto scintille che proseguono nella direzione del
+  colpo, un anello sul tavolo e schegge che cadono.
+- Più fluido del colpo finale di prima: tolto il filtro grigio animato su tutto il campo (misurato: nessun blocco).
+
 ### v120 — ATK totale sempre visibile
 - Il riquadro **⚔ ATK totale** dei tuoi mostri in Attacco ora si vede in **qualsiasi fase** (anche nel turno
   dell'avversario), non solo in Battle Phase. Fuori dalla Battle Phase ha uno stile tranquillo (dorato), in Battle Phase

@@ -7,7 +7,7 @@
    ============================================================ */
 import createCore, { OcgDuelMode, OcgProcessResult, cardMatchesOpcode } from './engine/index.js';
 import { startArena as arenaStart, stopArena as arenaStop, showFieldArt, shatterFieldArt, setArenaPaused } from './arena.js';
-import { setFxClock, setFxLevel, fxOn, fxLand, fxImpact, fxEmbers, fxActivate, fxBossEmbers, fxIce, fxHit } from './gl-fx.js';
+import { setFxClock, setFxLevel, fxOn, fxLand, fxImpact, fxEmbers, fxActivate, fxBossEmbers, fxIce, fxHit, fxTrail, fxStrike, fxLift, fxCharge, fxSlow, fxSlash, fxFinisher } from './gl-fx.js';
 
 const RAW = 'https://raw.githubusercontent.com/ProjectIgnis';
 const CDB_URL = `${RAW}/BabelCDB/master/cards.cdb`;
@@ -2260,7 +2260,7 @@ function hiddenFor(lp) {
    Se l'attacco viene fermato o l'attaccante lascia il campo, il colpo non parte. */
 const ATK_T = { lift: 420, wind: 280, dash: 200, back: 700 };
 // colpo finale (l'attacco porta i Life Points a 0): tutto più lento e più grande
-const LETHAL_T = { lift: 2200, wind: 250, dash: 520, back: 900 };   // lift: le due sfere si caricano e si fondono
+const LETHAL_T = { lift: 1500, wind: 320, dash: 280, slow: 1350, back: 1100 };   // lift: carica; slow: il tempo si ferma, poi il fendente
 const atkTimes = lethal => (lethal ? LETHAL_T : ATK_T);
 const atkImpactAt = lethal => atkTimes(lethal).wind + atkTimes(lethal).dash + (atkTimes(lethal).slow || 0);
 
@@ -2291,8 +2291,8 @@ function atkGeom(el, attacker, tkey) {
 }
 const atkPose = (g, k, sc) => `translate(${g.dx * k}px, ${g.dy * k}px) rotate(${g.ang}deg) scale(${sc})`;
 const GLOW_A = '0 0 0 2px #ff5a5a, 0 0 18px 4px rgba(255, 70, 70, .55)';
-const GLOW_L = '0 0 0 3px #f0dcff, 0 0 30px 10px rgba(170, 80, 255, .85)';
-const glowB = lethal => lethal ? '0 0 0 3px #f6ecff, 0 0 50px 20px rgba(170, 80, 255, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
+const GLOW_L = '0 0 0 3px #fff3c8, 0 0 30px 10px rgba(255, 190, 80, .85)';
+const glowB = lethal => lethal ? '0 0 0 3px #fffbe8, 0 0 50px 20px rgba(255, 200, 90, .95)' : '0 0 0 2px #ff7a5a, 0 0 34px 12px rgba(255, 80, 60, .85)';
 const holdScale = lethal => (lethal ? 1.36 : 1.24);
 
 function declareAttack(fx) {
@@ -2311,14 +2311,19 @@ function declareAttack(fx) {
     { transform: 'none', boxShadow: 'none' },
     { transform: pose.hold, boxShadow: lethal ? GLOW_L : GLOW_A }
   ], { duration: T.lift, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'forwards' });
-  // la traccia resta puntata sul bersaglio finché l'attacco non parte (o viene fermato)
-  const aim = document.createElement('div');
-  aim.className = 'datk-aim hold';
-  const dist = Math.hypot(g.dx, g.dy);
-  Object.assign(aim.style, { left: g.ax + 'px', top: g.ay + 'px', width: dist + 'px', transform: `rotate(${Math.atan2(g.dy, g.dx)}rad)` });
-  document.body.appendChild(aim);
-  aim.animate([{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0 0 0)' }], { duration: Math.min(500, T.lift), easing: 'ease-out', fill: 'forwards' });
-  pose.aim = aim;
+  // freccia luminosa puntata sul bersaglio finché l'attacco non parte (o viene fermato)
+  const ar = attackArrow(g, lethal, Math.min(450, T.lift));
+  pose.aim = ar.aim; pose.mark = ar.mark;
+  // il mostro si stacca dal tavolo: ombra sotto di lui e un po' di polvere
+  if (GFX !== 'low') {
+    const sh = document.createElement('div');
+    sh.className = 'datk-shadow';
+    Object.assign(sh.style, { left: g.ax + 'px', top: g.ay + g.a.height * 0.08 + 'px', width: g.a.width * 1.3 + 'px', height: g.a.width * 0.55 + 'px' });
+    document.body.appendChild(sh);
+    sh.animate([{ transform: 'translate(-50%, -50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%, -50%) scale(1)', opacity: 1 }], { duration: T.lift * 0.6 * TS, easing: 'ease-out', fill: 'forwards' });
+    pose.shadow = sh;
+    fxLift(g.ax, g.ay + g.a.height * 0.3, g.a.width, lethal ? '#ffcf4a' : '#ff7a5a');
+  }
   // colpo finale: il campo si spegne e accanto al mostro si caricano le due sfere
   if (lethal && GFX !== 'low') pose.lethalFx = lethalHold(v, g);
 }
@@ -2339,6 +2344,7 @@ function cancelAttack(animate) {
   if (!p) return;
   D.atkPose = null;
   if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }); later(() => aim.remove(), 260); }
+  dropAtkExtras(p);
   if (p.lethalFx) lethalDrop(p.lethalFx);
   const el = view() && view().querySelector(`.dc[data-k="${p.key}"]`);
   if (!el) return;
@@ -2369,7 +2375,7 @@ function strikeAttack(fx) {
   // telecamera: la visuale si avvicina allo scontro durante lo scatto, all'impatto un colpo in avanti, poi torna indietro
   if (GFX !== 'low') {
     const ix = g.direct ? g.bx : g.ax + g.dx * (g.reach + 0.12), iy = g.direct ? g.by : g.ay + g.dy * (g.reach + 0.12);
-    camera((g.ax + ix) / 2, (g.ay + iy) / 2, [[0, 1], [T.wind + T.dash + SL - 40, lethal ? 1.07 : 1.045], [T.wind + T.dash + SL + 70, lethal ? 1.13 : 1.075], [T.wind + T.dash + SL + T.back * 0.85, 1]]);
+    camera((g.ax + ix) / 2, (g.ay + iy) / 2, [[0, 1], [T.wind + T.dash + SL - 40, lethal ? 1.1 : 1.045], [T.wind + T.dash + SL + 70, lethal ? 1.17 : 1.075], [T.wind + T.dash + SL + T.back * 0.85, 1]]);
   }
   const anim = el.animate([
     { transform: hold, boxShadow: lethal ? GLOW_L : GLOW_A, easing: 'ease-in-out' },
@@ -2386,7 +2392,11 @@ function strikeAttack(fx) {
   ], { duration: total });
   const done = () => { el.style.zIndex = ''; };
   anim.onfinish = done; anim.oncancel = done;
-  // la traccia si "consuma" durante lo scatto
+  dropAtkExtras(p, T.wind + T.dash);
+  // scia di particelle lungo lo scatto
+  const dirDeg = Math.atan2(g.dy, g.dx) * 180 / Math.PI;
+  if (GFX !== 'low') for (let k = 1; k <= 6; k++) later(() => fxTrail(g.ax + g.dx * g.reach * k / 6, g.ay + g.dy * g.reach * k / 6, dirDeg, lethal ? '#ffcf4a' : '#ff7a3a', lethal), T.wind + T.dash * k / 6 + (lethal && k > 4 ? SL * 0.5 : 0));
+  // la freccia si "consuma" durante lo scatto
   if (p.aim) { const aim = p.aim; aim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: T.wind + T.dash, fill: 'forwards' }); later(() => aim.remove(), T.wind + T.dash + 50); }
   if (p.lethalFx) lethalGo(p.lethalFx, g, T);
   // scia durante lo scatto
@@ -2416,8 +2426,8 @@ function strikeAttack(fx) {
       Array.from({ length: NS }, (_, k) => `<b style="--a:${(k / NS) * 360 + Math.random() * 20}deg;--d:${(lethal ? 120 : 60) + Math.random() * (lethal ? 160 : 60)}px"></b>`).join('');
     document.body.appendChild(burst);
     later(() => burst.remove(), lethal ? 1500 : 900);
-    fxImpact(ix, iy, lethal);
-    if (lethal) lethalImpact(v, ix, iy, 1 - p.attacker);
+    if (!lethal) fxStrike(ix, iy, dirDeg, g.direct ? '#ffb347' : '#ff7a3a');
+    if (lethal) lethalImpact(v, ix, iy, 1 - p.attacker, p.lethalFx);
     const tgt = !g.direct && v.querySelector(`.dc[data-k="${p.tkey}"]`);
     if (tgt && !tgt.classList.contains('empty')) {
       tgt.animate([{ transform: 'none', filter: 'none' }, { transform: `translate(${g.dx > 0 ? 7 : -7}px, ${g.dy > 0 ? 6 : -6}px) rotate(${g.dx > 0 ? 4 : -4}deg)`, filter: 'brightness(2.2) saturate(.6)', offset: 0.12 },
@@ -2448,110 +2458,129 @@ function predictLethal(m) {
 }
 /* colpo finale "Sfera del Vuoto": il campo si spegne, ai lati del mostro si caricano una sfera blu (che
    risucchia) e una rossa (che respinge); si fondono in una sfera viola che resta pronta finché l'attacco non parte */
-const VOID_FUSE = 1450;
+/* freccia dritta luminosa dall'attaccante al bersaglio, con mirino sul bersaglio */
+function attackArrow(g, lethal, drawMs) {
+  const ux = g.dx / (Math.hypot(g.dx, g.dy) || 1), uy = g.dy / (Math.hypot(g.dx, g.dy) || 1);
+  const sx = g.ax + ux * g.a.height * 0.32, sy = g.ay + uy * g.a.height * 0.32;
+  const stop = g.direct ? 0 : Math.min(g.b.width, g.b.height) * 0.42 + 6;
+  const len = Math.max(30, Math.hypot(g.bx - sx, g.by - sy) - stop);
+  const HEAD = 22;
+  const aim = document.createElement('div');
+  aim.className = 'datk-arrow' + (lethal ? ' lethal' : '');
+  Object.assign(aim.style, { left: sx + 'px', top: sy + 'px', width: len + 'px', transform: `rotate(${Math.atan2(uy, ux)}rad)` });
+  aim.innerHTML = '<i class="aw-body"><i class="aw-flow"></i></i><i class="aw-head"></i>';
+  document.body.appendChild(aim);
+  const d = drawMs * TS;
+  aim.querySelector('.aw-body').animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: d, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'backwards' });
+  aim.querySelector('.aw-head').animate([{ transform: `translateX(${-(len - HEAD)}px) scale(.6)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: d, easing: 'cubic-bezier(.2, .8, .3, 1)', fill: 'backwards' });
+  let mark = null;
+  if (!g.direct) {
+    mark = document.createElement('div');
+    mark.className = 'datk-mark' + (lethal ? ' lethal' : '');
+    Object.assign(mark.style, { left: g.bx + 'px', top: g.by + 'px' });
+    mark.style.setProperty('--w', Math.max(g.b.width, g.b.height) * 0.9 + 'px');
+    mark.innerHTML = '<i class="mk-ring"></i><i class="mk-tick"></i>';
+    document.body.appendChild(mark);
+  }
+  return { aim, mark };
+}
+/* ombra e mirino dell'attacco: spariscono quando parte lo scatto (o se l'attacco viene fermato) */
+function dropAtkExtras(p, ms = 220) {
+  if (p.shadow) { const sh = p.shadow; p.shadow = null; sh.getAnimations().forEach(a => a.cancel()); sh.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.min(300, ms) * TS, fill: 'forwards' }); later(() => sh.remove(), Math.min(300, ms) + 30); }
+  if (p.mark) { const mk = p.mark; p.mark = null; mk.classList.add('out'); later(() => mk.remove(), Math.max(260, ms)); }
+}
+
+/* ============================================================
+   COLPO FINALE "Fendente": carica → scatto → il tempo si ferma → una lama di luce taglia lo schermo in diagonale
+   → un attimo di silenzio → esplosione lungo il taglio. Solo transform/opacity + particelle WebGL.
+   ============================================================ */
 function lethalHold(v, g) {
   const ov = document.createElement('div');
   ov.className = 'dlethal';
   ov.innerHTML = '<div class="dl-vig"></div><div class="dl-bars"><i></i><i></i></div>';
   v.appendChild(ov);
   sfx('charge');
-  const body = v.querySelector('.duel-body');
-  if (body) body.classList.add('dl-void');
   // il tavolo si "avvicina" leggermente all'attaccante
   const field = v.querySelector('.dfield');
   if (field) {
     const fr = field.getBoundingClientRect();
-    // con il campo 3D il perno resta in basso al centro (spostarlo cambierebbe l'inclinazione)
     if (!v.classList.contains('v3d')) field.style.transformOrigin = `${g.ax - fr.left}px ${g.ay - fr.top}px`;
     field.classList.add('dl-zoom');
   }
-  const R = Math.max(70, g.a.width * 1.15);
-  const vd = document.createElement('div');
-  vd.className = 'dvoid';
-  Object.assign(vd.style, { left: g.ax + 'px', top: g.ay + 'px' });
-  vd.style.setProperty('--r', R + 'px');
-  vd.style.setProperty('--d', Math.max(70, g.a.width * 1.25) + 'px');
-  const motes = (cls, n) => Array.from({ length: n }, () =>
-    `<b class="${cls}" style="--a:${Math.round(Math.random() * 360)}deg;--k:${(0.8 + Math.random() * 1.4).toFixed(2)};--dl:${(Math.random() * 1.1).toFixed(2)}s"></b>`).join('');
-  vd.innerHTML = `<div class="vo-spin">
-      <div class="vo-orb blue"><i class="vo-glow"></i><i class="vo-swirl"></i>${motes('in', 14)}</div>
-      <div class="vo-orb red"><i class="vo-glow"></i><i class="vo-swirl"></i>${motes('out', 14)}</div>
-    </div>
-    <div class="vo-core"><i class="vo-halo"></i><i class="vo-ring"></i><i class="vo-ring r2"></i><i class="vo-ball"></i></div>`;
-  document.body.appendChild(vd);
-  const h = { ov, field, vd, body, timers: [] };
-  // fusione: le due sfere girano una attorno all'altra sempre più veloci e si uniscono
+  // aura dorata sul tavolo sotto il mostro e energia risucchiata verso di lui
+  const aura = document.createElement('div');
+  aura.className = 'dbl-aura';
+  Object.assign(aura.style, { left: g.ax + 'px', top: g.ay + 'px' });
+  aura.style.setProperty('--w', g.a.width * 2.4 + 'px');
+  aura.innerHTML = '<i></i><i class="r2"></i>';
+  document.body.appendChild(aura);
+  fxCharge(g.ax, g.ay, Math.max(120, g.a.width * 2.2), LETHAL_T.lift - 200);
+  const h = { ov, field, aura, timers: [] };
+  // un lampo sulla carta: è pronta
   h.timers.push(later(() => {
-    vd.classList.add('fuse');
-    sfx('cutin');
-  }, VOID_FUSE - 550));
-  h.timers.push(later(() => {
-    vd.classList.add('fused');
-    const fl = document.createElement('div'); fl.className = 'vo-fuseflash'; document.body.appendChild(fl); later(() => fl.remove(), 700);
-    const rg = document.createElement('div'); rg.className = 'vo-fusering';
-    Object.assign(rg.style, { left: g.ax + 'px', top: g.ay + 'px' }); document.body.appendChild(rg); later(() => rg.remove(), 900);
-    if (body) body.animate([{ transform: 'none' }, { transform: 'translate(5px, -3px)' }, { transform: 'translate(-4px, 3px)' }, { transform: 'translate(2px, 1px)' }, { transform: 'none' }], { duration: 320 });
-  }, VOID_FUSE));
+    const gl = document.createElement('div'); gl.className = 'dbl-glint';
+    Object.assign(gl.style, { left: g.ax + 'px', top: g.ay - g.a.height * 0.3 + 'px' }); document.body.appendChild(gl); later(() => gl.remove(), 700);
+    sfx('lock');
+  }, LETHAL_T.lift - 380));
   return h;
 }
-/* l'attacco parte: la sfera viola vola sul bersaglio, ingrandendosi, e cancella tutto lungo la strada */
+/* l'attacco parte: scatto, poi il tempo si ferma e arriva il fendente */
 function lethalGo(h, g, T) {
-  const travel = T.wind + T.dash;
-  later(() => { if (h.field) h.field.classList.remove('dl-zoom'); }, travel + 200);
-  later(() => h.ov.classList.add('go'), travel);
-  later(() => h.ov.remove(), travel + 900);
-  const vd = h.vd;
-  vd.classList.add('fused');
-  const tx = g.bx - g.ax, ty = g.by - g.ay;
+  const travel = T.wind + T.dash, impact = travel + T.slow;
+  later(() => { if (h.field) h.field.classList.remove('dl-zoom'); }, impact + 200);
+  later(() => h.ov.classList.add('slow'), travel);
+  later(() => h.ov.classList.add('go'), impact);
+  later(() => h.ov.remove(), impact + 1200);
+  if (h.aura) { const a = h.aura; later(() => a.classList.add('out'), T.wind); later(() => a.remove(), T.wind + 500); }
+  const ix = g.direct ? g.bx : g.ax + g.dx * (g.reach + 0.12), iy = g.direct ? g.by : g.ay + g.dy * (g.reach + 0.12);
+  // il tempo si ferma: polvere di luce sospesa e un suono che si allunga
+  later(() => { sfx('timestop'); fxSlow((g.ax + ix) / 2, (g.ay + iy) / 2, Math.hypot(g.dx, g.dy) * 0.7); }, travel);
+  // il fendente: una linea diagonale che attraversa tutto lo schermo passando per il punto d'impatto
+  const ang = (g.dx >= 0 ? -1 : 1) * 32 * Math.PI / 180;
+  const L = Math.hypot(innerWidth, innerHeight) * 1.25;
+  const x1 = ix - Math.cos(ang) * L / 2, y1 = iy - Math.sin(ang) * L / 2, x2 = ix + Math.cos(ang) * L / 2, y2 = iy + Math.sin(ang) * L / 2;
+  h.slash = { x1, y1, x2, y2 };
+  const SLASH_AT = impact - 560;
   later(() => {
-    // la scia: un solco di vuoto viola-nero
-    const len = Math.hypot(tx, ty);
-    const tr = document.createElement('div');
-    tr.className = 'vo-trail';
-    Object.assign(tr.style, { left: g.ax + 'px', top: g.ay + 'px', width: len + 'px', transform: `rotate(${Math.atan2(ty, tx)}rad)` });
-    tr.style.setProperty('--w', parseFloat(vd.style.getPropertyValue('--r')) * 1.3 + 'px');
-    tr.style.setProperty('--t', (T.dash + 80) + 'ms');
-    tr.innerHTML = '<i></i>';
-    document.body.appendChild(tr);
-    later(() => tr.classList.add('out'), T.dash + 500);
-    later(() => tr.remove(), T.dash + 1300);
-  }, T.wind);
-  vd.animate([
-    { transform: 'translate(0, 0) scale(1)' },
-    { transform: 'translate(0, 0) scale(.85)', offset: T.wind / travel },
-    { transform: `translate(${tx}px, ${ty}px) scale(1.9)` }
-  ], { duration: travel, easing: 'cubic-bezier(.6, 0, .9, .6)', fill: 'forwards' });
-  if (h.body) h.body.animate([{ transform: 'none' }, { transform: 'translate(3px, -2px)' }, { transform: 'translate(-3px, 2px)' }, { transform: 'translate(2px, 2px)' }, { transform: 'translate(-2px, -1px)' }, { transform: 'none' }],
-    { duration: T.dash, delay: T.wind, iterations: 1 });
-  later(() => vd.remove(), travel + 40);
-  later(() => { if (h.body) h.body.classList.remove('dl-void'); }, travel + 700);
+    const sl = document.createElement('div');
+    sl.className = 'dslash';
+    Object.assign(sl.style, { left: ix + 'px', top: iy + 'px', transform: `rotate(${ang}rad)` });
+    sl.style.setProperty('--L', L + 'px');
+    sl.innerHTML = '<i class="sl-glow"></i><i class="sl-core"></i><i class="sl-after"></i>';
+    document.body.appendChild(sl);
+    h.slashEl = sl;
+    speedAnims();
+    sfx('slash');
+    // le scintille seguono la lama mentre attraversa lo schermo
+    for (let k = 0; k < 4; k++) later(() => fxSlash(x1 + (x2 - x1) * k / 4, y1 + (y2 - y1) * k / 4, x1 + (x2 - x1) * (k + 1) / 4, y1 + (y2 - y1) * (k + 1) / 4), k * 45);
+    later(() => sl.remove(), 560 + 1100);
+  }, SLASH_AT);
 }
 function lethalDrop(h) {
   h.timers.forEach(clearTimeout);
   if (h.field) h.field.classList.remove('dl-zoom');
-  if (h.body) h.body.classList.remove('dl-void');
   h.ov.classList.add('go'); later(() => h.ov.remove(), 900);
-  h.vd.classList.add('out'); later(() => h.vd.remove(), 500);
+  if (h.aura) { h.aura.classList.add('out'); later(() => h.aura.remove(), 500); }
+  if (h.slashEl) h.slashEl.remove();
 }
-/* impatto: la sfera esplode in una cupola viola che riempie lo schermo, poi onde d'urto e scintille */
-function lethalImpact(v, ix, iy, loser) {
+/* impatto: la linea del taglio esplode, lampo, onde d'urto e una tempesta di scintille */
+function lethalImpact(v, ix, iy, loser, h) {
   const add = (cls, ms, style) => { const e = document.createElement('div'); e.className = cls; if (style) Object.assign(e.style, style); document.body.appendChild(e); later(() => e.remove(), ms); return e; };
-  add('vo-blast', 1300, { left: ix + 'px', top: iy + 'px' });
   add('dl-flash', 1100);
   for (let k = 0; k < 3; k++) {
     const w = add('dl-wave', 1300, { left: ix + 'px', top: iy + 'px' });
     w.style.animationDelay = (0.05 + k * 0.14) + 's';
   }
-  for (let k = 0; k < 34; k++) {
+  if (h && h.slashEl) h.slashEl.classList.add('boom');
+  const sl = h && h.slash;
+  if (fxOn()) fxFinisher(ix, iy, sl ? sl.x1 : ix - 200, sl ? sl.y1 : iy, sl ? sl.x2 : ix + 200, sl ? sl.y2 : iy);
+  else for (let k = 0; k < 34; k++) {
     const e = add('dl-ember', 1900, { left: ix + 'px', top: iy + 'px' });
-    const ang = Math.random() * Math.PI * 2, sp = 160 + Math.random() * 340;
-    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp, s = 0.5 + Math.random() * 1.2;
+    const an = Math.random() * Math.PI * 2, sp = 160 + Math.random() * 340;
+    const vx = Math.cos(an) * sp, vy = Math.sin(an) * sp, s = 0.5 + Math.random() * 1.2;
     e.style.setProperty('--s', s.toFixed(2));
-    e.animate([
-      { transform: 'translate(0, 0)', opacity: 1 },
-      { transform: `translate(${vx * 0.75}px, ${vy * 0.75}px)`, opacity: 1, offset: 0.45 },
-      { transform: `translate(${vx}px, ${vy}px) scale(.2)`, opacity: 0 }
-    ], { duration: 1200 + Math.random() * 500, easing: 'cubic-bezier(.15, .7, .4, 1)', fill: 'forwards' });
+    e.animate([{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${vx * 0.75}px, ${vy * 0.75}px)`, opacity: 1, offset: 0.45 },
+      { transform: `translate(${vx}px, ${vy}px) scale(.2)`, opacity: 0 }], { duration: 1200 + Math.random() * 500, easing: 'cubic-bezier(.15, .7, .4, 1)', fill: 'forwards' });
   }
   const lp = v.querySelector(`.dlp[data-p="${loser}"]`);
   if (lp) pulse(lp, 'dl-ko', 1600);
