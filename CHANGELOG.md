@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 12 dicembre 2026
 
+### v118 — Tolto il Regno delle Ombre
+- Rimosso il Regno delle Ombre dei duelli Edison (ingresso, nebbia, occhi, carte possedute, mani d'ombra, suono e
+  particelle). Le Magie Terreno tornano a cambiare lo sfondo anche nei duelli Edison lunghi.
+
 ### v117 — Particelle WebGL (grafica, fase 3)
 - Nuovo livello di **particelle calcolate dalla GPU** (WebGL, scritto da zero: nessuna libreria in più, ~8 KB).
   Le particelle nascono con posizione, velocità, colore e durata e poi è la scheda grafica a muoverle: il telefono non

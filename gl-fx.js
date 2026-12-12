@@ -187,16 +187,6 @@ export function fxBossEmbers(col) {
 export function fxIce(x, y, w) {
   emit({ x, y, n: 110, colors: ['#e6f8ff', '#9fdcff', '#ffffff'], speed: [80, 420], life: [0.4, 1], size: [2, 6], drag: 3, g: 260, spread: w * 0.3 });
 }
-/* Regno delle Ombre: particelle viola risucchiate verso il centro */
-export function fxVoid(x, y) {
-  if (!fxOn()) return;
-  const r = Math.hypot(W, H) * 0.6;
-  for (let i = 0; i < 6; i++) {
-    const a0 = (i / 6) * 360;
-    emit({ x: x + Math.cos(a0 * Math.PI / 180) * r * 0.7, y: y + Math.sin(a0 * Math.PI / 180) * r * 0.7, n: 40, colors: ['#8a3cff', '#c89bff', '#2a0a55'],
-      speed: [r * 0.6, r * 1.1], angle: [a0 + 160, a0 + 200], life: [0.7, 1.3], size: [3, 8], drag: 1.1, spin: [1.5, 3], spread: r * 0.25, delay: i * 60 });
-  }
-}
 /* danno ai Life Points: scintille attorno al numero */
 export function fxHit(x, y, heal) {
   emit({ x, y, n: 60, colors: heal ? ['#7dffb0', '#ffffff'] : ['#ff4d6a', '#ffb0b0', '#ffffff'], speed: [60, 260], life: [0.3, 0.8], size: [2, 5], drag: 3, g: heal ? -120 : 200, spread: 20 });
