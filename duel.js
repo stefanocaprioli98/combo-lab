@@ -159,8 +159,10 @@ function resolveDeck(deck) {
   // Modalità Sperimentale: carte già sul campo e nel Cimitero
   let board = null;
   if (deck.board) {
-    const b = deck.board, z = x => (x && x.id ? { id: conv(+x.id), pos: x.pos } : null);
-    board = { lp: b.lp, mz: (b.mz || []).map(z), sz: (b.sz || []).map(z), fz: z(b.fz), gy: (b.gy || []).map(id => conv(+id)) };
+    const b = deck.board, z = x => (x && x.id ? { id: conv(+x.id), pos: x.pos, np: !!x.np } : null);
+    const gid = x => +(x && typeof x === 'object' ? x.id : x);
+    board = { lp: b.lp, mz: (b.mz || []).map(z), sz: (b.sz || []).map(z), fz: z(b.fz), gy: (b.gy || []).map(x => conv(gid(x))),
+      gyNp: (b.gy || []).filter(x => x && typeof x === 'object' && x.np).map(x => conv(gid(x))) };
   }
   return { cards, missing: [...new Set(missing)], hand, board };
 }
@@ -384,12 +386,47 @@ function createDuel(cfg, first, setup) {
     if (b.fz) put(b.fz.id, L.SZONE, 5, b.fz.pos || 1);
     b.gy.forEach(id => put(id, L.GRAVE, 0, 1));
   }
+  sandboxProc(core, h, boardOf);
   const lp0 = teamOf(0).startingLP, lp1 = teamOf(1).startingLP;
   D = { h, me, cfg, fx: [], prev: new Map(), prevHand: new Map(), lp: [lp0, lp1], turn: 0, tp: 0, phase: 0, req: null, lastReq: null, hint: '', log: [], over: null,
     mode: null, picks: [], minimized: false, botRetry: 0, missing, busy: false,
     setup: { me, seed, orders }, history: [], checkpoints: [], chainLinks: {} };
   core.startDuel(h);
   if (skipped && !setup) toast(`${skipped} carte non trovate nel database del motore: saltate`);
+}
+
+/* Modalità Sperimentale: le carte messe direttamente sul campo o nel Cimitero contano come "evocate correttamente"
+   (così i mostri Extra Deck / Rituali / evocabili solo in modo speciale si possono rianimare, e sul campo risultano
+   Synchro/Fusion/Xyz/Link/Rituale Evocati), tranne quelli che hai segnato come "non evocati correttamente". */
+function sandboxProc(core, h, boardOf) {
+  const lines = [];
+  for (const p of [0, 1]) {
+    const b = boardOf(p);
+    if (!b) continue;
+    b.mz.forEach((x, i) => { if (x && !x.np && info(x.id)) lines.push(`fix(Duel.GetFieldCard(${p},LOCATION_MZONE,${i}),true)`); });
+    if (b.gy.length) {
+      const np = {};
+      for (const c of b.gyNp || []) np[c] = (np[c] || 0) + 1;
+      lines.push(`do local np={${Object.entries(np).map(([c, n]) => `[${+c}]=${n}`).join(',')}} local g=Duel.GetFieldGroup(${p},LOCATION_GRAVE,0) local tc=g:GetFirst()
+  while tc do local k=tc:GetOriginalCode() if np[k] and np[k]>0 then np[k]=np[k]-1 else fix(tc,false) end tc=g:GetNext() end end`);
+    }
+  }
+  if (!lines.length) return;
+  const src = `local function st(c)
+  if c:IsType(TYPE_FUSION) then return SUMMON_TYPE_FUSION,LOCATION_EXTRA end
+  if c:IsType(TYPE_SYNCHRO) then return SUMMON_TYPE_SYNCHRO,LOCATION_EXTRA end
+  if c:IsType(TYPE_XYZ) then return SUMMON_TYPE_XYZ,LOCATION_EXTRA end
+  if c:IsType(TYPE_LINK) then return SUMMON_TYPE_LINK,LOCATION_EXTRA end
+  if c:IsType(TYPE_RITUAL) then return SUMMON_TYPE_RITUAL,LOCATION_HAND end
+  return nil
+end
+local function fix(c,field)
+  if not c or not c:IsType(TYPE_MONSTER) then return end
+  pcall(function() c:CompleteProcedure() end)
+  if field and Debug and Debug.PreSummon then local t,l=st(c) if t then pcall(Debug.PreSummon,c,t,l) end end
+end
+${lines.join('\n')}`;
+  try { core.loadScript(h, 'sandbox_proc.lua', src); } catch (e) { console.warn('sandbox proc', e); }
 }
 
 function log(text, cls = '') { D.log.push({ text, cls }); }

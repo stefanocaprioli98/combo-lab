@@ -1634,6 +1634,17 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .sb-posq b { font-size: 12px; margin: 0 4px; white-space: nowrap; }
 .sb-posq button { font-size: 13px; padding: 8px 4px; white-space: nowrap; }
 .sb-posq[hidden] { display: none; }
+.sb-proc { margin-top: 8px; padding: 8px; border-radius: 12px; background: var(--panel2); display: flex; flex-wrap: wrap; gap: 6px; }
+.sb-proc[hidden] { display: none; }
+.sb-proc > b { width: 100%; font-size: 13px; }
+.sb-proc > small { width: 100%; font-size: 11px; color: var(--muted); }
+.sb-proc button { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-radius: 10px; border: 1px solid #3fbf7f; background: var(--panel); color: var(--text); font: inherit; font-size: 12px; max-width: 100%; }
+.sb-proc button.no { border-color: #e05a5a; }
+.sb-proc button img { width: 22px; height: 32px; object-fit: cover; border-radius: 3px; }
+.sb-proc button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 150px; }
+.sb-proc button em { font-style: normal; font-weight: 800; color: #3fbf7f; }
+.sb-proc button.no em { color: #e05a5a; }
+.sb-np { position: absolute; left: 0; right: 0; top: 0; padding: 1px 0; font-size: 8px; font-weight: 800; text-align: center; background: rgba(200, 60, 60, .9); color: #fff; }
 .sb-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 4px; }
 .sb-list p { grid-column: 1 / -1; margin: 4px 0; }
 .sb-zones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 4px; }

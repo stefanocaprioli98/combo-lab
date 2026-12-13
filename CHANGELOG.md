@@ -7,6 +7,16 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 13 dicembre 2026
 
+### v123 — Modalità Sperimentale: mostri "evocati correttamente"
+- Prima le carte messe direttamente sul campo o nel Cimitero contavano come **non evocate correttamente**: un Synchro,
+  Fusion, Xyz, Link, Rituale (o un mostro che "non può essere Evocato Normalmente") distrutto o messo nel Cimitero non si
+  poteva rianimare, ad esempio con Monster Reborn, e gli effetti "se questa carta è stata Synchro Evocata" non valevano.
+- Ora di base contano come **evocati correttamente**: si possono rianimare e sul campo risultano Synchro/Fusion/Xyz/Link/
+  Rituale Evocati.
+- Nelle sezioni **Mostri** e **Cimitero** compare il riquadro **"Evocati correttamente?"** con questi mostri: tocca
+  quello che vuoi per passare a **No** (ad esempio un Rituale scartato dalla mano). Sulla carta compare "non evocato".
+- I mostri dell'Extra Deck si possono mettere coperti: in un duello vero succede, ad esempio con Libro della Luna.
+
 ### v122 — Modalità Sperimentale: mostri coperti più facili
 - Nella sezione **Mostri** ci sono tre pulsanti chiari: **Attacco / Difesa / Coperto**. Scegli la posizione e poi tocca
   il mostro: viene messo sul campo così (il mostro coperto è in difesa coperta, di lato).

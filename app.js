@@ -919,6 +919,7 @@ function pickTestHands(mine, opp) {
 }
 
 /* ---------- Modalità Sperimentale: Life Points, mano, campo e Cimitero di partenza ---------- */
+const sbId = x => +(x && typeof x === 'object' ? x.id : x);   // Cimitero: id, oppure { id, np } se non evocato correttamente
 const SB_EMPTY = () => ({ lp: 8000, hand: [], mz: [null, null, null, null, null], sz: [null, null, null, null, null], fz: null, gy: [] });
 function pickSandbox(mine, opp) {
   return new Promise(resolve => {
@@ -935,7 +936,7 @@ function pickSandbox(mine, opp) {
     for (const s of ['mine', 'opp']) {
       const ids = new Set(pools[s].map(e => +e.card.id));
       const ok = x => x && ids.has(+x.id) ? x : null;
-      B[s].hand = B[s].hand.filter(id => ids.has(+id)); B[s].gy = B[s].gy.filter(id => ids.has(+id));
+      B[s].hand = B[s].hand.filter(id => ids.has(+id)); B[s].gy = B[s].gy.filter(x => ids.has(sbId(x)));
       B[s].mz = B[s].mz.map(ok); B[s].sz = B[s].sz.map(ok); B[s].fz = ok(B[s].fz);
     }
     let side = 'mine', sec = 'hand', sel = null, posM = 1, posS = null;   // posizione scelta per le prossime carte (posS null = automatica)
@@ -943,10 +944,13 @@ function pickSandbox(mine, opp) {
       const t = String(c.type || '') + ' ' + String(c.frame || '');
       return /field spell/i.test(t) ? 'field' : /spell/i.test(t) ? 'spell' : /trap/i.test(t) ? 'trap' : 'monster';
     };
+    // mostri che contano "evocati correttamente": Extra Deck, Rituali e quelli che si evocano solo in modo speciale
+    const needsProc = c => kind(c) === 'monster' && (/fusion|synchro|xyz|link|ritual|rituale/i.test(String(c.type || '') + ' ' + String(c.frame || ''))
+      || /cannot be normal summoned|non può essere evocat[oa] normalmente/i.test(String(c.desc || '')));
     const cardOf = (s, id) => (pools[s].find(e => +e.card.id === +id) || {}).card || { id, name: '?', small: '' };
     const used = (s, id) => {
       const b = B[s];
-      return [...b.hand, ...b.gy, ...[...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id)].filter(x => +x === +id).length;
+      return [...b.hand, ...b.gy.map(sbId), ...[...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id)].filter(x => +x === +id).length;
     };
     const POS_M = [[1, 'ATK'], [4, 'DEF'], [8, 'COP']], POS_S = [[1, 'SCO'], [0xA, 'COP']];
     const posLabel = (x, isMon) => ((isMon ? POS_M : POS_S).find(([v]) => v === x.pos) || [0, '?'])[1];
@@ -962,6 +966,7 @@ function pickSandbox(mine, opp) {
       <div class="seg sb-sec" id="sbSec"><button data-c="hand" class="on">Mano</button><button data-c="mz">Mostri</button><button data-c="sz">Magie/Trap.</button><button data-c="gy">Cimitero</button></div>
       <div id="sbZones"></div>
       <div class="seg sb-posq" id="sbPos"></div>
+      <div class="sb-proc" id="sbProc"></div>
       <p class="muted small" id="sbHint"></p>
       <div class="th-grid" id="sbGrid"></div>
       <div class="row-btns"><button class="btn" id="sbClear">🧹 Pulisci</button><button class="btn primary" id="sbGo">Inizia il duello</button></div>`,
@@ -975,12 +980,12 @@ function pickSandbox(mine, opp) {
       let z = '', hint = '';
       if (sec === 'hand' || sec === 'gy') {
         const list = b[sec], max = sec === 'hand' ? 10 : 20;
-        z = `<div class="sb-list">${list.map((id, i) => `<button class="th-slot full" data-rm="${i}">${img(id)}<span>✕</span></button>`).join('') || `<p class="muted small">${sec === 'hand' ? 'Mano: nessuna carta scelta (5 a caso)' : 'Cimitero vuoto'}</p>`}</div>`;
+        z = `<div class="sb-list">${list.map((x, i) => `<button class="th-slot full" data-rm="${i}">${img(sbId(x))}<span>✕</span>${x && x.np ? '<b class="sb-np">non evocato</b>' : ''}</button>`).join('') || `<p class="muted small">${sec === 'hand' ? 'Mano: nessuna carta scelta (5 a caso)' : 'Cimitero vuoto'}</p>`}</div>`;
         hint = sec === 'hand' ? `Mano: ${list.length}/${max}. Tocca una carta qui sotto per aggiungerla.` : `Cimitero: ${list.length}/${max}.`;
       } else {
         const slots = sec === 'mz' ? b.mz : b.sz, isMon = sec === 'mz';
         const slot = (x, i) => x
-          ? `<div class="sb-slot full${sel === i ? ' sel' : ''}" data-z="${i}">${img(x.id)}<b class="sb-pos${x.pos === 8 || x.pos === 0xA ? ' fd' : ''}">${posLabel(x, isMon)}</b><span data-zx="${i}">✕</span></div>`
+          ? `<div class="sb-slot full${sel === i ? ' sel' : ''}" data-z="${i}">${img(x.id)}${x.np ? '<b class="sb-np">non evocato</b>' : ''}<b class="sb-pos${x.pos === 8 || x.pos === 0xA ? ' fd' : ''}">${posLabel(x, isMon)}</b><span data-zx="${i}">✕</span></div>`
           : `<div class="sb-slot${sel === i ? ' sel' : ''}" data-z="${i}"><i>${isMon ? 'Mostro' : 'M/T'} ${typeof i === 'number' ? i + 1 : ''}</i></div>`;
         z = `<div class="sb-zones">${slots.map(slot).join('')}${isMon ? '' : `<div class="sb-fz">${b.fz
           ? `<div class="sb-slot full field${sel === 'fz' ? ' sel' : ''}" data-z="fz">${img(b.fz.id)}<b class="sb-pos">TERRENO</b><span data-zx="fz">✕</span></div>`
@@ -998,6 +1003,13 @@ function pickSandbox(mine, opp) {
         pz.innerHTML = (x ? '' : '<b>Prossima carta:</b>') + opts.filter(([v]) => !(x && v === null)).map(([v, l]) => `<button data-pos="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('');
         pz.hidden = false;
       } else pz.hidden = true;
+      // evocato correttamente? (si può rianimare, contano gli effetti "se è stato Synchro Evocato"...)
+      const pr = $('#sbProc');
+      const elig = sec === 'mz' ? b.mz.map((x, i) => x && needsProc(cardOf(side, x.id)) ? { i, id: x.id, np: !!x.np } : null).filter(Boolean)
+        : sec === 'gy' ? b.gy.map((x, i) => needsProc(cardOf(side, sbId(x))) ? { i, id: sbId(x), np: !!(x && x.np) } : null).filter(Boolean) : [];
+      pr.innerHTML = elig.length ? `<b>Evocati correttamente?</b><small>Un mostro Extra Deck, Rituale o "non può essere Evocato Normalmente" che non è stato evocato correttamente non si può rianimare.</small>
+        ${elig.map(e => `<button data-proc="${e.i}" class="${e.np ? 'no' : 'ok'}"><img src="${esc(cardOf(side, e.id).small || '')}" alt=""><span>${esc(cardOf(side, e.id).name)}</span><em>${e.np ? '✗ No' : '✓ Sì'}</em></button>`).join('')}` : '';
+      pr.hidden = !elig.length;
       $('#sbHint').textContent = hint;
       // carte disponibili per la sezione
       const fits = e => {
@@ -1016,7 +1028,7 @@ function pickSandbox(mine, opp) {
     const place = id => {
       const b = B[side], c = cardOf(side, id), k = kind(c);
       if (sec === 'hand') { if (b.hand.length < 10) b.hand.push(+id); else toast('Al massimo 10 carte in mano'); return; }
-      if (sec === 'gy') { if (b.gy.length < 20) b.gy.push(+id); return; }
+      if (sec === 'gy') { if (b.gy.length < 20) b.gy.push(+id); return; }   // di base: evocato correttamente (si cambia sotto)
       if (sec === 'mz') {
         const i = typeof sel === 'number' ? sel : b.mz.findIndex(x => !x);
         if (i < 0) return toast('Zone dei mostri piene');
@@ -1044,6 +1056,14 @@ function pickSandbox(mine, opp) {
       const x = i === 'fz' ? b.fz : (sec === 'mz' ? b.mz : b.sz)[i];
       sel = sel === i ? null : i;   // una carta già messa: selezionata, poi si sceglie la posizione
       draw();
+    };
+    $('#sbProc').onclick = e => {
+      const bt = e.target.closest('[data-proc]');
+      if (!bt) return;
+      const b = B[side], i = +bt.dataset.proc;
+      if (sec === 'mz') { const x = b.mz[i]; if (x) { if (x.np) delete x.np; else x.np = true; } }
+      else { const x = b.gy[i]; b.gy[i] = x && typeof x === 'object' ? sbId(x) : { id: sbId(x), np: true }; }
+      save(); draw();
     };
     $('#sbPos').onclick = e => {
       const bt = e.target.closest('[data-pos]');
