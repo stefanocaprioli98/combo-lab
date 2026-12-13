@@ -1630,6 +1630,10 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .sb-lpq { display: flex; flex-wrap: wrap; gap: 5px; }
 .sb-lpq button { padding: 5px 9px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-size: 12px; font-weight: 700; }
 .sb-sec { margin-top: 10px; }
+.sb-posq { margin-top: 8px; align-items: center; flex-wrap: wrap; }
+.sb-posq b { font-size: 12px; margin: 0 4px; white-space: nowrap; }
+.sb-posq button { font-size: 13px; padding: 8px 4px; white-space: nowrap; }
+.sb-posq[hidden] { display: none; }
 .sb-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 4px; }
 .sb-list p { grid-column: 1 / -1; margin: 4px 0; }
 .sb-zones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 10px 0 4px; }

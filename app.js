@@ -938,7 +938,7 @@ function pickSandbox(mine, opp) {
       B[s].hand = B[s].hand.filter(id => ids.has(+id)); B[s].gy = B[s].gy.filter(id => ids.has(+id));
       B[s].mz = B[s].mz.map(ok); B[s].sz = B[s].sz.map(ok); B[s].fz = ok(B[s].fz);
     }
-    let side = 'mine', sec = 'hand', sel = null;
+    let side = 'mine', sec = 'hand', sel = null, posM = 1, posS = null;   // posizione scelta per le prossime carte (posS null = automatica)
     const kind = c => {
       const t = String(c.type || '') + ' ' + String(c.frame || '');
       return /field spell/i.test(t) ? 'field' : /spell/i.test(t) ? 'spell' : /trap/i.test(t) ? 'trap' : 'monster';
@@ -961,6 +961,7 @@ function pickSandbox(mine, opp) {
         <div class="sb-lpq">${[8000, 4000, 2000, 1000, 500, 100].map(v => `<button data-lp="${v}">${v}</button>`).join('')}</div></div>
       <div class="seg sb-sec" id="sbSec"><button data-c="hand" class="on">Mano</button><button data-c="mz">Mostri</button><button data-c="sz">Magie/Trap.</button><button data-c="gy">Cimitero</button></div>
       <div id="sbZones"></div>
+      <div class="seg sb-posq" id="sbPos"></div>
       <p class="muted small" id="sbHint"></p>
       <div class="th-grid" id="sbGrid"></div>
       <div class="row-btns"><button class="btn" id="sbClear">🧹 Pulisci</button><button class="btn primary" id="sbGo">Inizia il duello</button></div>`,
@@ -984,10 +985,19 @@ function pickSandbox(mine, opp) {
         z = `<div class="sb-zones">${slots.map(slot).join('')}${isMon ? '' : `<div class="sb-fz">${b.fz
           ? `<div class="sb-slot full field${sel === 'fz' ? ' sel' : ''}" data-z="fz">${img(b.fz.id)}<b class="sb-pos">TERRENO</b><span data-zx="fz">✕</span></div>`
           : `<div class="sb-slot field${sel === 'fz' ? ' sel' : ''}" data-z="fz"><i>Magia Terreno</i></div>`}</div>`}</div>`;
-        hint = isMon ? 'Tocca una zona e poi un mostro (anche dell\'Extra Deck). Tocca un mostro già messo per cambiare posizione: ATK, DEF, coperto.'
-          : 'Tocca una zona e poi una Magia o Trappola; la zona Terreno accetta le Magie Terreno. Tocca una carta messa per scoperta/coperta.';
+        hint = isMon ? 'Scegli la posizione (Attacco, Difesa o Coperto), poi tocca un mostro qui sotto (anche dell\'Extra Deck). Per cambiarla dopo: tocca il mostro sul campo e poi la posizione.'
+          : 'Scegli scoperta o coperta, poi tocca una Magia o Trappola; la zona Terreno accetta le Magie Terreno. Per cambiarla dopo: tocca la carta e poi la posizione.';
       }
       $('#sbZones').innerHTML = z;
+      // posizione: della carta selezionata sul campo, altrimenti quella per le prossime carte
+      const pz = $('#sbPos');
+      if (sec === 'mz' || (sec === 'sz' && sel !== 'fz')) {
+        const slots = sec === 'mz' ? b.mz : b.sz, x = typeof sel === 'number' ? slots[sel] : null;
+        const cur = x ? x.pos : sec === 'mz' ? posM : posS;
+        const opts = sec === 'mz' ? [[1, 'Attacco'], [4, 'Difesa'], [8, 'Coperto']] : [[null, 'Automatica'], [1, 'Scoperta'], [0xA, 'Coperta']];
+        pz.innerHTML = (x ? '' : '<b>Prossima carta:</b>') + opts.filter(([v]) => !(x && v === null)).map(([v, l]) => `<button data-pos="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('');
+        pz.hidden = false;
+      } else pz.hidden = true;
       $('#sbHint').textContent = hint;
       // carte disponibili per la sezione
       const fits = e => {
@@ -1010,13 +1020,13 @@ function pickSandbox(mine, opp) {
       if (sec === 'mz') {
         const i = typeof sel === 'number' ? sel : b.mz.findIndex(x => !x);
         if (i < 0) return toast('Zone dei mostri piene');
-        b.mz[i] = { id: +id, pos: 1 }; sel = null; return;
+        b.mz[i] = { id: +id, pos: posM }; sel = null; return;
       }
       if (k === 'field') { b.fz = { id: +id, pos: 1 }; sel = null; return; }   // le Magie Terreno vanno nella loro zona
       const i = typeof sel === 'number' ? sel : b.sz.findIndex(x => !x);
       if (i < 0) return toast('Zone Magie/Trappole piene');
       const cont = /continuous|equip/i.test(String(c.type || ''));
-      b.sz[i] = { id: +id, pos: k === 'trap' || !cont ? 0xA : 1 }; sel = null;
+      b.sz[i] = { id: +id, pos: posS !== null ? posS : k === 'trap' || !cont ? 0xA : 1 }; sel = null;
     };
     $('#sbSide').onclick = e => { const b = e.target.closest('button'); if (b) { side = b.dataset.s; sel = null; draw(); } };
     $('#sbSec').onclick = e => { const b = e.target.closest('button'); if (b) { sec = b.dataset.c; sel = null; draw(); } };
@@ -1032,13 +1042,16 @@ function pickSandbox(mine, opp) {
       if (!zEl) return;
       const k = zEl.dataset.z, i = k === 'fz' ? 'fz' : +k;
       const x = i === 'fz' ? b.fz : (sec === 'mz' ? b.mz : b.sz)[i];
-      if (x && i !== 'fz') {                      // cambia posizione
-        const P = sec === 'mz' ? POS_M : POS_S;
-        const j = P.findIndex(([v]) => v === x.pos);
-        x.pos = P[(j + 1) % P.length][0];
-        save(); return draw();
-      }
-      sel = sel === i ? null : i;
+      sel = sel === i ? null : i;   // una carta già messa: selezionata, poi si sceglie la posizione
+      draw();
+    };
+    $('#sbPos').onclick = e => {
+      const bt = e.target.closest('[data-pos]');
+      if (!bt) return;
+      const v = bt.dataset.pos === 'null' ? null : +bt.dataset.pos;
+      const slots = sec === 'mz' ? B[side].mz : B[side].sz, x = typeof sel === 'number' ? slots[sel] : null;
+      if (x) { if (v !== null) x.pos = v; sel = null; save(); }
+      else if (sec === 'mz') posM = v; else posS = v;
       draw();
     };
     $('#sbGrid').onclick = e => {

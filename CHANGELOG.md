@@ -5,6 +5,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 13 dicembre 2026
+
+### v122 — Modalità Sperimentale: mostri coperti più facili
+- Nella sezione **Mostri** ci sono tre pulsanti chiari: **Attacco / Difesa / Coperto**. Scegli la posizione e poi tocca
+  il mostro: viene messo sul campo così (il mostro coperto è in difesa coperta, di lato).
+- Per cambiare la posizione di un mostro già messo: toccalo (si evidenzia) e poi tocca la posizione.
+- Stessa cosa per **Magie/Trappole**: Automatica (Trappole e Magie normali coperte, Continue ed Equipaggiamento
+  scoperte), Scoperta o Coperta.
+
 ## 12 dicembre 2026
 
 ### v121 — Nuovo colpo finale "Fendente", freccia d'attacco, attacchi più 3D
