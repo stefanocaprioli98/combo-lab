@@ -1094,7 +1094,15 @@ function rulesNote(mine, opp) {
     <small>${ed ? 'Si pesca anche al primo turno, una sola Magia Terreno per tutti e due i campi, niente Extra Monster Zone né Pendulum.'
       : 'Il primo giocatore non pesca, Extra Monster Zone e Zone Pendulum, Magie Terreno separate.'}</small>
     ${mismatch ? `<small class="warn">⚠ I due deck hanno formati diversi: valgono le regole del tuo deck.</small>` : ''}
+    <button class="rn-guide" onclick="openRulesGuide()">📖 Guida: differenze tra regole Edison e moderne</button>
   </div>`;
+}
+/* guida alle regole Edison / moderne (file a parte, caricato solo quando serve) */
+async function openRulesGuide() {
+  try {
+    const m = await import('./rules-guide.js');
+    openSheet(m.rulesGuideHTML(), { tall: true });
+  } catch (e) { toast('Guida non disponibile offline: riprova con la connessione'); }
 }
 
 function renderDuelSetup() {
@@ -1566,6 +1574,8 @@ function openSettings() {
       <button data-lang="it" class="${settings.lang === 'it' ? 'on' : ''}">Italiano</button>
     </div>
     <p class="muted small">Consigliato: English (testo originale TCG, disponibile per tutte le carte). La ricerca trova le carte sia col nome inglese sia con quello italiano. Cambiando lingua, anche le carte già salvate vengono aggiornate (le carte senza traduzione italiana restano in inglese).</p>
+    <label class="lbl">Regole</label>
+    <button class="btn" id="rulesGuideBtn" style="width:100%;justify-content:flex-start">📖 Guida: regole Edison e moderne, con esempi</button>
     <label class="lbl">Backup</label>
     <div class="row-btns" style="margin-top:4px">
       <button class="btn" id="expAll">${icon('download')} Esporta tutto</button>
@@ -1624,6 +1634,7 @@ function openSettings() {
     refreshCardTexts();
     [...$('#langSeg').children].forEach(x => x.classList.toggle('on', x === b));
   };
+  $('#rulesGuideBtn').onclick = openRulesGuide;
   $('#expAll').onclick = () => {
     if (!data.combos.length && !data.decks.length) { toast('Niente da esportare'); return; }
     exportData({ combos: data.combos, decks: data.decks }, `combolab-backup-${new Date().toISOString().slice(0, 10)}.json`);

@@ -67,6 +67,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Leggi l'effetto** tenendo premuto su una miniatura nelle finestre di scelta (es. carte da aggiungere dal Deck); su computer col tasto destro.
 - Tasto **⇄ Inverti** per scambiare il tuo deck con quello dell'avversario.
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario (restano salvate per ogni deck; 🧹 Pulisci le toglie in un colpo).
+- **Guida alle regole Edison e moderne**: riepilogo delle differenze (primo turno, Magie Terreno, Mostri Trappola, Extra Deck e zone, testi PSCT) con esempi di carte, più le regole uguali che confondono (catene, costi, evocato correttamente, tempismo, Damage Step, SEGOC). Si apre dalla scheda Duella e dalle Impostazioni.
 - **Modalità Sperimentale**: Life Points iniziali, mano (fino a 10), mostri, Magie/Trappole, Magia Terreno e Cimitero già pronti per te e per l'avversario. Per ogni carta sul campo scegli la posizione: mostri in Attacco, Difesa o Coperti; Magie/Trappole scoperte o coperte. I mostri dell'Extra Deck, i Rituali e quelli che non si possono Evocare Normalmente contano come evocati correttamente (si possono rianimare, e sul campo risultano Synchro/Fusion/Xyz/Link/Rituale Evocati); per ognuno puoi scegliere "No".
 - **Versioni pre-errata**: per 67 carte (Sangan, Witch of the Black Forest, Brionac…) scegli nel deck se nel duello usare l'effetto attuale o quello originale.
 - **Campi di battaglia** animati: Vulcano, Abisso, Foresta, Ghiacciaio, Tempesta, Cosmo, Deserto.

@@ -7,6 +7,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 13 dicembre 2026
 
+### v124 — Guida alle regole: Edison e moderne
+- Nuova **guida** che spiega le regole dei due formati, con esempi di carte. Si apre dal riquadro "Regole" nella scheda
+  **Duella** e dalle **Impostazioni**.
+- **In breve**: tabella Edison / Moderno (primo turno, Magie Terreno, zone, Extra Deck, Mostri Trappola, tipi di
+  mostri, testi delle carte).
+- **Le differenze con esempi**: si pesca al primo turno; una sola Magia Terreno (Yami contro Necrovalley); i Mostri
+  Trappola che occupano due zone (Embodiment of Apophis); Extra Monster Zone e dove va un Synchro (Brionac); testi
+  vecchi e PSCT.
+- **Regole uguali che confondono**: catena (Mirror Force contro MST), costo ed effetto (Lightning Vortex), evocato
+  correttamente (Dark Armed Dragon e Monster Reborn), perdere il tempismo (Sangan), Damage Step (Rush Recklessly), SEGOC.
+- Le differenze sono quelle che il motore applica davvero nei due formati.
+
 ### v123 — Modalità Sperimentale: mostri "evocati correttamente"
 - Prima le carte messe direttamente sul campo o nel Cimitero contavano come **non evocate correttamente**: un Synchro,
   Fusion, Xyz, Link, Rituale (o un mostro che "non può essere Evocato Normalmente") distrutto o messo nel Cimitero non si
