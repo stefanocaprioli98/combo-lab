@@ -7,6 +7,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 13 dicembre 2026
 
+### v125 — Guida alle regole: esempi con i tuoi deck Edison
+- Nuova sezione **"Esempi con i tuoi deck Edison"**: compaiono le situazioni con carte che hai nei tuoi deck Edison, con
+  scritto in quali deck le hai. Per esempio: Starlight Road contro Heavy Storm, Dust Tornado in risposta, Dimensional Prison
+  che risolve anche se distrutta, i costi di Solemn Judgment e Phoenix Wing Wind Blast, Allure of Darkness, Dark Armed Dragon
+  e Relinquished "evocati correttamente", Sangan e Goblin Zombie che non perdono il tempismo, il Damage Step con Book of
+  Moon, Torrential Tribute con più effetti insieme, Caius che bandisce anche sé stesso.
+- Nuova differenza **"Errata: il testo originale delle carte"**: in Edison Brionac non ha limite per turno, Sangan non ha
+  limiti, Brain Control prende anche i Synchro.
+
 ### v124 — Guida alle regole: Edison e moderne
 - Nuova **guida** che spiega le regole dei due formati, con esempi di carte. Si apre dal riquadro "Regole" nella scheda
   **Duella** e dalle **Impostazioni**.

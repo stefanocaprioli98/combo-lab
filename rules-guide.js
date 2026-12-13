@@ -10,7 +10,7 @@ const C = {
   dad: card(65192027, 'Dark Armed Dragon'), reborn: card(83764718, 'Monster Reborn'), brionac: card(50321796, 'Brionac, Dragon of the Ice Barrier'),
   rush: card(70046172, 'Rush Recklessly'), sangan: card(26202165, 'Sangan')
 };
-const ex = (ed, mod) => `<div class="rg-ex"><div class="rg-ed"><b>Edison</b>${ed}</div><div class="rg-mod"><b>Moderno</b>${mod}</div></div>`;
+const ex = (ed, mod) => `<div class="rg-ex"><div class="rg-ed"><b class="rg-lab">Edison</b>${ed}</div><div class="rg-mod"><b class="rg-lab">Moderno</b>${mod}</div></div>`;
 const same = html => `<div class="rg-same">${html}</div>`;
 
 const ROWS = [
@@ -27,7 +27,57 @@ const ROWS = [
   ['Deck, limite di mano', 'Main 40–60, Extra e Side fino a 15; a fine turno massimo 6 carte in mano', 'Uguale']
 ];
 
-export function rulesGuideHTML() {
+/* esempi con carte dei deck Edison: si mostrano quelli con carte dei tuoi deck Edison (se ne hai) */
+const K = (id, name) => ({ id, name });
+const X = {
+  starlight: K(58120309, 'Starlight Road'), stardust: K(44508094, 'Stardust Dragon'), storm: K(19613556, 'Heavy Storm'),
+  dust: K(60082869, 'Dust Tornado'), prison: K(70342110, 'Dimensional Prison'), solemn: K(41420027, 'Solemn Judgment'),
+  pwwb: K(63356631, 'Phoenix Wing Wind Blast'), allure: K(1475311, 'Allure of Darkness'), dad: K(65192027, 'Dark Armed Dragon'),
+  rftdd: K(27174286, 'Return from the Different Dimension'), relinq: K(64631466, 'Relinquished'), aknight: K(28985331, 'Armageddon Knight'),
+  moon: K(14087893, 'Book of Moon'), caius: K(9748752, 'Caius the Shadow Monarch'), trooper: K(85087012, 'Card Trooper'),
+  goblin: K(63665875, 'Goblin Zombie'), sangan: K(26202165, 'Sangan'), torrential: K(53582587, 'Torrential Tribute')
+};
+const k = c => card(c.id, c.name);
+const EXAMPLES = [
+  { t: 'Starlight Road contro Heavy Storm', cards: [X.starlight, X.storm, X.stardust],
+    h: `L'avversario attiva ${k(X.storm)}, che distruggerebbe almeno 2 tue carte (conta anche la stessa Starlight Road).
+      Rispondi con ${k(X.starlight)}: Heavy Storm viene annullata e distrutta, non distrugge niente, e puoi Evocare
+      ${k(X.stardust)} dall'Extra Deck.` },
+  { t: 'Dust Tornado in risposta a Heavy Storm', cards: [X.dust, X.storm],
+    h: `Se l'avversario attiva ${k(X.storm)} e la tua ${k(X.dust)} verrebbe distrutta comunque, attivala in risposta: risolve per
+      prima e distrugge una sua Magia/Trappola. Attenzione: la carta che poi Setti con Dust Tornado viene distrutta da Heavy
+      Storm, che risolve dopo.` },
+  { t: 'Distruggere una Trappola Normale non la ferma', cards: [X.prison, X.dust, X.solemn],
+    h: `Attacchi e l'avversario attiva ${k(X.prison)}. Se rispondi con ${k(X.dust)} su Dimensional Prison, la distruggi, ma
+      Dimensional Prison era già attivata: <b>risolve lo stesso</b> e bandisce il tuo mostro. Per fermarla serve negarne
+      l'attivazione, per esempio con ${k(X.solemn)}.` },
+  { t: 'I costi restano pagati', cards: [X.solemn, X.pwwb],
+    h: `${k(X.solemn)}: dimezzare i LP è il costo. Se l'avversario nega la tua Solemn con un'altra Solemn, i LP li hai persi
+      comunque. Lo stesso con ${k(X.pwwb)}: la carta scartata (costo) resta nel Cimitero anche se Phoenix Wing viene negata.` },
+  { t: 'Allure of Darkness: bandire non è un costo', cards: [X.allure],
+    h: `${k(X.allure)} non ha costo: peschi 2 carte e <b>dopo</b> bandisci 1 mostro OSCURITÀ dalla mano. Se non ne hai,
+      mandi al Cimitero tutta la mano. Se Allure viene negata, non peschi e non perdi niente.` },
+  { t: 'Dark Armed Dragon e Relinquished: evocati correttamente', cards: [X.dad, X.allure, X.rftdd, X.relinq, X.aknight],
+    h: `Se bandisci ${k(X.dad)} dalla mano con ${k(X.allure)}, ${k(X.rftdd)} non può riportarlo in campo: non era mai stato
+      evocato col suo effetto. Lo stesso per ${k(X.relinq)} mandato al Cimitero da ${k(X.aknight)}: non è stato Evocato tramite
+      Rituale, quindi non si può rianimare.` },
+  { t: 'Sangan e Goblin Zombie non perdono il tempismo', cards: [X.sangan, X.goblin, X.aknight],
+    h: `${k(X.sangan)} e ${k(X.goblin)} sono <b>obbligatori</b>: se li usi come materiale per una Synchro, o vengono distrutti a metà
+      di una catena, cercano sempre. ${k(X.aknight)} invece è facoltativo ("Quando… : puoi"): se l'evocazione non è l'ultima
+      cosa successa, per esempio perché l'effetto che lo evoca fa ancora qualcosa dopo, perde il tempismo.` },
+  { t: 'Damage Step: Book of Moon, Phoenix Wing, Dust Tornado', cards: [X.moon, X.pwwb, X.dust],
+    h: `Nessuna di queste si può attivare nel Damage Step: non modificano ATK/DEF. Se vuoi fermare un attacco con
+      ${k(X.moon)} o togliere un mostro con ${k(X.pwwb)}, fallo quando l'attacco viene dichiarato (Battle Step).` },
+  { t: 'Torrential Tribute: più effetti insieme (SEGOC)', cards: [X.torrential, X.sangan, X.goblin, X.trooper],
+    h: `Nel tuo turno ${k(X.torrential)} distrugge il tuo ${k(X.sangan)}, il tuo ${k(X.goblin)} e il ${k(X.trooper)} dell'avversario.
+      Vanno in catena prima i tuoi obbligatori (Sangan e Goblin Zombie, nell'ordine che scegli), poi quello obbligatorio
+      dell'avversario (Card Trooper). Si risolve al contrario: prima pesca l'avversario, poi cerchi tu.` },
+  { t: 'Caius: effetto obbligatorio, anche su sé stesso', cards: [X.caius],
+    h: `L'effetto di ${k(X.caius)} quando viene Evocato tramite Tributo è obbligatorio: deve bandire una carta. Se sul campo
+      c'è solo lui, bandisce sé stesso. Nel testo vecchio c'è scritto "rimuovi dal gioco": è lo stesso che "bandisci".` }
+];
+
+export function rulesGuideHTML(myDecks = []) {
   return `<div class="rguide">
   <h2>📖 Regole: Edison e moderne</h2>
   <p class="muted small" style="margin-top:0">Le regole di base del gioco (fasi del turno, catene, costi, Damage Step) sono uguali nei due formati.
@@ -84,6 +134,18 @@ export function rulesGuideHTML() {
     Le regole sono le stesse: il PSCT le rende solo leggibili. Combo Lab mostra i testi PSCT anche per le carte Edison.</p>
   </details>
 
+  <details><summary>6 · Errata: il testo originale delle carte</summary>
+    <p>Negli anni Konami ha cambiato il testo di alcune carte (errata). In Edison si gioca di solito il <b>testo originale</b>
+    del 2010. In Combo Lab, nel deck, puoi scegliere per ogni carta la versione Attuale o Originale.</p>
+    ${ex(`${C.brionac}: <b>nessun limite</b>, puoi usare l'effetto più volte nello stesso turno (scartando ogni volta).<br>
+      ${card(26202165, 'Sangan')}: cerca e basta, <b>nessun limite</b> né divieto sulla carta presa.<br>
+      ${card(87910978, 'Brain Control')}: prende <b>qualsiasi</b> mostro scoperto, anche un Synchro.`,
+      `Brionac: <b>una volta per turno</b>.<br>Sangan: una volta per turno, e quel turno non puoi attivare la carta che hai preso.<br>
+      Brain Control: solo mostri che si possono Evocare Normalmente; niente Synchro né Dark Armed Dragon.`)}
+  </details>
+
+  ${examplesHTML(myDecks)}
+
   <h3>Regole uguali che confondono</h3>
 
   <details><summary>Catena: l'ultima carta attivata risolve per prima</summary>
@@ -137,4 +199,15 @@ export function rulesGuideHTML() {
   <p class="muted small">Le singole carte usano gli script di oggi, quindi seguono i ruling attuali di ogni carta: in qualche caso
   raro sono diversi da come si giocava nel 2010. Se i due deck hanno formati diversi, valgono le regole del tuo deck.</p>
   </div>`;
+}
+
+function examplesHTML(myDecks) {
+  const decksWith = c => myDecks.filter(d => d.ids.has(c.id)).map(d => d.name);
+  let list = EXAMPLES.map(e => ({ ...e, decks: [...new Set(e.cards.flatMap(decksWith))] }));
+  const mine = myDecks.length ? list.filter(e => e.decks.length) : [];
+  if (mine.length) list = mine;
+  return `<h3>${mine.length ? 'Esempi con i tuoi deck Edison' : 'Esempi con carte Edison'}</h3>
+  <p class="muted small">${mine.length ? 'Situazioni che possono capitare con le carte dei tuoi deck Edison. Valgono uguali anche nel moderno.'
+    : 'Situazioni tipiche del formato Edison. Le regole valgono uguali anche nel moderno.'}</p>
+  ${list.map(e => `<details><summary>${e.t}</summary>${same(e.h)}${e.decks.length ? `<p class="rg-decks">Nei tuoi deck: ${e.decks.map(n => `<b>${n.replace(/[<>&"]/g, '')}</b>`).join(', ')}</p>` : ''}</details>`).join('')}`;
 }

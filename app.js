@@ -1101,7 +1101,9 @@ function rulesNote(mine, opp) {
 async function openRulesGuide() {
   try {
     const m = await import('./rules-guide.js');
-    openSheet(m.rulesGuideHTML(), { tall: true });
+    const mine = data.decks.filter(d => !isMtg(d) && fmtOf(d) === 'edison')
+      .map(d => ({ name: d.name, ids: new Set([...(d.main || []), ...(d.extra || []), ...(d.side || [])].map(e => +e.card.id)) }));
+    openSheet(m.rulesGuideHTML(mine), { tall: true });
   } catch (e) { toast('Guida non disponibile offline: riprova con la connessione'); }
 }
 
