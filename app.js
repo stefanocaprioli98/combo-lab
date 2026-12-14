@@ -1129,12 +1129,12 @@ function pickSandbox(mine, opp) {
   });
 }
 
-/* impostazioni grafiche del duello (campo, sfondo, qualità, vista): pannello aperto dall'ingranaggio */
-function openDuelGfx(onChange) {
+/* impostazioni grafiche del duello (campo, sfondo, qualità, vista): nelle Impostazioni (ingranaggio in alto a destra) */
+function duelGfxHTML() {
   const ds = settings.duel || {};
   const seg = (id, key, list, cur) => `<div class="seg" id="${id}">${list.map(([k, l]) => `<button data-${key}="${k}"${k === cur ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`;
-  openSheet(`<h2>⚙️ Grafica e campo</h2>
-    <label class="lbl" style="margin-top:0">Campo di battaglia</label>
+  return `
+    <label class="lbl">Campo di battaglia</label>
     <div class="arena-row" id="duelArena">${[...Object.entries(ARENAS), ['random', { name: 'Casuale', icon: '🎲', bg: '' }]].map(([k, a]) => `
       <button class="arena-pick${k === (ds.arena || 'classic') ? ' on' : ''}" data-arena="${k}" style="${a.bg ? `background:${a.bg}` : ''}">
         <span class="ap-icon">${a.icon}</span><span class="ap-name">${a.name}</span></button>`).join('')}</div>
@@ -1145,8 +1145,10 @@ function openDuelGfx(onChange) {
     <p class="muted small" id="duelGfxInfo"></p>
     <label class="lbl">Vista del campo</label>
     ${seg('duelPersp', 'vw', [['3d', '🧊 3D'], ['flat', 'Piatta']], ds.view || '3d')}
-    <button class="btn primary" id="gfxDone" style="width:100%;margin-top:14px">Fatto</button>`, { tall: true, onClose: onChange });
-  const set = o => { settings.duel = Object.assign({}, settings.duel, o); saveJSON(KEY_SETTINGS, settings); if (onChange) onChange(); };
+`;
+}
+function bindDuelGfx() {
+  const set = o => { settings.duel = Object.assign({}, settings.duel, o); saveJSON(KEY_SETTINGS, settings); };
   const pickIn = (sel, sub, fn) => { $(sel).onclick = e => { const b = e.target.closest(sub); if (!b) return; [...$(sel).children].forEach(x => x.classList.toggle('on', x === b)); fn(b); }; };
   const GFX_INFO = {
     high: 'Tutti gli effetti: evocazioni con l\'effetto del loro tipo (Synchro, Xyz, Link, Fusione, Rituale), striscia con l\'illustrazione per i mostri importanti, carte che si spezzano quando lasciano il campo, sfondi animati.',
@@ -1159,21 +1161,8 @@ function openDuelGfx(onChange) {
   pickIn('#duelBg', 'button', b => set({ fieldBg: b.dataset.bg }));
   pickIn('#duelGfx', 'button', b => { set({ gfx: b.dataset.gx }); showGfxInfo(); });
   pickIn('#duelPersp', 'button', b => set({ view: b.dataset.vw }));
-  $('#gfxDone').onclick = () => dismissSheet();
 }
 
-/* le regole del duello seguono il formato del tuo deck */
-function rulesNote(mine, opp) {
-  const ed = fmtOf(mine) === 'edison';
-  const mismatch = fmtOf(mine) !== fmtOf(opp);
-  return `<div class="rules-note ${ed ? 'ed' : 'mod'}">
-    <b>Regole: ${ed ? 'Edison (marzo 2010)' : 'Moderne (Master Rule 5)'}</b>
-    <small>${ed ? 'Si pesca anche al primo turno, una sola Magia Terreno per tutti e due i campi, niente Extra Monster Zone né Pendulum.'
-      : 'Il primo giocatore non pesca, Extra Monster Zone e Zone Pendulum, Magie Terreno separate.'}</small>
-    ${mismatch ? `<small class="warn">⚠ I due deck hanno formati diversi: valgono le regole del tuo deck.</small>` : ''}
-    <button class="rn-guide" onclick="openRulesGuide('${ed ? 'edison' : 'modern'}')">📖 Ruling ${ed ? 'Edison' : 'moderno'}: guida con esempi</button>
-  </div>`;
-}
 /* scheda Ruling: regole Edison e moderne (guida in un file a parte, caricata quando serve) */
 function openRulesGuide(fmt) {
   if (fmt === 'edison' || fmt === 'modern') settings.rulesFmt = fmt;
@@ -1276,8 +1265,6 @@ function renderDuelSetup() {
   pane.innerHTML = `<div class="duel-setup">
     <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro, contro la CPU.</p>
     <div class="vs-wrap">${tile('mine')}<div class="vs-mid"><div class="vs">VS</div><button class="vs-swap" id="duelSwap" title="Inverti i deck" aria-label="Inverti i deck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Inverti</span></button></div>${tile('opp')}</div>
-    ${rulesNote(pick.mine, pick.opp)}
-    <button class="btn gfx-open" id="duelGfxOpen"><span class="go-ic">⚙️</span><span class="go-txt"><b>Grafica e campo</b><small id="duelGfxSum"></small></span><span class="go-arr">›</span></button>
     <div class="duel-opts">
       <label class="lbl">Avversario (CPU)</label>
       ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficile']], ds.ai || 'normal')}
@@ -1318,12 +1305,6 @@ function renderDuelSetup() {
     const w = $('#paneDuel .vs-wrap');
     if (w) { w.classList.add('swapped'); setTimeout(() => w.classList.remove('swapped'), 450); }
   };
-  const showGfxSum = () => {
-    const g = settings.duel || {}, a = g.arena === 'random' ? { name: 'Casuale' } : ARENAS[g.arena] || ARENAS.classic;
-    $('#duelGfxSum').textContent = [`Campo ${a.name}`, { high: 'grafica Alta', medium: 'grafica Media', low: 'grafica Bassa' }[g.gfx || 'high'], g.view === 'flat' ? 'vista piatta' : 'vista 3D'].join(' · ');
-  };
-  showGfxSum();
-  $('#duelGfxOpen').onclick = () => openDuelGfx(showGfxSum);
   const CHAIN_INFO = {
     auto: "Ti chiedo di rispondere solo quando l'avversario evoca, attiva un effetto o attacca (e per i tuoi effetti innescati).",
     always: 'Come la modalità manuale di Master Duel: mi fermo a ogni occasione in cui puoi rispondere, anche alle tue attivazioni e a ogni fase.',
@@ -1695,6 +1676,8 @@ function openSettings() {
       <button data-lang="it" class="${settings.lang === 'it' ? 'on' : ''}">Italiano</button>
     </div>
     <p class="muted small">Consigliato: English (testo originale TCG, disponibile per tutte le carte). La ricerca trova le carte sia col nome inglese sia con quello italiano. Cambiando lingua, anche le carte già salvate vengono aggiornate (le carte senza traduzione italiana restano in inglese).</p>
+    <div class="set-sec">⚔️ Duello: grafica e campo</div>
+    ${duelGfxHTML()}
     <label class="lbl">Regole</label>
     <button class="btn" id="rulesGuideBtn" style="width:100%;justify-content:flex-start">📖 Guida: regole Edison e moderne, con esempi</button>
     <label class="lbl">Backup</label>
@@ -1756,6 +1739,7 @@ function openSettings() {
     [...$('#langSeg').children].forEach(x => x.classList.toggle('on', x === b));
   };
   $('#rulesGuideBtn').onclick = () => openRulesGuide();
+  bindDuelGfx();
   $('#expAll').onclick = () => {
     if (!data.combos.length && !data.decks.length) { toast('Niente da esportare'); return; }
     exportData({ combos: data.combos, decks: data.decks }, `combolab-backup-${new Date().toISOString().slice(0, 10)}.json`);

@@ -7,6 +7,12 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 14 dicembre 2026
 
+### v131 — Duella più pulita: grafica nelle Impostazioni, regole nella scheda Ruling
+- Le opzioni grafiche del duello (Campo di battaglia, sfondo con la Magia Terreno, Qualità grafica, Vista 3D o piatta)
+  ora stanno nelle **Impostazioni** (ingranaggio in alto a destra), nella sezione "⚔️ Duello: grafica e campo".
+- Tolto dalla scheda Duella il riquadro delle regole: le regole sono nella scheda **Ruling**.
+- La scheda Duella mostra solo i deck e le opzioni di gioco.
+
 ### v130 — Duella: grafica e campo dietro l'ingranaggio
 - Nella scheda **Duella** le opzioni grafiche (Campo di battaglia, sfondo che cambia con la Magia Terreno, Qualità grafica,
   Vista 3D o piatta) sono ora in un pannello a parte: si apre col pulsante **⚙️ Grafica e campo**, che mostra anche un
