@@ -2620,3 +2620,8 @@ html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }
 .sb-ext { position: absolute; left: 3px; top: 3px; padding: 1px 4px; border-radius: 5px; font-style: normal; font-size: 9px; font-weight: 800; background: #3fbf7f; color: #062; }
 .rules-seg { margin: 4px 0 12px; }
 #paneRules { padding-bottom: 40px; }
+.gfx-open { width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; margin: 10px 0 2px; padding: 10px 12px; }
+.gfx-open .go-ic { font-size: 22px; }
+.gfx-open .go-txt { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.gfx-open .go-txt small { color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gfx-open .go-arr { font-size: 22px; color: var(--muted); }

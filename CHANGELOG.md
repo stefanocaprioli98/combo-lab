@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 14 dicembre 2026
 
+### v130 — Duella: grafica e campo dietro l'ingranaggio
+- Nella scheda **Duella** le opzioni grafiche (Campo di battaglia, sfondo che cambia con la Magia Terreno, Qualità grafica,
+  Vista 3D o piatta) sono ora in un pannello a parte: si apre col pulsante **⚙️ Grafica e campo**, che mostra anche un
+  riepilogo delle scelte (per esempio "Campo Vulcano · grafica Alta · vista 3D").
+- Le scelte vengono salvate subito. Nella schermata restano solo le opzioni di gioco: CPU, velocità, chi inizia, modalità,
+  pescata e catene.
+
 ### v129 — Scheda "Ruling" e carte fuori dal deck nella Modalità Sperimentale
 - Nuova scheda **Ruling** nella schermata principale (Combo · Deck · Ruling · Duella), divisa in **Edison** e **Moderno**:
   - **Edison**: riepilogo delle differenze, ogni differenza con un esempio (primo turno, Magie Terreno, Mostri Trappola,

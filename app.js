@@ -1129,6 +1129,39 @@ function pickSandbox(mine, opp) {
   });
 }
 
+/* impostazioni grafiche del duello (campo, sfondo, qualità, vista): pannello aperto dall'ingranaggio */
+function openDuelGfx(onChange) {
+  const ds = settings.duel || {};
+  const seg = (id, key, list, cur) => `<div class="seg" id="${id}">${list.map(([k, l]) => `<button data-${key}="${k}"${k === cur ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`;
+  openSheet(`<h2>⚙️ Grafica e campo</h2>
+    <label class="lbl" style="margin-top:0">Campo di battaglia</label>
+    <div class="arena-row" id="duelArena">${[...Object.entries(ARENAS), ['random', { name: 'Casuale', icon: '🎲', bg: '' }]].map(([k, a]) => `
+      <button class="arena-pick${k === (ds.arena || 'classic') ? ' on' : ''}" data-arena="${k}" style="${a.bg ? `background:${a.bg}` : ''}">
+        <span class="ap-icon">${a.icon}</span><span class="ap-name">${a.name}</span></button>`).join('')}</div>
+    <div class="seg" id="duelBg" style="margin-top:6px">${[['fixed', 'Campo scelto'], ['field', '🏞 Cambia con la Magia Terreno']].map(([k, l]) => `<button data-bg="${k}"${k === (ds.fieldBg || 'fixed') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
+    <p class="muted small" style="margin-top:4px">Con "Cambia con la Magia Terreno", quando una Magia Terreno è attiva lo sfondo diventa la sua illustrazione; senza Magia Terreno resta il campo scelto qui sopra.</p>
+    <label class="lbl">Qualità grafica</label>
+    ${seg('duelGfx', 'gx', [['high', '✨ Alta'], ['medium', 'Media'], ['low', 'Bassa']], ds.gfx || 'high')}
+    <p class="muted small" id="duelGfxInfo"></p>
+    <label class="lbl">Vista del campo</label>
+    ${seg('duelPersp', 'vw', [['3d', '🧊 3D'], ['flat', 'Piatta']], ds.view || '3d')}
+    <button class="btn primary" id="gfxDone" style="width:100%;margin-top:14px">Fatto</button>`, { tall: true, onClose: onChange });
+  const set = o => { settings.duel = Object.assign({}, settings.duel, o); saveJSON(KEY_SETTINGS, settings); if (onChange) onChange(); };
+  const pickIn = (sel, sub, fn) => { $(sel).onclick = e => { const b = e.target.closest(sub); if (!b) return; [...$(sel).children].forEach(x => x.classList.toggle('on', x === b)); fn(b); }; };
+  const GFX_INFO = {
+    high: 'Tutti gli effetti: evocazioni con l\'effetto del loro tipo (Synchro, Xyz, Link, Fusione, Rituale), striscia con l\'illustrazione per i mostri importanti, carte che si spezzano quando lasciano il campo, sfondi animati.',
+    medium: 'Gli effetti di sempre: animazioni di attacco, catene, negazioni e sfondi animati, senza gli extra della grafica Alta.',
+    low: 'Più leggera per la batteria: sfondi fermi, bagliori fissi, niente sfocature né scie. Le informazioni restano tutte.'
+  };
+  const showGfxInfo = () => { const b = $('#duelGfx .on'); $('#duelGfxInfo').textContent = GFX_INFO[b ? b.dataset.gx : 'high']; };
+  showGfxInfo();
+  pickIn('#duelArena', '.arena-pick', b => set({ arena: b.dataset.arena }));
+  pickIn('#duelBg', 'button', b => set({ fieldBg: b.dataset.bg }));
+  pickIn('#duelGfx', 'button', b => { set({ gfx: b.dataset.gx }); showGfxInfo(); });
+  pickIn('#duelPersp', 'button', b => set({ view: b.dataset.vw }));
+  $('#gfxDone').onclick = () => dismissSheet();
+}
+
 /* le regole del duello seguono il formato del tuo deck */
 function rulesNote(mine, opp) {
   const ed = fmtOf(mine) === 'edison';
@@ -1244,21 +1277,11 @@ function renderDuelSetup() {
     <p class="muted">Gioca un duello con le regole applicate in automatico dal motore di EDOPro, contro la CPU.</p>
     <div class="vs-wrap">${tile('mine')}<div class="vs-mid"><div class="vs">VS</div><button class="vs-swap" id="duelSwap" title="Inverti i deck" aria-label="Inverti i deck"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h11l-3-3M17 17H6l3 3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Inverti</span></button></div>${tile('opp')}</div>
     ${rulesNote(pick.mine, pick.opp)}
-    <label class="lbl">Campo di battaglia</label>
-    <div class="arena-row" id="duelArena">${[...Object.entries(ARENAS), ['random', { name: 'Casuale', icon: '🎲', bg: '' }]].map(([k, a]) => `
-      <button class="arena-pick${k === (ds.arena || 'classic') ? ' on' : ''}" data-arena="${k}" style="${a.bg ? `background:${a.bg}` : ''}">
-        <span class="ap-icon">${a.icon}</span><span class="ap-name">${a.name}</span></button>`).join('')}</div>
-    <div class="seg" id="duelBg" style="margin-top:6px">${[['fixed', 'Campo scelto'], ['field', '🏞 Cambia con la Magia Terreno']].map(([k, l]) => `<button data-bg="${k}"${k === (ds.fieldBg || 'fixed') ? ' class="on"' : ''}>${l}</button>`).join('')}</div>
-    <p class="muted small" style="margin-top:4px">Con "Cambia con la Magia Terreno", quando una Magia Terreno è attiva lo sfondo diventa la sua illustrazione; senza Magia Terreno resta il campo scelto qui sopra.</p>
+    <button class="btn gfx-open" id="duelGfxOpen"><span class="go-ic">⚙️</span><span class="go-txt"><b>Grafica e campo</b><small id="duelGfxSum"></small></span><span class="go-arr">›</span></button>
     <div class="duel-opts">
       <label class="lbl">Avversario (CPU)</label>
       ${seg('duelAi', 'ai', [['off', 'Fermo'], ['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficile']], ds.ai || 'normal')}
       <p class="muted small" id="duelAiInfo"></p>
-      <label class="lbl">Qualità grafica</label>
-      ${seg('duelGfx', 'gx', [['high', '✨ Alta'], ['medium', 'Media'], ['low', 'Bassa']], ds.gfx || 'high')}
-      <p class="muted small" id="duelGfxInfo"></p>
-      <label class="lbl">Vista del campo</label>
-      ${seg('duelPersp', 'vw', [['3d', '🧊 3D'], ['flat', 'Piatta']], ds.view || '3d')}
       <label class="lbl">Velocità della CPU</label>
       ${seg('duelSpeed', 'sp', [['slow', 'Lenta'], ['normal', 'Normale'], ['fast', 'Veloce']], ds.speed || 'slow')}
       <label class="lbl">Chi inizia</label>
@@ -1295,20 +1318,12 @@ function renderDuelSetup() {
     const w = $('#paneDuel .vs-wrap');
     if (w) { w.classList.add('swapped'); setTimeout(() => w.classList.remove('swapped'), 450); }
   };
-  $('#duelBg').onclick = e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    [...$('#duelBg').children].forEach(x => x.classList.toggle('on', x === b));
-    settings.duel = Object.assign({}, settings.duel, { fieldBg: b.dataset.bg });
-    saveJSON(KEY_SETTINGS, settings);
+  const showGfxSum = () => {
+    const g = settings.duel || {}, a = g.arena === 'random' ? { name: 'Casuale' } : ARENAS[g.arena] || ARENAS.classic;
+    $('#duelGfxSum').textContent = [`Campo ${a.name}`, { high: 'grafica Alta', medium: 'grafica Media', low: 'grafica Bassa' }[g.gfx || 'high'], g.view === 'flat' ? 'vista piatta' : 'vista 3D'].join(' · ');
   };
-  $('#duelArena').onclick = e => {
-    const b = e.target.closest('.arena-pick');
-    if (!b) return;
-    [...$('#duelArena').children].forEach(x => x.classList.toggle('on', x === b));
-    settings.duel = Object.assign({}, settings.duel, { arena: b.dataset.arena });
-    saveJSON(KEY_SETTINGS, settings);
-  };
+  showGfxSum();
+  $('#duelGfxOpen').onclick = () => openDuelGfx(showGfxSum);
   const CHAIN_INFO = {
     auto: "Ti chiedo di rispondere solo quando l'avversario evoca, attiva un effetto o attacca (e per i tuoi effetti innescati).",
     always: 'Come la modalità manuale di Master Duel: mi fermo a ogni occasione in cui puoi rispondere, anche alle tue attivazioni e a ogni fase.',
@@ -1346,20 +1361,12 @@ function renderDuelSetup() {
     saveJSON(KEY_SETTINGS, settings);
     showChainInfo();
   };
-  const GFX_INFO = {
-    high: 'Tutti gli effetti: evocazioni con l\'effetto del loro tipo (Synchro, Xyz, Link, Fusione, Rituale), striscia con l\'illustrazione per i mostri importanti, carte che si spezzano quando lasciano il campo, sfondi animati.',
-    medium: 'Gli effetti di sempre: animazioni di attacco, catene, negazioni e sfondi animati, senza gli extra della grafica Alta.',
-    low: 'Più leggera per la batteria: sfondi fermi, bagliori fissi, niente sfocature né scie. Le informazioni restano tutte.'
-  };
-  const showGfxInfo = () => { const b = $('#duelGfx .on'); $('#duelGfxInfo').textContent = GFX_INFO[b ? b.dataset.gx : 'high']; };
-  showGfxInfo();
-  ['#duelAi', '#duelSpeed', '#duelFirst', '#duelGfx', '#duelPersp'].forEach(sel => {
+  ['#duelAi', '#duelSpeed', '#duelFirst'].forEach(sel => {
     $(sel).onclick = e => {
       const b = e.target.closest('button');
       if (!b) return;
       [...$(sel).children].forEach(x => x.classList.toggle('on', x === b));
       if (sel === '#duelAi') showAiInfo();
-      if (sel === '#duelGfx') showGfxInfo();
     };
   });
   const saveChoice = () => {
@@ -1442,11 +1449,10 @@ function renderDuelSetup() {
     const firstSel = $('#duelFirst .on') ? $('#duelFirst .on').dataset.f : 'me';
     const ai = $('#duelAi .on') ? $('#duelAi .on').dataset.ai : 'normal';
     const speed = $('#duelSpeed .on') ? $('#duelSpeed .on').dataset.sp : 'slow';
-    const arenaSel = $('#duelArena .on') ? $('#duelArena .on').dataset.arena : 'classic';
+    const gs = settings.duel || {};
+    const arenaSel = gs.arena && (ARENAS[gs.arena] || gs.arena === 'random') ? gs.arena : 'classic';
     const arena = arenaSel === 'random' ? Object.keys(ARENAS).filter(k => k !== 'classic')[Math.floor(Math.random() * (Object.keys(ARENAS).length - 1))] : arenaSel;
-    const fieldBg = $('#duelBg .on') ? $('#duelBg .on').dataset.bg : 'fixed';
-    const gfx = $('#duelGfx .on') ? $('#duelGfx .on').dataset.gx : 'high';
-    const view3d = $('#duelPersp .on') ? $('#duelPersp .on').dataset.vw : '3d';
+    const fieldBg = gs.fieldBg || 'fixed', gfx = gs.gfx || 'high', view3d = gs.view || '3d';
     settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx, view: view3d };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
