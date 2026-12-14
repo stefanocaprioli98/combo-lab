@@ -154,15 +154,9 @@ const MOD_EXAMPLES = [
       evocata con ${k(M.superpoly)} invece può andare in qualsiasi zona Mostri normale.` }
 ];
 
-export function rulesGuideHTML(myDecks = [], modDecks = []) {
-  return `<div class="rguide">
-  <h2>📖 Regole: Edison e moderne</h2>
-  <div class="rg-jump"><button onclick="document.getElementById('rg-ed').scrollIntoView({behavior:'smooth'})">Differenze ed Edison</button>
-    <button onclick="document.getElementById('rg-modern').scrollIntoView({behavior:'smooth'})">Moderno</button></div>
-  <p class="muted small" style="margin-top:0">Le regole di base del gioco (fasi del turno, catene, costi, Damage Step) sono uguali nei due formati.
-  Cambiano alcune regole del campo e del primo turno. Qui trovi prima un riepilogo, poi ogni differenza con un esempio,
-  poi le regole uguali che confondono di più.</p>
-
+/* part: 'edison' o 'modern' (scheda Ruling) */
+export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
+  const breve = () => `
   <details open><summary>In breve</summary>
     <div class="rg-table">
       <div class="rg-h"><span></span><b class="ed">Edison</b><b class="mod">Moderno</b></div>
@@ -170,7 +164,9 @@ export function rulesGuideHTML(myDecks = [], modDecks = []) {
     </div>
   </details>
 
-  <h3 id="rg-ed">Le differenze, con esempi</h3>
+`;
+  const diffs = () => `
+  <h3>Le differenze, con esempi</h3>
 
   <details><summary>1 · Il primo turno: chi inizia pesca?</summary>
     <p>In Edison chi inizia ha la sua Draw Phase normale e pesca: gioca il primo turno con 6 carte.
@@ -223,8 +219,8 @@ export function rulesGuideHTML(myDecks = [], modDecks = []) {
       Brain Control: solo mostri che si possono Evocare Normalmente; niente Synchro né Dark Armed Dragon.`)}
   </details>
 
-  ${examplesHTML(EXAMPLES, myDecks, 'Edison')}
-
+`;
+  const common = () => `
   <h3>Regole uguali che confondono</h3>
 
   <details><summary>Catena: l'ultima carta attivata risolve per prima</summary>
@@ -271,7 +267,9 @@ export function rulesGuideHTML(myDecks = [], modDecks = []) {
     4) i facoltativi dell'avversario. Ognuno sceglie l'ordine dei propri.</p>
   </details>
 
-  <h3 id="rg-modern">Il moderno: regole tipiche</h3>
+`;
+  const modern = () => `
+  <h3>Il moderno: regole tipiche</h3>
   <p class="muted small">Le regole qui sotto esistono anche in Edison, ma nel moderno contano molto di più: hand trap, limiti
   per turno, negazioni e restrizioni sono ovunque.</p>
 
@@ -316,14 +314,34 @@ export function rulesGuideHTML(myDecks = [], modDecks = []) {
     hand trap in quella finestra.</p>
   </details>
 
-  ${examplesHTML(MOD_EXAMPLES, modDecks, 'moderni')}
-
+`;
+  const howto = () => `
   <h3>Come funziona in Combo Lab</h3>
   <p>Le regole le applica il motore di EDOPro. Per un deck <b>Edison</b> si usano le regole del 2010 (Master Rule 1
   con le impostazioni TCG: si pesca al primo turno, una sola Magia Terreno, Mostri Trappola su due zone, niente Extra
   Monster Zone né Pendulum). Per un deck <b>moderno</b>, la Master Rule 5.</p>
   <p class="muted small">Le singole carte usano gli script di oggi, quindi seguono i ruling attuali di ogni carta: in qualche caso
   raro sono diversi da come si giocava nel 2010. Se i due deck hanno formati diversi, valgono le regole del tuo deck.</p>
+`;
+  if (part === 'modern') return `<div class="rguide">
+  <p class="muted small" style="margin-top:0">Le regole di oggi (Master Rule 5). Prima le regole tipiche del moderno, poi gli esempi
+  con le carte dei tuoi deck moderni, poi le regole di base che confondono di più.</p>
+  ${modern()}
+  ${examplesHTML(MOD_EXAMPLES, modDecks, 'moderni')}
+  ${common()}
+  <h3>Differenze con Edison</h3>
+  ${breve().replace('<details open>', '<details>')}
+  ${howto()}
+  </div>`;
+  return `<div class="rguide">
+  <p class="muted small" style="margin-top:0">Le regole di marzo 2010. Le regole di base (fasi, catene, costi, Damage Step) sono uguali al
+  moderno; cambiano alcune regole del campo e del primo turno. Qui trovi il riepilogo, ogni differenza con un esempio, gli esempi
+  con le carte dei tuoi deck Edison e le regole di base che confondono di più.</p>
+  ${breve()}
+  ${diffs()}
+  ${examplesHTML(EXAMPLES, myDecks, 'Edison')}
+  ${common()}
+  ${howto()}
   </div>`;
 }
 

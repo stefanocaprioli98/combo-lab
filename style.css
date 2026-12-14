@@ -2615,3 +2615,8 @@ html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }
 .rg-decks b { color: #4fc1b0; }
 .rg-jump { display: flex; gap: 6px; margin: 0 0 10px; }
 .rg-jump button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; }
+.sb-more { margin-top: 14px; padding-top: 6px; border-top: 1px solid var(--line); }
+.sb-more .searchbox { margin-bottom: 8px; }
+.sb-ext { position: absolute; left: 3px; top: 3px; padding: 1px 4px; border-radius: 5px; font-style: normal; font-size: 9px; font-weight: 800; background: #3fbf7f; color: #062; }
+.rules-seg { margin: 4px 0 12px; }
+#paneRules { padding-bottom: 40px; }

@@ -7,6 +7,19 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 14 dicembre 2026
 
+### v129 — Scheda "Ruling" e carte fuori dal deck nella Modalità Sperimentale
+- Nuova scheda **Ruling** nella schermata principale (Combo · Deck · Ruling · Duella), divisa in **Edison** e **Moderno**:
+  - **Edison**: riepilogo delle differenze, ogni differenza con un esempio (primo turno, Magie Terreno, Mostri Trappola,
+    Extra Deck, testi, errata), esempi con i tuoi deck Edison, regole di base che confondono.
+  - **Moderno**: regole tipiche (limiti per turno, "Quando" e "Se", negazioni, restrizioni, hand trap), esempi con i tuoi
+    deck moderni, regole di base che confondono, e il riepilogo delle differenze con Edison.
+  - Si ricorda l'ultima parte aperta. Il pulsante nella scheda Duella apre direttamente la parte del formato del tuo deck;
+    quello nelle Impostazioni porta alla scheda.
+- **Modalità Sperimentale: carte fuori dal deck.** In fondo alla schermata c'è una ricerca: trovi qualsiasi carta e,
+  toccandola, la metti dove stai lavorando (mano, campo o Cimitero, tuo o dell'avversario). Così provi una carta senza
+  doverla aggiungere e togliere dal deck. Le carte aggiunte restano nell'elenco (con l'etichetta "fuori deck") per le
+  prossime prove con la stessa coppia di deck, e nel duello entrano solo le copie che usi.
+
 ### v128 — Guida alle regole: esempi moderni di "Quando" e tempismo
 - Due nuovi esempi nel moderno, con le carte dei tuoi deck:
   - **Elder Entity Norden** ("Quando viene Evocata Specialmente: puoi…") perde il tempismo se viene evocato a metà di una
