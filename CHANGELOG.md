@@ -5,6 +5,18 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 14 dicembre 2026
+
+### v126 — Guida alle regole: il moderno
+- In cima alla guida due pulsanti per saltare a **Differenze ed Edison** o al **Moderno**.
+- Nuova parte **"Il moderno: regole tipiche"**: i tre tipi di limite per turno (per nome, per copia, "solo 1 per turno"),
+  "Quando" e "Se" e il tempismo, negare l'attivazione o l'effetto, le restrizioni "il turno in cui attivi…" che valgono
+  anche se la carta viene negata, hand trap ed Effetti Rapidi, le carte a cui non si può rispondere.
+- **Esempi con i tuoi deck moderni** (compaiono quelli con carte dei tuoi deck, e in quali deck le hai): Ash Blossom su Pot
+  of Prosperity, Called by the Grave contro Ash, Super Polymerization, Effect Veiler, Infinite Impermanence, Ghost Ogre,
+  Droll & Lock Bird, Mulcharmy, Triple Tactics Talent, Maiden of White, Dominus, Nibiru, Dimension Shifter, Evenly Matched,
+  Link ed Extra Monster Zone.
+
 ## 13 dicembre 2026
 
 ### v125 — Guida alle regole: esempi con i tuoi deck Edison

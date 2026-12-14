@@ -77,9 +77,76 @@ const EXAMPLES = [
       c'è solo lui, bandisce sé stesso. Nel testo vecchio c'è scritto "rimuovi dal gioco": è lo stesso che "bandisci".` }
 ];
 
-export function rulesGuideHTML(myDecks = []) {
+/* ---------- moderno: regole tipiche ed esempi con carte dei deck moderni ---------- */
+const M = {
+  ash: K(14558127, 'Ash Blossom & Joyous Spring'), called: K(24224830, 'Called by the Grave'), veiler: K(97268402, 'Effect Veiler'),
+  imperm: K(10045474, 'Infinite Impermanence'), ogre: K(59438930, 'Ghost Ogre & Snow Rabbit'), droll: K(94145021, 'Droll & Lock Bird'),
+  fuwalos: K(42141493, 'Mulcharmy Fuwalos'), purulia: K(84192580, 'Mulcharmy Purulia'), prosperity: K(84211599, 'Pot of Prosperity'),
+  superpoly: K(48130397, 'Super Polymerization'), ttt: K(25311006, 'Triple Tactics Talent'), maiden: K(17947697, 'Maiden of White'),
+  bewd: K(89631139, 'Blue-Eyes White Dragon'), purge: K(97045737, 'Dominus Purge'), impulse: K(40366667, 'Dominus Impulse'),
+  nibiru: K(27204311, 'Nibiru, the Primal Being'), shifter: K(91800273, 'Dimension Shifter'), evenly: K(15693423, 'Evenly Matched'),
+  little: K(29301450, 'S:P Little Knight'), terra: K(73628505, 'Terraforming')
+};
+const MOD_EXAMPLES = [
+  { t: 'Ash Blossom su Pot of Prosperity', cards: [M.ash, M.prosperity],
+    h: `Attivi ${k(M.prosperity)} e l'avversario risponde con ${k(M.ash)} (aggiungere una carta dal Deck alla mano). Prosperity non ti
+      dà niente, ma: le carte bandite dall'Extra Deck restano bandite (costo), hai già usato la tua Prosperity del turno, e
+      non puoi pescare con effetti per tutto il turno (quella regola vale dal momento in cui la attivi).` },
+  { t: 'Called by the Grave contro Ash Blossom', cards: [M.called, M.ash, M.terra],
+    h: `Attivi ${k(M.terra)}, l'avversario risponde con ${k(M.ash)}. Ash è già nel Cimitero (scartarla è il costo), quindi rispondi
+      con ${k(M.called)}: risolve per prima, bandisce Ash e ne nega l'effetto. Terraforming risolve normalmente. In più, fino alla
+      fine del prossimo turno, le altre Ash dell'avversario hanno gli effetti negati.` },
+  { t: 'Super Polymerization: nessuno può rispondere', cards: [M.superpoly, M.ash, M.called],
+    h: `In risposta all'attivazione di ${k(M.superpoly)} <b>nessun giocatore</b> può attivare carte o effetti: niente hand trap,
+      niente ${k(M.called)}. Ci si può rispondere solo dopo che la Fusion è stata evocata.` },
+  { t: 'Effect Veiler: solo nella Main Phase avversaria', cards: [M.veiler],
+    h: `Con il testo attuale ${k(M.veiler)} si usa solo durante la Main Phase dell'avversario. Se la usi in risposta a un effetto
+      che un mostro attiva <b>sul campo</b>, e quel mostro è ancora scoperto sul campo, l'effetto viene negato. Non funziona
+      sugli effetti attivati dalla mano o dal Cimitero: lì non c'è un mostro scoperto da scegliere.` },
+  { t: 'Infinite Impermanence: dalla mano o Settata', cards: [M.imperm],
+    h: `Dalla mano puoi attivare ${k(M.imperm)} solo se non controlli nessuna carta. Se invece era Settata ed è ancora sul campo
+      quando risolve, nega in più le Magie/Trappole nella sua colonna per il resto del turno.` },
+  { t: 'Ghost Ogre distrugge, non nega', cards: [M.ogre],
+    h: `${k(M.ogre)} distrugge la carta che ha attivato l'effetto, ma <b>non nega l'effetto</b>: se il mostro ha già attivato
+      l'effetto, quello risolve lo stesso. Serve a togliere la carta dal campo, non a fermare l'effetto.` },
+  { t: 'Droll & Lock Bird: la prima ricerca passa', cards: [M.droll],
+    h: `${k(M.droll)} si attiva <b>dopo</b> che l'avversario ha aggiunto una carta dal Deck alla mano (fuori dalla Draw Phase):
+      quella carta la tiene. Da lì in poi, per tutto il turno, <b>nessuno dei due</b> può aggiungere carte dal Main Deck alla mano,
+      nemmeno tu.` },
+  { t: 'Mulcharmy: condizioni e mano a fine turno', cards: [M.fuwalos, M.purulia],
+    h: `${k(M.fuwalos)} e ${k(M.purulia)} si attivano solo se non controlli carte, e nello stesso turno puoi attivare un solo altro
+      Mulcharmy. Peschi a ogni Evocazione Speciale dal Deck/Extra Deck (Fuwalos) o a ogni evocazione dalla mano (Purulia), ma
+      nella End Phase, se hai più carte delle carte dell'avversario + 6, rimetti nel Deck a caso quelle in eccesso.` },
+  { t: 'Triple Tactics Talent si accende con le hand trap', cards: [M.ttt, M.ash, M.veiler],
+    h: `Se nel tuo turno l'avversario attiva un effetto di un mostro durante la tua Main Phase, per esempio ${k(M.ash)} o
+      ${k(M.veiler)}, puoi attivare ${k(M.ttt)}: peschi 2, prendi un suo mostro fino alla End Phase, oppure guardi la sua mano e
+      gliene rimetti una nel Deck.` },
+  { t: '"Se" non perde il tempismo: Maiden of White', cards: [M.maiden, M.bewd],
+    h: `${k(M.maiden)} dice "<b>Se</b> Evochi Specialmente Blue-Eyes White Dragon mentre questa carta è nel Cimitero: puoi…".
+      Con "Se" non perde mai il tempismo: anche se ${k(M.bewd)} viene evocato a metà di una catena, Maiden si può attivare dopo.` },
+  { t: 'Dominus: dalla mano, ma con un prezzo per tutto il duello', cards: [M.purge, M.impulse],
+    h: `${k(M.purge)} (ricerche dal Deck) e ${k(M.impulse)} (Evocazioni Speciali) si attivano anche dalla mano se l'avversario
+      controlla una carta. Negano l'effetto, non l'attivazione, e distruggono la carta solo se hai una Trappola nel Cimitero.
+      Se le attivi dalla mano, <b>per il resto del duello</b> non puoi attivare effetti di mostri di certi Attributi.` },
+  { t: 'Nibiru: si sacrificano anche i tuoi mostri', cards: [M.nibiru],
+    h: `${k(M.nibiru)} si attiva quando l'avversario ha evocato 5 o più mostri nel turno. Tributa <b>tutti</b> i mostri scoperti sul
+      campo, anche quelli di chi lo usa, poi dà all'avversario un Token con l'ATK/DEF sommati dei mostri tributati.` },
+  { t: 'Dimension Shifter: tutto bandito, per tutti', cards: [M.shifter],
+    h: `${k(M.shifter)} si attiva solo se il tuo Cimitero è vuoto. Fino alla fine del prossimo turno ogni carta che andrebbe al
+      Cimitero viene bandita, <b>per tutti e due i giocatori</b>.` },
+  { t: 'Evenly Matched: decide l\'avversario cosa tenere', cards: [M.evenly],
+    h: `Alla fine della Battle Phase ${k(M.evenly)} fa bandire coperte all'avversario carte del suo campo finché ne ha quante te.
+      <b>È lui a scegliere</b> quali tenere. Dalla mano si attiva solo se non controlli carte.` },
+  { t: 'Link ed Extra Monster Zone', cards: [M.little, M.superpoly],
+    h: `${k(M.little)} è un Link: dall'Extra Deck va solo in una Extra Monster Zone o in una zona puntata da un tuo Link. Una Fusion
+      evocata con ${k(M.superpoly)} invece può andare in qualsiasi zona Mostri normale.` }
+];
+
+export function rulesGuideHTML(myDecks = [], modDecks = []) {
   return `<div class="rguide">
   <h2>📖 Regole: Edison e moderne</h2>
+  <div class="rg-jump"><button onclick="document.getElementById('rg-ed').scrollIntoView({behavior:'smooth'})">Differenze ed Edison</button>
+    <button onclick="document.getElementById('rg-modern').scrollIntoView({behavior:'smooth'})">Moderno</button></div>
   <p class="muted small" style="margin-top:0">Le regole di base del gioco (fasi del turno, catene, costi, Damage Step) sono uguali nei due formati.
   Cambiano alcune regole del campo e del primo turno. Qui trovi prima un riepilogo, poi ogni differenza con un esempio,
   poi le regole uguali che confondono di più.</p>
@@ -91,7 +158,7 @@ export function rulesGuideHTML(myDecks = []) {
     </div>
   </details>
 
-  <h3>Le differenze, con esempi</h3>
+  <h3 id="rg-ed">Le differenze, con esempi</h3>
 
   <details><summary>1 · Il primo turno: chi inizia pesca?</summary>
     <p>In Edison chi inizia ha la sua Draw Phase normale e pesca: gioca il primo turno con 6 carte.
@@ -144,7 +211,7 @@ export function rulesGuideHTML(myDecks = []) {
       Brain Control: solo mostri che si possono Evocare Normalmente; niente Synchro né Dark Armed Dragon.`)}
   </details>
 
-  ${examplesHTML(myDecks)}
+  ${examplesHTML(EXAMPLES, myDecks, 'Edison')}
 
   <h3>Regole uguali che confondono</h3>
 
@@ -192,6 +259,53 @@ export function rulesGuideHTML(myDecks = []) {
     4) i facoltativi dell'avversario. Ognuno sceglie l'ordine dei propri.</p>
   </details>
 
+  <h3 id="rg-modern">Il moderno: regole tipiche</h3>
+  <p class="muted small">Le regole qui sotto esistono anche in Edison, ma nel moderno contano molto di più: hand trap, limiti
+  per turno, negazioni e restrizioni sono ovunque.</p>
+
+  <details><summary>Tre tipi di limite per turno</summary>
+    <p><b>"Puoi usare questo effetto di X una sola volta per turno"</b> (hard once per turn): vale per il <b>nome</b>. Se usi
+    l'effetto di una copia, le altre copie quel turno non possono. Conta anche se l'effetto viene negato.</p>
+    <p><b>"Una volta per turno"</b> (soft once per turn): vale per <b>quella copia</b>. Un'altra copia può usarlo; e se la carta
+    lascia il campo e ci ritorna, è considerata una carta nuova e può usarlo di nuovo.</p>
+    <p><b>"Puoi attivare solo 1 X per turno"</b>: limita l'attivazione della carta stessa (per esempio una Magia), per nome.</p>
+    ${same(`${k(M.ash)} dice "puoi usare questo effetto una sola volta per turno": se la tua prima Ash viene negata, quel turno non
+      puoi usare la seconda.`)}
+  </details>
+
+  <details><summary>"Quando" e "Se": il tempismo</summary>
+    <p>Un effetto facoltativo scritto <b>"Quando … : puoi"</b> si attiva solo se quell'evento è stato l'ultima cosa successa;
+    se dopo è successo altro (per esempio l'evento era a metà di un effetto o di una catena), <b>perde il tempismo</b>.</p>
+    <p>Un effetto scritto <b>"Se … : puoi"</b>, e qualsiasi effetto obbligatorio, <b>non perde mai il tempismo</b>: si attiva
+    appena finisce la catena in corso.</p>
+    ${same(`"Quando questa carta viene Evocata Normalmente: puoi…" di solito funziona, perché l'evocazione è l'ultima cosa successa.
+      Ma un "Quando questa carta viene mandata al Cimitero: puoi…" mandata al Cimitero come costo di un anello che non è l'ultimo
+      a risolvere perde il tempismo.`)}
+  </details>
+
+  <details><summary>Negare l'attivazione o negare l'effetto</summary>
+    <p><b>Negare l'attivazione</b> (es. Solemn Judgment): la carta non risolve e di solito viene distrutta. <b>Negare l'effetto</b>
+    (es. Ash Blossom, Dominus): la carta è stata attivata ma non fa niente. In tutti e due i casi il costo è pagato e il limite
+    per turno è usato.</p>
+  </details>
+
+  <details><summary>Restrizioni: "il turno in cui attivi…"</summary>
+    <p>Molte carte moderne hanno frasi come "Non puoi Evocare Specialmente, tranne…, il turno in cui attivi questa carta". Sono
+    condizioni dell'attivazione: valgono <b>anche se la carta viene negata</b>. Quelle scritte dentro l'effetto ("…, poi per il resto
+    del turno non puoi…") invece non valgono se l'effetto viene negato.</p>
+    ${same(`${k(M.prosperity)}: "non puoi pescare carte con effetti il turno in cui attivi questa carta" vale anche se Prosperity viene
+      negata.`)}
+  </details>
+
+  <details><summary>Hand trap ed Effetti Rapidi</summary>
+    <p>Le hand trap si attivano dalla mano anche nel turno avversario perché sono <b>Effetti Rapidi</b> ("Quick Effect") e lo dicono
+    nel testo. Un effetto di mostro normale (Ignizione) si usa solo nella tua Main Phase, a catena vuota.</p>
+    <p>Alcune carte non si possono "rispondere": se il testo dice che nessuno può attivare carte o effetti in risposta, niente
+    hand trap in quella finestra.</p>
+  </details>
+
+  ${examplesHTML(MOD_EXAMPLES, modDecks, 'moderni')}
+
   <h3>Come funziona in Combo Lab</h3>
   <p>Le regole le applica il motore di EDOPro. Per un deck <b>Edison</b> si usano le regole del 2010 (Master Rule 1
   con le impostazioni TCG: si pesca al primo turno, una sola Magia Terreno, Mostri Trappola su due zone, niente Extra
@@ -201,13 +315,13 @@ export function rulesGuideHTML(myDecks = []) {
   </div>`;
 }
 
-function examplesHTML(myDecks) {
+function examplesHTML(all, myDecks, fmt) {
   const decksWith = c => myDecks.filter(d => d.ids.has(c.id)).map(d => d.name);
-  let list = EXAMPLES.map(e => ({ ...e, decks: [...new Set(e.cards.flatMap(decksWith))] }));
+  let list = all.map(e => ({ ...e, decks: [...new Set(e.cards.flatMap(decksWith))] }));
   const mine = myDecks.length ? list.filter(e => e.decks.length) : [];
   if (mine.length) list = mine;
-  return `<h3>${mine.length ? 'Esempi con i tuoi deck Edison' : 'Esempi con carte Edison'}</h3>
-  <p class="muted small">${mine.length ? 'Situazioni che possono capitare con le carte dei tuoi deck Edison. Valgono uguali anche nel moderno.'
-    : 'Situazioni tipiche del formato Edison. Le regole valgono uguali anche nel moderno.'}</p>
+  const ed = fmt === 'Edison';
+  return `<h3>${mine.length ? `Esempi con i tuoi deck ${fmt}` : `Esempi con carte ${ed ? 'Edison' : 'moderne'}`}</h3>
+  <p class="muted small">${mine.length ? `Situazioni che possono capitare con le carte dei tuoi deck ${fmt}.` : `Situazioni tipiche del formato ${ed ? 'Edison' : 'moderno'}.`}${ed ? ' Le regole valgono uguali anche nel moderno.' : ''}</p>
   ${list.map(e => `<details><summary>${e.t}</summary>${same(e.h)}${e.decks.length ? `<p class="rg-decks">Nei tuoi deck: ${e.decks.map(n => `<b>${n.replace(/[<>&"]/g, '')}</b>`).join(', ')}</p>` : ''}</details>`).join('')}`;
 }
