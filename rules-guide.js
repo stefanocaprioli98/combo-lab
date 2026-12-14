@@ -85,7 +85,9 @@ const M = {
   superpoly: K(48130397, 'Super Polymerization'), ttt: K(25311006, 'Triple Tactics Talent'), maiden: K(17947697, 'Maiden of White'),
   bewd: K(89631139, 'Blue-Eyes White Dragon'), purge: K(97045737, 'Dominus Purge'), impulse: K(40366667, 'Dominus Impulse'),
   nibiru: K(27204311, 'Nibiru, the Primal Being'), shifter: K(91800273, 'Dimension Shifter'), evenly: K(15693423, 'Evenly Matched'),
-  little: K(29301450, 'S:P Little Knight'), terra: K(73628505, 'Terraforming')
+  little: K(29301450, 'S:P Little Knight'), terra: K(73628505, 'Terraforming'),
+  norden: K(17412721, 'Elder Entity Norden'), phantom: K(30397786, 'Blue-Eyes White Dragon, the White Phantom Beast'),
+  sage: K(8240199, 'Sage with Eyes of Blue'), call: K(97077563, 'Call of the Haunted')
 };
 const MOD_EXAMPLES = [
   { t: 'Ash Blossom su Pot of Prosperity', cards: [M.ash, M.prosperity],
@@ -121,6 +123,16 @@ const MOD_EXAMPLES = [
     h: `Se nel tuo turno l'avversario attiva un effetto di un mostro durante la tua Main Phase, per esempio ${k(M.ash)} o
       ${k(M.veiler)}, puoi attivare ${k(M.ttt)}: peschi 2, prendi un suo mostro fino alla End Phase, oppure guardi la sua mano e
       gliene rimetti una nel Deck.` },
+  { t: '"Quando": Elder Entity Norden perde il tempismo', cards: [M.norden, M.call],
+    h: `${k(M.norden)} dice "<b>Quando</b> questa carta viene Evocata Specialmente: puoi…". Se viene evocato <b>a metà di una
+      catena</b> perde il tempismo. Esempio: l'avversario attiva un effetto (anello 1); tu rispondi con ${k(M.call)} su Norden nel
+      Cimitero (anello 2). Call risolve per prima ed evoca Norden, ma dopo risolve ancora l'anello 1: l'evocazione non è più
+      l'ultima cosa successa e l'effetto di Norden non si attiva. Se invece lo evochi con una Fusion a catena vuota, funziona.` },
+  { t: '"Quando": Sage with Eyes of Blue e White Phantom Beast', cards: [M.sage, M.phantom],
+    h: `${k(M.sage)} ("Quando questa carta viene Evocata Normalmente: puoi…") di solito funziona: l'Evocazione Normale è l'ultima
+      cosa successa, quindi Sage va subito in catena (l'avversario può rispondere, ma Sage si è già attivato). ${k(M.phantom)} ("Quando questa carta viene
+      aggiunta dal Deck alla mano: puoi…") invece la perde se viene aggiunta da un effetto che <b>dopo fa ancora qualcosa</b>
+      ("…, poi …"), o se la ricerca avviene in un anello che non è l'ultimo a risolvere.` },
   { t: '"Se" non perde il tempismo: Maiden of White', cards: [M.maiden, M.bewd],
     h: `${k(M.maiden)} dice "<b>Se</b> Evochi Specialmente Blue-Eyes White Dragon mentre questa carta è nel Cimitero: puoi…".
       Con "Se" non perde mai il tempismo: anche se ${k(M.bewd)} viene evocato a metà di una catena, Maiden si può attivare dopo.` },

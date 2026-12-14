@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 14 dicembre 2026
 
+### v128 — Guida alle regole: esempi moderni di "Quando" e tempismo
+- Due nuovi esempi nel moderno, con le carte dei tuoi deck:
+  - **Elder Entity Norden** ("Quando viene Evocata Specialmente: puoi…") perde il tempismo se viene evocato a metà di una
+    catena, per esempio con Call of the Haunted in risposta a un effetto avversario; a catena vuota invece funziona.
+  - **Sage with Eyes of Blue** di solito funziona (l'Evocazione Normale è l'ultima cosa successa); **Blue-Eyes White Dragon,
+    the White Phantom Beast** perde il tempismo se viene aggiunto da un effetto che dopo fa ancora qualcosa, o in un anello
+    che non è l'ultimo a risolvere.
+
 ### v127 — Guida alle regole: zoom sulle carte degli esempi
 - Le miniature delle carte negli esempi ora si **ingrandiscono**: da PC passando sopra col mouse compare l'anteprima grande
   con il testo; da telefono **tieni premuto** (o tocca) la miniatura e si apre la carta con immagine grande, effetto e
