@@ -3,7 +3,7 @@
    (Edison = Master Rule 1 con le regole TCG; moderno = Master Rule 5). */
 
 const img = id => `https://images.ygoprodeck.com/images/cards_small/${id}.jpg`;
-const card = (id, name) => `<span class="rg-card"><img src="${img(id)}" alt="" loading="lazy">${name}</span>`;
+const card = (id, name) => `<span class="rg-card" data-gc="${id}"><img src="${img(id)}" alt="" loading="lazy">${name}</span>`;
 const C = {
   yami: card(59197169, 'Yami'), necro: card(47355498, 'Necrovalley'), apophis: card(28649820, 'Embodiment of Apophis'),
   mirror: card(44095762, 'Mirror Force'), mst: card(5318639, 'Mystical Space Typhoon'), vortex: card(69162969, 'Lightning Vortex'),

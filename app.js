@@ -1103,8 +1103,57 @@ async function openRulesGuide() {
     const m = await import('./rules-guide.js');
     const decksOf = ed => data.decks.filter(d => !isMtg(d) && (fmtOf(d) === 'edison') === ed)
       .map(d => ({ name: d.name, ids: new Set([...(d.main || []), ...(d.extra || []), ...(d.side || [])].map(e => +e.card.id)) }));
-    openSheet(m.rulesGuideHTML(decksOf(true), decksOf(false)), { tall: true });
+    const sh = openSheet(m.rulesGuideHTML(decksOf(true), decksOf(false)), { tall: true });
+    guideCardZoom(sh);
   } catch (e) { toast('Guida non disponibile offline: riprova con la connessione'); }
+}
+/* carte negli esempi della guida: anteprima al passaggio del mouse (PC), tocco lungo o tocco (telefono) */
+const guideCards = new Map();
+async function guideCardZoom(sh) {
+  const chips = [...sh.querySelectorAll('.rg-card[data-gc]')];
+  const ids = [...new Set(chips.map(e => +e.dataset.gc))];
+  // prima le carte dei tuoi deck (testo già nella tua lingua, anche offline), poi il database online
+  for (const d of data.decks) for (const sec of ['main', 'extra', 'side']) for (const e of d[sec] || [])
+    if (e.card && ids.includes(+e.card.id) && e.card.desc && !guideCards.has(+e.card.id)) guideCards.set(+e.card.id, e.card);
+  const reg = () => chips.forEach(e => { const c = guideCards.get(+e.dataset.gc); if (c) { hoverReg.set(String(c.id), c); e.dataset.hc = c.id; } });
+  reg();
+  const miss = ids.filter(id => !guideCards.has(id));
+  if (miss.length && navigator.onLine) {
+    try {
+      const got = await fetchLang(miss, settings.lang);
+      const still = miss.filter(id => !got.has(id));
+      if (still.length && settings.lang !== 'en') (await fetchLang(still, 'en')).forEach((c, id) => got.set(id, c));
+      got.forEach((c, id) => { if (miss.includes(+id)) guideCards.set(+id, { ...c, id: +id }); });
+    } catch { /* offline: resta l'immagine piccola */ }
+    reg();
+  }
+  const body = sh.querySelector('.sheet-body');
+  if (!body || body.dataset.gcz) return;
+  body.dataset.gcz = '1';
+  const peek = el => {
+    const id = +el.dataset.gc;
+    const c = guideCards.get(id) || { id, name: el.textContent.trim(), small: el.querySelector('img')?.src || '', img: `https://images.ygoprodeck.com/images/cards/${id}.jpg`, desc: '' };
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch { /* niente vibrazione */ } }
+    openCardPeek(c);
+  };
+  let t = null, xy = null, fired = false;
+  body.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.rg-card[data-gc]');
+    if (!el || e.pointerType === 'mouse') return;
+    fired = false; xy = [e.clientX, e.clientY]; noSelect(true);
+    clearTimeout(t); t = setTimeout(() => { fired = true; peek(el); }, 400);
+  });
+  body.addEventListener('pointermove', e => { if (xy && Math.hypot(e.clientX - xy[0], e.clientY - xy[1]) > 10) { clearTimeout(t); xy = null; } });
+  ['pointerup', 'pointercancel'].forEach(ev => body.addEventListener(ev, () => { clearTimeout(t); xy = null; noSelect(false); }));
+  body.addEventListener('scroll', () => clearTimeout(t), { passive: true });
+  body.addEventListener('contextmenu', e => { if (e.target.closest('.rg-card')) e.preventDefault(); });
+  // un tocco normale (o un clic) apre lo stesso la carta
+  body.addEventListener('click', e => {
+    const el = e.target.closest('.rg-card[data-gc]');
+    if (!el) return;
+    if (fired) { fired = false; return; }
+    peek(el);
+  });
 }
 
 function renderDuelSetup() {

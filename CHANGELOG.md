@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 14 dicembre 2026
 
+### v127 — Guida alle regole: zoom sulle carte degli esempi
+- Le miniature delle carte negli esempi ora si **ingrandiscono**: da PC passando sopra col mouse compare l'anteprima grande
+  con il testo; da telefono **tieni premuto** (o tocca) la miniatura e si apre la carta con immagine grande, effetto e
+  limite in banlist. Così ripassi l'effetto mentre leggi l'esempio.
+- Le carte dei tuoi deck usano il testo già salvato (nella tua lingua, anche offline); le altre vengono scaricate dal
+  database delle carte.
+
 ### v126 — Guida alle regole: il moderno
 - In cima alla guida due pulsanti per saltare a **Differenze ed Edison** o al **Moderno**.
 - Nuova parte **"Il moderno: regole tipiche"**: i tre tipi di limite per turno (per nome, per copia, "solo 1 per turno"),
