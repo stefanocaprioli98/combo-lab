@@ -316,7 +316,7 @@ const who = p => p === D.me ? 'Tu' : 'Avversario';
    cfg.rv = versione delle regole con cui è stato giocato un duello: i replay vecchi si rigiocano con le loro.
    Fonti: regolamento Konami 7.0, documenti ufficiali dei ruling 2009-2010, edisonformat.com, edisonformat.net.
    ============================================================ */
-const RULES_V = 3;
+const RULES_V = 4;
 const ED = {
   MARK: 1n << 50n,               // bit che il motore ignora: serve solo a ritrovare gli interruttori in memoria
   ZERO_ATK: 0x10000000n,         // due mostri con 0 ATK in Attacco si distruggono a vicenda
@@ -409,10 +409,46 @@ for _,code in ipairs({EVENT_TO_GRAVE,EVENT_REMOVE}) do
 end
 `;
 
+const EDISON_LUA4 = `
+-- un mostro puo' avere una sola Union alla volta; staccandosi torna in Attacco.
+-- Solo queste sei salvano il mostro anche dagli effetti, le altre solo dalla battaglia
+local full={[67159705]=true, [31768112]=true, [23265594]=true, [65685470]=true, [42940404]=true, [78349103]=true}
+local add_union=Auxiliary.AddUnionProcedure
+Auxiliary.AddUnionProcedure=function(c,f)
+	return add_union(c,f,true,not full[c:GetOriginalCode()])
+end
+-- se un effetto distrugge insieme il mostro e la Union, la Union non puo' salvarlo
+local doomed=nil
+local destroy=Duel.Destroy
+Duel.Destroy=function(g,...)
+	local prev=doomed
+	doomed=g
+	local ct=destroy(g,...)
+	doomed=prev
+	return ct
+end
+local replace=Auxiliary.UnionReplace
+Auxiliary.UnionReplace=function(...)
+	local f=replace(...)
+	return function(e,re,r,rp)
+		if (r&REASON_EFFECT)~=0 and type(doomed)=="Group" and doomed:IsContains(e:GetHandler()) then return false end
+		return f(e,re,r,rp)
+	end
+end
+-- Soul Exchange vale anche per le Evocazioni Rituali (solo mostri scoperti)
+local ritual=Duel.GetRitualMaterial
+Duel.GetRitualMaterial=function(tp,...)
+	local g=ritual(tp,...)
+	g:Merge(Duel.GetMatchingGroup(function(c) return c:IsFaceup() and c:GetFlagEffectLabel(68005187)==tp and c:HasLevel() and c:IsReleasable() end,tp,0,LOCATION_MZONE,nil))
+	return g
+end
+`;
+
 /* carte il cui script segue la regola di oggi. Honest e Kalut nel 2010 si potevano usare prima del calcolo dei danni E durante il calcolo */
 const inCalc = t => t.replace('phase~=PHASE_DAMAGE or', '(phase~=PHASE_DAMAGE and phase~=PHASE_DAMAGE_CAL) or')
   .replace('SetProperty(EFFECT_FLAG_DAMAGE_STEP)', 'SetProperty(EFFECT_FLAG_DAMAGE_STEP+EFFECT_FLAG_DAMAGE_CAL)')
   .replace('SetHintTiming(TIMING_DAMAGE_STEP)', 'SetHintTiming(TIMING_DAMAGE_STEP+TIMING_DAMAGE_CAL)');
+const ED_SOUL = 68005187;
 const EDISON_SCRIPT = {
   'c37742478.lua': inCalc, 'c85215458.lua': inCalc,
   // limiti per turno aggiunti dalle errata
@@ -421,10 +457,42 @@ const EDISON_SCRIPT = {
   'c12538374.lua': t => t.replace(/^\s*e1:SetCountLimit\(1\).*$/m, ''),              // Treeborn Frog
   'c76263644.lua': t => t.replace(/^\s*e3:SetCountLimit\(1\).*$/m, '')               // Destiny End Dragoon
 };
+/* carte controllate una per una sui testi e sui ruling del 2010 (dalle regole versione 4) */
+const EDISON_V4 = {
+  // Soul Exchange: POSSO offrire il mostro avversario, non sono obbligato; vale anche se viene coperto
+  'c68005187.lua': t => t.replace(/e1:SetCode\(EFFECT_EXTRA_RELEASE\)\s*e1:SetReset\(RESETS_STANDARD_PHASE_END\)\s*tc:RegisterEffect\(e1\)/,
+    `e1:SetCode(EFFECT_EXTRA_RELEASE_SUM)
+		e1:SetReset(RESETS_STANDARD_PHASE_END&~RESET_TURN_SET)
+		tc:RegisterEffect(e1)
+		local e2=e1:Clone()
+		e2:SetCode(EFFECT_EXTRA_RELEASE_NONSUM)
+		e2:SetValue(1)
+		tc:RegisterEffect(e2)
+		tc:RegisterFlagEffect(${ED_SOUL},RESETS_STANDARD_PHASE_END&~RESET_TURN_SET,0,1,tp)`),
+  // My Body as a Shield: non nel Damage Step
+  'c69279219.lua': t => t.replace(/^.*SetProperty\(EFFECT_FLAG_DAMAGE_STEP\+EFFECT_FLAG_DAMAGE_CAL\).*$/m, ''),
+  // Ancient Fairy Dragon: una volta per turno per copia, e può cercare una Magia Terreno con lo stesso nome
+  'c25862681.lua': t => t.replace('SetCountLimit(1,{id,0})', 'SetCountLimit(1)').replace('SetCountLimit(1,{id,1})', 'SetCountLimit(1)')
+    .replace(' and not og:IsExists(Card.IsCode,1,nil,c:GetCode())', ''),
+  // Armory Arm: danno pari all'ATK che il mostro aveva sul Terreno, anche se lascia il Cimitero
+  'c29071332.lua': t => t.replace('bc:CreateEffectRelation(e)', 'local atk=math.max(0,bc:GetPreviousAttackOnField())\n\tDuel.SetTargetParam(atk)')
+    .replace('1-tp,bc:GetAttack())', '1-tp,atk)')
+    .replace(/function s\.damop\([\s\S]*$/, 'function s.damop(e,tp,eg,ep,ev,re,r,rp)\n\tlocal p,d=Duel.GetChainInfo(0,CHAININFO_TARGET_PLAYER,CHAININFO_TARGET_PARAM)\n\tif d>0 then Duel.Damage(p,d,REASON_EFFECT) end\nend\n'),
+  // Swap Frog: ogni copia può riprendere un mostro in mano; l'evocazione in più resta una sola
+  'c9126351.lua': t => t.replace('Duel.GetFlagEffect(tp,id)==0 and ', '').replace(' and Duel.IsPlayerCanAdditionalSummon(tp)', '')
+    .replace('function s.exop(e,tp,eg,ep,ev,re,r,rp)', 'function s.exop(e,tp,eg,ep,ev,re,r,rp)\n\tif Duel.GetFlagEffect(tp,id)>0 then return end'),
+  // Caius: nessun danno se il mostro si bandisce per una sua condizione (Battle Fader, Plaguespreader)
+  'c9748752.lua': t => t.replace('Duel.Remove(tc,POS_FACEUP,REASON_EFFECT)', 'local own=tc:IsHasEffect(EFFECT_LEAVE_FIELD_REDIRECT)\n\t\tDuel.Remove(tc,POS_FACEUP,REASON_EFFECT)')
+    .replace('if tc:IsLocation(LOCATION_REMOVED) and', 'if not own and tc:IsLocation(LOCATION_REMOVED) and'),
+  // Thestalos: danno solo se la carta scartata arriva davvero nel Cimitero
+  'c26205777.lua': t => t.replace('if tc:IsMonster() then', 'if tc:IsMonster() and tc:IsLocation(LOCATION_GRAVE) then'),
+  // Mind Crush: se la carta non c'è, l'avversario mostra la mano
+  'c15800838.lua': t => t.replace(/else\s*local sg=Duel\.GetFieldGroup\(tp,LOCATION_HAND,0\)/, 'else\n\t\tlocal hg=Duel.GetFieldGroup(tp,0,LOCATION_HAND)\n\t\tif #hg>0 then Duel.ConfirmCards(tp,hg) Duel.ShuffleHand(1-tp) end\n\t\tlocal sg=Duel.GetFieldGroup(tp,LOCATION_HAND,0)')
+};
 /* regole della v132 (replay salvati allora): Honest e Kalut solo durante il calcolo */
 const EDISON_CALC = new Set(['c37742478.lua', 'c85215458.lua']);
 function edisonScript(key, txt, rv) {
-  if (rv >= 3) return EDISON_SCRIPT[key] ? EDISON_SCRIPT[key](txt) : txt;
+  if (rv >= 3) return EDISON_SCRIPT[key] ? EDISON_SCRIPT[key](txt) : rv >= 4 && EDISON_V4[key] ? EDISON_V4[key](txt) : txt;
   if (!EDISON_CALC.has(key)) return txt;
   return txt.replace('phase~=PHASE_DAMAGE or', 'phase~=PHASE_DAMAGE_CAL or')
     .replace('SetProperty(EFFECT_FLAG_DAMAGE_STEP)', 'SetProperty(EFFECT_FLAG_DAMAGE_STEP+EFFECT_FLAG_DAMAGE_CAL)')
@@ -468,6 +536,7 @@ function createDuel(cfg, first, setup) {
   core.loadScript(h, 'constant.lua', scripts.get('constant.lua'));
   core.loadScript(h, 'utility.lua', scripts.get('utility.lua'));
   if (cfg.rules === 'edison' && cfg.rv >= 3) core.loadScript(h, 'edison.lua', EDISON_LUA);
+  if (cfg.rules === 'edison' && cfg.rv >= 4) core.loadScript(h, 'edison4.lua', EDISON_LUA4);
   let skipped = 0;
   const addDeck = (p, codes) => {
     let main = [], extra = [];

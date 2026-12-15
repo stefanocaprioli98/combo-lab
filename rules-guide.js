@@ -410,11 +410,13 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
   <details><summary>Cosa non è ancora garantito</summary>
     <p><b>Non lo sappiamo con certezza:</b> ${card(44178886, 'Ehren, Lightsworn Monk')} contro ${card(91133740, 'Snowman Eater')} coperto in Edison. Non ho trovato un ruling del
     2010: Combo Lab lo fa attivare, come succede con ${card(81306586, 'Nightmare Penguin')}. Nel moderno il ruling dice che non si attiva.</p>
+    <p>Anche ${card(70902743, 'Red Dragon Archfiend')} è incerto: per edisonformat.com distrugge i mostri in Difesa <b>prima</b> dei FLIP, per edisonformat.net agisce
+    nello stesso momento. Combo Lab li mette nella stessa catena.</p>
     <p><b>Non riprodotto in Edison:</b></p>
     <ul>
-      <li>i testi originali di altre carte, per esempio Quickdraw Synchron, Mausoleum of the Emperor, Urgent Tuning, Mark of the Rose, My Body as a Shield,
-      Cyber Phoenix, D.D. Survivor, Soul Exchange, Light End e Dark End Dragon, Fortune Lady Light, Black Garden;</li>
-      <li>il limite di un solo mostro Union per mostro;</li>
+      <li>i testi originali di altre carte, per esempio Quickdraw Synchron, Mausoleum of the Emperor, Urgent Tuning, Mark of the Rose,
+      Cyber Phoenix, D.D. Survivor, Fortune Lady Light, Black Garden;</li>
+      <li>due ${card(68005187, 'Soul Exchange')} nello stesso turno per offrire <b>insieme</b> due mostri avversari a un solo mostro di Livello 7 o più;</li>
       <li>il divieto di creare di proposito un ciclo infinito.</li>
     </ul>
     <p>Le singole carte usano gli script di oggi: qualche altro ruling del 2010 può essere diverso. Se trovi un caso strano, segnamelo.</p>

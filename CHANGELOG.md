@@ -7,6 +7,19 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v135 — Carte Edison controllate una per una
+Le 116 carte di cinque deck Edison confrontate con i testi e i ruling del 2010. Corrette, solo nei duelli Edison:
+- **Soul Exchange**: puoi offrire il mostro avversario ma non sei obbligato; vale anche se il mostro viene coperto.
+- **Swap Frog**: ogni copia può riprendere un mostro in mano nello stesso turno (l'evocazione in più resta una sola).
+- **Armory Arm**: danno pari all'ATK che il mostro aveva sul Terreno, anche se lascia il Cimitero (la combo con Colossal Fighter ora funziona).
+- **Caius**: nessun danno se bandisce Battle Fader o Plaguespreader Zombie evocati dal loro effetto. **Thestalos**: nessun danno se la carta non va nel Cimitero.
+- **Ancient Fairy Dragon**: effetti una volta per turno per copia, e può cercare una Magia Terreno con lo stesso nome.
+- **Mind Crush**: se la carta dichiarata non c'è, l'avversario mostra la mano. **My Body as a Shield**: non si usa nel Damage Step.
+- **Mostri Union** (Machina Gearframe): uno solo per mostro, si staccano in Attacco, non salvano il mostro se un effetto distrugge tutti e due insieme.
+- **Guida Ruling**: Dark End e Light End Dragon erano segnati come non riprodotti, ma funzionano già come nel 2010; aggiunti Red Dragon Archfiend
+  tra i punti incerti e un limite di Soul Exchange.
+- I replay salvati prima di questa versione si rivedono con le regole di allora.
+
 ### v134 — Priorità dopo le tue evocazioni e zone bloccate visibili
 - **Catene su Auto**: dopo una tua evocazione, se puoi attivare qualcosa, il gioco te lo chiede prima di far rispondere l'avversario
   (prima passava la priorità da solo). Con "Mai" non chiede.
