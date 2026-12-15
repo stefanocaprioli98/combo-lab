@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v138 — Ruling: mano rivelata e carte da rivelare
+- Nuova voce nella scheda Ruling: con la mano rivelata (Mind Scan, The Eye of Truth) non si possono attivare gli effetti che rivelano una carta dalla mano, come quelli dei nuovi Raviel, Uria e Hamon. Fonte: FAQ Konami 20844.
+
 ### v137 — Red Dragon Archfiend e i mostri FLIP
 Solo nei duelli Edison:
 - **Red Dragon Archfiend** distrugge i mostri in Difesa prima che si attivino i FLIP, in una catena sua: un mostro evocato dal FLIP

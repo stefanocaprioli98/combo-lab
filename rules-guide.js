@@ -37,6 +37,7 @@ const TIMES = [
 ];
 const S_OPT = ['https://yugipedia.com/wiki/Hard_once_per_turn', 'Once per turn (Yugipedia)'];
 const S_CORE = ['https://github.com/edo9300/ygopro-core', 'motore di EDOPro'];
+const S_FAQ_REVEAL = ['https://www.db.yugioh-card.com/yugiohdb/faq_search.action?ope=5&fid=20844&request_locale=ja', 'FAQ 20844 (ufficiale Konami, database OCG giapponese)'];
 
 /* esempi con carte dei deck Edison: si mostrano quelli con carte dei tuoi deck Edison (se ne hai) */
 const K = (id, name) => ({ id, name });
@@ -400,6 +401,19 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
     e dopo un'evocazione l'avversario può rispondere prima che tu lo attivi.</p>
     <p>Alcune carte non si possono "rispondere": se il testo dice che nessuno può attivare carte o effetti in risposta, niente
     hand trap in quella finestra.</p>
+  </details>
+
+  <details><summary>Mano rivelata: niente effetti che rivelano una carta dalla mano</summary>
+    <p>Se la tua mano è <b>rivelata</b> per un effetto dell'avversario, per esempio ${card(34298391, 'Mind Scan')} o
+    ${card(34694160, 'The Eye of Truth')}, <b>non puoi attivare</b> gli effetti che si attivano mostrando una carta dalla mano
+    ("Puoi rivelare questa carta nella tua mano; …").</p>
+    <p>Succede per esempio con i Sacred Beasts nuovi: ${card(96345184, 'Infinity of the Sacred Beasts - Raviel, Lord of Phantasms')},
+    ${card(23856331, 'Inferno of the Sacred Beasts - Uria, Lord of Searing Flames')} e
+    ${card(50251045, 'Calamity of the Sacred Beasts - Hamon, Lord of Striking Thunder')} non possono usare l'effetto che le rivela
+    per aggiungere una carta dal Deck alla mano.</p>
+    <p>Mind Scan tiene rivelata la mano dell'avversario solo finché chi la controlla ha una carta "Toon" sul campo o nel Cimitero.
+    Combo Lab applica già questa regola: con la mano rivelata, questi effetti non si possono attivare.</p>
+    ${src(S_FAQ_REVEAL)}
   </details>
 
 `;
