@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v137 — Red Dragon Archfiend e i mostri FLIP
+Solo nei duelli Edison:
+- **Red Dragon Archfiend** distrugge i mostri in Difesa prima che si attivino i FLIP, in una catena sua: un mostro evocato dal FLIP
+  (Super-Nimble Mega Hamster, Gravekeeper's Spy) resta sul Terreno. Prima erano nella stessa catena.
+- **Marshmallon** infligge i 1000 danni nello stesso momento di Red Dragon Archfiend e Airknight Parshath, quindi vanno in catena insieme.
+- **D.D. Warrior Lady, D.D. Warrior e D.D. Assailant** non si attivano se Red Dragon Archfiend li ha già distrutti.
+- I replay salvati prima si rivedono con le regole di allora.
+
 ### v136 — Due Soul Exchange nello stesso turno
 - **Correzione di un errore della v135**: in Edison, con due Soul Exchange si possono di nuovo offrire insieme i due mostri avversari
   per un mostro di Livello 7 o più. Resta libera la scelta tra i propri mostri e quelli avversari.

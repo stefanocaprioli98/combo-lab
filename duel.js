@@ -316,7 +316,7 @@ const who = p => p === D.me ? 'Tu' : 'Avversario';
    cfg.rv = versione delle regole con cui è stato giocato un duello: i replay vecchi si rigiocano con le loro.
    Fonti: regolamento Konami 7.0, documenti ufficiali dei ruling 2009-2010, edisonformat.com, edisonformat.net.
    ============================================================ */
-const RULES_V = 5;
+const RULES_V = 6;
 const ED = {
   MARK: 1n << 50n,               // bit che il motore ignora: serve solo a ritrovare gli interruttori in memoria
   ZERO_ATK: 0x10000000n,         // due mostri con 0 ATK in Attacco si distruggono a vicenda
@@ -457,6 +457,24 @@ const EDISON_SCRIPT = {
   'c12538374.lua': t => t.replace(/^\s*e1:SetCountLimit\(1\).*$/m, ''),              // Treeborn Frog
   'c76263644.lua': t => t.replace(/^\s*e3:SetCountLimit\(1\).*$/m, '')               // Destiny End Dragoon
 };
+/* effetto del timing 5 (subito dopo il calcolo dei danni, in una catena prima dei FLIP): lo script di oggi lo mette al timing 6 */
+const afterCalc = (t, cond) => t.replace('e1:SetCode(EVENT_BATTLED)', 'e1:SetProperty(EFFECT_FLAG_DAMAGE_STEP)\n\te1:SetCode(EVENT_CUSTOM+id)')
+  .replace(`e1:SetCondition(${cond})`, '').replace('c:RegisterEffect(e1)', `c:RegisterEffect(e1)
+	local e0=Effect.CreateEffect(c)
+	e0:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_CONTINUOUS)
+	e0:SetProperty(EFFECT_FLAG_CANNOT_DISABLE)
+	e0:SetCode(EVENT_ADJUST)
+	e0:SetRange(LOCATION_MZONE)
+	e0:SetCondition(function(e,...)
+		return Duel.GetCurrentPhase()==PHASE_DAMAGE and Duel.IsDamageCalculated() and e:GetHandler():GetFlagEffect(id+900000000)==0 and ${cond}(e,...)
+	end)
+	e0:SetOperation(function(e,tp)
+		local rc=e:GetHandler()
+		rc:RegisterFlagEffect(id+900000000,RESET_EVENT|RESETS_STANDARD|RESET_PHASE|PHASE_DAMAGE,0,1)
+		Duel.RaiseSingleEvent(rc,EVENT_CUSTOM+id,e,0,tp,tp,0)
+	end)
+	c:RegisterEffect(e0)`);
+const onField = (t, rv) => rv < 6 ? t : t.replace(/if chk==0 then(\s+)return (Duel\.GetAttackTarget\(\)~=nil|[^\n]+\n[^\n]+)/, 'if chk==0 then$1return e:GetHandler():IsLocation(LOCATION_MZONE) and ($2)');
 /* carte controllate una per una sui testi e sui ruling del 2010 (dalle regole versione 4) */
 const EDISON_V4 = {
   // Soul Exchange: POSSO offrire il mostro avversario, non sono obbligato; vale anche se viene coperto
@@ -485,6 +503,11 @@ const EDISON_V4 = {
 		Duel.RegisterEffect(e3,tp)` : `		local e2=e1:Clone()
 		e2:SetCode(EFFECT_EXTRA_RELEASE_SUM)
 		tc:RegisterEffect(e2)`)),
+  // Red Dragon Archfiend distrugge i mostri in Difesa subito dopo il calcolo dei danni, prima che si attivino i FLIP; Marshmallon agisce nello stesso momento
+  'c70902743.lua': (t, rv) => rv < 6 ? t : afterCalc(t, 's.condition1'),
+  'c31305911.lua': (t, rv) => rv < 6 ? t : afterCalc(t, 's.condition'),
+  // D.D. Warrior Lady, D.D. Warrior, D.D. Assailant: si attivano al momento dei FLIP e solo se sono ancora sul Terreno
+  'c7572887.lua': onField, 'c37043180.lua': onField, 'c70074904.lua': onField,
   // My Body as a Shield: non nel Damage Step
   'c69279219.lua': t => t.replace(/^.*SetProperty\(EFFECT_FLAG_DAMAGE_STEP\+EFFECT_FLAG_DAMAGE_CAL\).*$/m, ''),
   // Ancient Fairy Dragon: una volta per turno per copia, e può cercare una Magia Terreno con lo stesso nome

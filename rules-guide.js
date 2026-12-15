@@ -410,8 +410,9 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
   <details><summary>Cosa non è ancora garantito</summary>
     <p><b>Non lo sappiamo con certezza:</b> ${card(44178886, 'Ehren, Lightsworn Monk')} contro ${card(91133740, 'Snowman Eater')} coperto in Edison. Non ho trovato un ruling del
     2010: Combo Lab lo fa attivare, come succede con ${card(81306586, 'Nightmare Penguin')}. Nel moderno il ruling dice che non si attiva.</p>
-    <p>Anche ${card(70902743, 'Red Dragon Archfiend')} è incerto: per edisonformat.com distrugge i mostri in Difesa <b>prima</b> dei FLIP, per edisonformat.net agisce
-    nello stesso momento. Combo Lab li mette nella stessa catena.</p>
+    <p>${card(70902743, 'Red Dragon Archfiend')} in Edison distrugge i mostri in Difesa <b>prima</b> che si attivino i FLIP (ruling UDE, edisonformat.com, Format Library);
+    il FLIP del mostro attaccato si attiva lo stesso, in una catena nuova. Yugipedia segnala una revisione successiva del Damage Step che li mette insieme, ma senza data.
+    Non ho trovato un ruling su Snowman Eater distrutto così: Combo Lab lo fa attivare come un FLIP.</p>
     <p><b>Non riprodotto in Edison:</b></p>
     <ul>
       <li>i testi originali di altre carte, per esempio Quickdraw Synchron, Mausoleum of the Emperor, Urgent Tuning, Mark of the Rose,
