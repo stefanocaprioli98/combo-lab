@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v136 — Due Soul Exchange nello stesso turno
+- **Correzione di un errore della v135**: in Edison, con due Soul Exchange si possono di nuovo offrire insieme i due mostri avversari
+  per un mostro di Livello 7 o più. Resta libera la scelta tra i propri mostri e quelli avversari.
+
 ### v135 — Carte Edison controllate una per una
 Le 116 carte di cinque deck Edison confrontate con i testi e i ruling del 2010. Corrette, solo nei duelli Edison:
 - **Soul Exchange**: puoi offrire il mostro avversario ma non sei obbligato; vale anche se il mostro viene coperto.

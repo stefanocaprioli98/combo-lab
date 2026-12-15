@@ -416,7 +416,7 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
     <ul>
       <li>i testi originali di altre carte, per esempio Quickdraw Synchron, Mausoleum of the Emperor, Urgent Tuning, Mark of the Rose,
       Cyber Phoenix, D.D. Survivor, Fortune Lady Light, Black Garden;</li>
-      <li>due ${card(68005187, 'Soul Exchange')} nello stesso turno per offrire <b>insieme</b> due mostri avversari a un solo mostro di Livello 7 o più;</li>
+      <li>due ${card(68005187, 'Soul Exchange')} nello stesso turno per offrire <b>insieme</b> due mostri avversari come costo di un solo effetto (per un'Evocazione per Tributo si può);</li>
       <li>il divieto di creare di proposito un ciclo infinito.</li>
     </ul>
     <p>Le singole carte usano gli script di oggi: qualche altro ruling del 2010 può essere diverso. Se trovi un caso strano, segnamelo.</p>

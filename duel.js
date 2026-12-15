@@ -316,7 +316,7 @@ const who = p => p === D.me ? 'Tu' : 'Avversario';
    cfg.rv = versione delle regole con cui è stato giocato un duello: i replay vecchi si rigiocano con le loro.
    Fonti: regolamento Konami 7.0, documenti ufficiali dei ruling 2009-2010, edisonformat.com, edisonformat.net.
    ============================================================ */
-const RULES_V = 4;
+const RULES_V = 5;
 const ED = {
   MARK: 1n << 50n,               // bit che il motore ignora: serve solo a ritrovare gli interruttori in memoria
   ZERO_ATK: 0x10000000n,         // due mostri con 0 ATK in Attacco si distruggono a vicenda
@@ -460,15 +460,31 @@ const EDISON_SCRIPT = {
 /* carte controllate una per una sui testi e sui ruling del 2010 (dalle regole versione 4) */
 const EDISON_V4 = {
   // Soul Exchange: POSSO offrire il mostro avversario, non sono obbligato; vale anche se viene coperto
-  'c68005187.lua': t => t.replace(/e1:SetCode\(EFFECT_EXTRA_RELEASE\)\s*e1:SetReset\(RESETS_STANDARD_PHASE_END\)\s*tc:RegisterEffect\(e1\)/,
-    `e1:SetCode(EFFECT_EXTRA_RELEASE_SUM)
+  // Per le Evocazioni per Tributo: ogni carta in mano riceve "puoi offrire anche i mostri scelti da Soul Exchange", cosi' due copie si sommano.
+  // (regole versione 4: un solo mostro avversario per evocazione, resta per rivedere i replay della v135)
+  'c68005187.lua': (t, rv) => t.replace(/e1:SetCode\(EFFECT_EXTRA_RELEASE\)\s*e1:SetReset\(RESETS_STANDARD_PHASE_END\)\s*tc:RegisterEffect\(e1\)/,
+    `e1:SetCode(EFFECT_EXTRA_RELEASE_NONSUM)
+		e1:SetValue(1)
 		e1:SetReset(RESETS_STANDARD_PHASE_END&~RESET_TURN_SET)
 		tc:RegisterEffect(e1)
-		local e2=e1:Clone()
-		e2:SetCode(EFFECT_EXTRA_RELEASE_NONSUM)
-		e2:SetValue(1)
-		tc:RegisterEffect(e2)
-		tc:RegisterFlagEffect(${ED_SOUL},RESETS_STANDARD_PHASE_END&~RESET_TURN_SET,0,1,tp)`),
+		tc:RegisterFlagEffect(${ED_SOUL},RESETS_STANDARD_PHASE_END&~RESET_TURN_SET,0,1,tp)
+` + (rv >= 5 ? `		if Duel.GetFlagEffect(tp,${ED_SOUL})>0 then return end
+		Duel.RegisterFlagEffect(tp,${ED_SOUL},RESET_PHASE|PHASE_END,0,1)
+		local e2=Effect.CreateEffect(e:GetHandler())
+		e2:SetType(EFFECT_TYPE_SINGLE)
+		e2:SetCode(EFFECT_ADD_EXTRA_TRIBUTE)
+		e2:SetTargetRange(0,LOCATION_MZONE)
+		e2:SetTarget(function(te,c) return c:GetFlagEffectLabel(${ED_SOUL})==tp end)
+		e2:SetValue(POS_FACEUP|POS_FACEDOWN)
+		local e3=Effect.CreateEffect(e:GetHandler())
+		e3:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_GRANT)
+		e3:SetTargetRange(LOCATION_HAND,0)
+		e3:SetTarget(function(te,c) return c:IsMonster() end)
+		e3:SetLabelObject(e2)
+		e3:SetReset(RESET_PHASE|PHASE_END)
+		Duel.RegisterEffect(e3,tp)` : `		local e2=e1:Clone()
+		e2:SetCode(EFFECT_EXTRA_RELEASE_SUM)
+		tc:RegisterEffect(e2)`)),
   // My Body as a Shield: non nel Damage Step
   'c69279219.lua': t => t.replace(/^.*SetProperty\(EFFECT_FLAG_DAMAGE_STEP\+EFFECT_FLAG_DAMAGE_CAL\).*$/m, ''),
   // Ancient Fairy Dragon: una volta per turno per copia, e può cercare una Magia Terreno con lo stesso nome
@@ -492,7 +508,7 @@ const EDISON_V4 = {
 /* regole della v132 (replay salvati allora): Honest e Kalut solo durante il calcolo */
 const EDISON_CALC = new Set(['c37742478.lua', 'c85215458.lua']);
 function edisonScript(key, txt, rv) {
-  if (rv >= 3) return EDISON_SCRIPT[key] ? EDISON_SCRIPT[key](txt) : rv >= 4 && EDISON_V4[key] ? EDISON_V4[key](txt) : txt;
+  if (rv >= 3) return EDISON_SCRIPT[key] ? EDISON_SCRIPT[key](txt) : rv >= 4 && EDISON_V4[key] ? EDISON_V4[key](txt, rv) : txt;
   if (!EDISON_CALC.has(key)) return txt;
   return txt.replace('phase~=PHASE_DAMAGE or', 'phase~=PHASE_DAMAGE_CAL or')
     .replace('SetProperty(EFFECT_FLAG_DAMAGE_STEP)', 'SetProperty(EFFECT_FLAG_DAMAGE_STEP+EFFECT_FLAG_DAMAGE_CAL)')
