@@ -4147,6 +4147,39 @@ function init() {
 
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  showAppVersion();
+}
+
+/* versione nella home, accanto al titolo: "v138 · 25c1c80"
+   - il numero è VERSION di sw.js, letto dal sito a ogni apertura (senza cache del browser): è quello pubblicato
+   - il commit è l'ultimo del branch main, chiesto all'API pubblica di GitHub; il repository si ricava
+     dall'indirizzo di GitHub Pages (utente.github.io/repository), quindi in locale non compare
+   - se una delle due richieste non riesce (offline, limite dell'API) si mostra solo quello che si è letto */
+async function showAppVersion() {
+  const el = document.getElementById('appVersion');
+  if (!el) return;
+  const parts = [];
+  try {
+    const txt = await (await fetch('sw.js', { cache: 'no-store' })).text();
+    const v = (txt.match(/const VERSION = '([^']+)'/) || [])[1];
+    if (v) parts.push(v);
+  } catch (e) { /* offline e sw.js mai salvato: niente numero */ }
+  const owner = (location.hostname.match(/^([^.]+)\.github\.io$/) || [])[1];
+  const repo = location.pathname.split('/')[1];
+  if (owner && repo) {
+    try {
+      const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits/main`, { headers: { Accept: 'application/vnd.github+json' } });
+      if (res.ok) {
+        const c = await res.json();
+        parts.push(c.sha.slice(0, 7));
+        const d = c.commit && c.commit.committer && c.commit.committer.date;
+        if (d) el.title = `Ultimo commit su main: ${new Date(d).toLocaleString('it-IT')}`;
+      }
+    } catch (e) { /* offline o limite dell'API: solo il numero */ }
+  }
+  if (!parts.length) return;
+  el.textContent = parts.join(' · ');
+  el.hidden = false;
 }
 
 init();

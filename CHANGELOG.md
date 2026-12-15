@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v139 — Versione nella home
+- Accanto al titolo "Combo Lab" compare la versione pubblicata (per esempio "v139 · 1a2b3c4"): il numero viene dal sito a ogni apertura, il codice è l'ultimo commit di `main` su GitHub. Così dopo un aggiornamento si vede subito se il sito è nuovo.
+
 ### v138 — Ruling: mano rivelata e carte da rivelare
 - Nuova voce nella scheda Ruling: con la mano rivelata (Mind Scan, The Eye of Truth) non si possono attivare gli effetti che rivelano una carta dalla mano, come quelli dei nuovi Raviel, Uria e Hamon. Fonte: FAQ Konami 20844.
 
