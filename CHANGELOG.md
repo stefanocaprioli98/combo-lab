@@ -7,6 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v141 — Duella: segni sul campo sotto le finestre di scelta
+- Il mirino "BERSAGLIO", la freccia e il mirino dell'attacco e i numeri della catena non coprono più la finestra "Vuoi attivare qualcosa…": restano sul campo, sotto la finestra. Con "Guarda il campo" si vedono di nuovo in primo piano.
+
 ### v140 — Nuovo nome: Duelist Lab
 - L'app si chiama **Duelist Lab**: titolo nella home, scheda del browser, nome dell'app installata, scheda Ruling e file .ydk esportati. Ora fa molto più delle combo (deck, ruling, duelli), quindi il nome è più ampio.
 - Le combo, i deck e le impostazioni salvati restano dove sono: i nomi interni dei dati non cambiano. Anche l'indirizzo del sito resta lo stesso.

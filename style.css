@@ -2039,6 +2039,9 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .dmote { position: fixed; width: calc(5px * var(--s)); height: calc(5px * var(--s)); margin: calc(-2.5px * var(--s)); border-radius: 50%; z-index: 31; pointer-events: none;
   background: radial-gradient(circle, #fff 0 35%, #ffe08a 60%, rgba(255, 190, 70, 0) 75%); box-shadow: 0 0 8px #ffc860; }
 .dact { z-index: 19; }
+/* con una finestra di scelta aperta, i segni legati al campo (mirino del bersaglio, freccia e mirino dell'attacco,
+   numeri della catena) restano sotto la finestra: sopra coprivano i pulsanti. Con "Guarda il campo" tornano sopra */
+html:has(#sheet.open) :is(.dtarget, .datk-arrow, .datk-mark, .dchain-n) { z-index: 19; }
 /* carta grande della catena: bagliore del colore del tipo */
 .dfx-card.spell .dfx-glow { background: radial-gradient(circle, rgba(63, 224, 166, .5), transparent 65%); }
 .dfx-card.trap .dfx-glow { background: radial-gradient(circle, rgba(196, 92, 255, .5), transparent 65%); }
