@@ -1328,7 +1328,7 @@ function renderDuelSetup() {
     if (w) { w.classList.add('swapped'); setTimeout(() => w.classList.remove('swapped'), 450); }
   };
   const CHAIN_INFO = {
-    auto: "Ti chiedo di rispondere solo quando l'avversario evoca, attiva un effetto o attacca (e per i tuoi effetti innescati).",
+    auto: "Ti chiedo di rispondere quando l'avversario evoca, attiva un effetto o attacca, per i tuoi effetti innescati e dopo una tua evocazione (hai tu la priorità).",
     always: 'Come la modalità manuale di Master Duel: mi fermo a ogni occasione in cui puoi rispondere, anche alle tue attivazioni e a ogni fase.',
     never: 'Non ti chiedo mai di rispondere in catena (gli effetti obbligatori restano).'
   };

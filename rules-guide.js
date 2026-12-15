@@ -336,10 +336,15 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
       togliere una carta, fallo prima, nel Battle Step.`)}
   </details>
 
-  <details><summary>Effetti che si attivano insieme (SEGOC)</summary>
+  <details><summary>Effetti che si attivano insieme (SEGOC): quasi uguale</summary>
     <p>Quando più effetti a trigger si attivano nello stesso momento, si mettono in catena in questo ordine:
     1) gli obbligatori del giocatore di turno, 2) gli obbligatori dell'avversario, 3) i facoltativi del giocatore di turno,
-    4) i facoltativi dell'avversario. Ognuno sceglie l'ordine dei propri.</p>
+    4) i facoltativi dell'avversario.</p>
+    <p>Dentro ogni gruppo, nel <b>moderno</b> ognuno sceglie l'ordine dei propri effetti. In <b>Edison</b> lo scegli solo se si sono innescati
+    nello stesso momento: altrimenti va prima quello che si è innescato prima.</p>
+    ${same(`Edison: ${C.sangan} e ${card(63665875, 'Goblin Zombie')} distrutti insieme: scegli tu. Sangan Tributato per ${card(9748752, 'Caius the Shadow Monarch')}:
+      Sangan è sempre l'anello 1.`)}
+    ${src(S_DIFF, S_SEGOC)}
   </details>
 
 `;

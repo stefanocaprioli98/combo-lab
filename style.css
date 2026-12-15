@@ -2684,3 +2684,5 @@ button.sb-slot { padding: 0; background: var(--panel); color: var(--text); font:
 .rg-warn { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel2); }
 .rguide ul { margin: 6px 0 10px; padding-left: 20px; }
 .rguide li { margin: 4px 0; }
+.dc.locked { border-style: solid; background: repeating-linear-gradient(45deg, rgba(255, 255, 255, .07) 0 5px, transparent 5px 11px), rgba(0, 0, 0, .35); cursor: pointer; }
+.dc.locked i { font-style: normal; font-size: 16px; opacity: .75; }

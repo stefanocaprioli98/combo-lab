@@ -7,6 +7,13 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v134 — Priorità dopo le tue evocazioni e zone bloccate visibili
+- **Catene su Auto**: dopo una tua evocazione, se puoi attivare qualcosa, il gioco te lo chiede prima di far rispondere l'avversario
+  (prima passava la priorità da solo). Con "Mai" non chiede.
+- **Zone bloccate**: una zona vuota che non si può usare ha un lucchetto; toccandola si legge il motivo. In Edison si vede quindi la zona
+  Magie/Trappole occupata da un Mostro Trappola.
+- **Guida Ruling, voce SEGOC corretta**: in Edison l'ordine dei propri effetti si sceglie solo se si sono innescati nello stesso momento.
+
 ### v133 — Ruling controllati sulle fonti, regole Edison molto più fedeli
 Regole Edison confrontate con il regolamento Konami 7.0 (2010), i ruling ufficiali 2009-2010 e i siti edisonformat.com ed edisonformat.net.
 - **Damage Step Edison a 7 tempi veri**: gli effetti che scattano con il danno (tempo 5) e i FLIP (tempo 6) ora fanno due catene separate;

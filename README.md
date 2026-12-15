@@ -69,6 +69,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario (restano salvate per ogni deck; 🧹 Pulisci le toglie in un colpo).
 - **Ruling (Edison e moderno)**: le differenze complicate tra i due formati (tempi del Damage Step, effetti innescati, priorità, ordine in catena, replay…) con esempi, fonti e limiti noti, più le regole uguali che confondono.
 - **Modalità Sperimentale**: si vede tutto il campo, tuo e dell'avversario, e si tocca una zona per riempirla: Life Points, mano (fino a 10), mostri, Magie/Trappole, Magia Terreno, Cimitero e carte bandite (scoperte o coperte). Si sceglie la posizione delle carte e se un mostro conta come evocato correttamente; si può cercare e usare qualsiasi carta, anche fuori dal deck.
+- **Zone bloccate** segnate con un lucchetto (per esempio da un Mostro Trappola in Edison): toccandole si legge il motivo.
 - **Duella Enhanced** (interruttore nella Modalità Sperimentale): la Battle Phase passo per passo, compresi i tempi del Damage Step, con cosa succede e cosa si può attivare in ognuno.
 - **Decido io per l'avversario** (interruttore nella Modalità Sperimentale): nel tuo turno scegli tu anche le risposte dell'avversario.
 - **Versioni pre-errata**: per 67 carte (Sangan, Witch of the Black Forest, Brionac…) scegli nel deck se nel duello usare l'effetto attuale o quello originale.

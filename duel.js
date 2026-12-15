@@ -804,7 +804,7 @@ function onMsg(m) {
     case 40: D.oppEvent = D.meEvent = false; D.atkBy = null; D.turn++; D.tp = m.player; log(`Turno ${D.turn} · ${who(m.player)}`, 'turn'); D.fx.push({ kind: 'sound', name: 'turn' }); D.fx.push({ kind: 'banner', turn: D.turn, mine: m.player === D.me }); break;
     case 41:
       if (D.atkPose || D.fx.some(f => f.kind === 'attack')) D.fx.push({ kind: 'atkcancel' });   // fase finita: niente colpo in sospeso
-      D.phase = m.phase;
+      D.phase = m.phase; D.ignPrio = D.sumPrio = false;
       if (D.cfg.steps) { D.bp = {}; if (m.phase === 8) bpEnter('start'); }
       if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' });
       if (PHASE_BANNER[m.phase]) D.fx.push({ kind: 'banner', phase: m.phase, mine: D.tp === D.me });
@@ -815,7 +815,7 @@ function onMsg(m) {
       log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
     case 60: case 62: case 64:
       if (m.controller !== D.me) D.oppEvent = true; else D.meEvent = true;
-      if (m.controller === D.me && D.tp === D.me) D.ignPrio = true;   // Edison: dopo una mia evocazione posso usare subito un effetto Ignizione
+      if (m.controller === D.me && D.tp === D.me) D.ignPrio = D.sumPrio = true;   // dopo una mia evocazione ho io la priorità (in Edison anche con un effetto Ignizione)
       log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
       if (m.type === 64) pushFlip(keyOf(m.controller, m.location, m.sequence), m.code);
       D.fx.push({ kind: 'summon', key: keyOf(m.controller, m.location, m.sequence), code: m.code, how: m.type, mine: m.controller === D.me });
@@ -826,8 +826,10 @@ function onMsg(m) {
         if (D.cfg.steps && D.bp && D.bp.cur === 'ds1' && !D.chainMax && D.bp.t === keyOf(m.controller, m.location, m.sequence)) bpEnter('reveal');
       }
       break;
+    case 56: D.locked = m.field_mask >>> 0; break;   // zone che il motore non lascia usare
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
+      D.ignPrio = D.sumPrio = false;
       D.chainBy = m.controller;
       if (m.controller === D.me) D.humanActs = (D.humanActs || 0) + 1;
       if (m.controller === D.me && D.tp === D.me) D.oppActs = (D.oppActsTurn === D.turn ? D.oppActs || 0 : 0) + 1, D.oppActsTurn = D.turn;
@@ -913,6 +915,7 @@ function onMsg(m) {
     case 131: log('Lancio di un dado'); break;
     default:
       if (SELECTS.has(m.type)) D.req = m;
+      if (m.type === 10 || m.type === 11) D.ignPrio = D.sumPrio = false;   // la finestra dopo l'evocazione è passata
   }
 }
 
@@ -921,8 +924,14 @@ function ignPriority(req) {
   if (!D.ignPrio || D.cfg.rules !== 'edison' || !(D.cfg.rv >= 2)) return false;
   if (D.tp !== D.me || !(D.phase === 4 || D.phase === 256) || D.chainMax) return false;
   if (!req.selects.some(c => c.controller === D.me && (c.location === L.MZONE || (D.cfg.rv >= 3 && c.location === L.GRAVE)))) return false;
-  D.ignPrio = false;
+  D.ignPrio = D.sumPrio = false;
   return D.prioAsk = true;
+}
+/* catene su Auto: ho appena evocato nella mia Main Phase e posso attivare qualcosa, quindi tocca a me decidere per primo */
+function sumPriority() {
+  if (!D.sumPrio || D.tp !== D.me || !(D.phase === 4 || D.phase === 256) || D.chainMax) return false;
+  D.sumPrio = false; D.prioAsk = 'sum';
+  return true;
 }
 
 /* ============================================================
@@ -1062,6 +1071,7 @@ function autoMine(req) {
       const mode = chainMode();
       if (mode !== 'never' && ignPriority(req)) { D.oppEvent = false; return null; }
       if (mode === 'never') return { type: 8, index: null };
+      if (mode === 'auto' && sumPriority()) { D.oppEvent = false; return null; }
       // Auto: chiede solo se l'avversario ha appena fatto qualcosa (evocazione, attivazione, attacco)
       // o se c'è un effetto innescato da usare; altrimenti si va avanti da soli
       if (mode === 'auto' && !req.spe_count && !D.oppEvent) return { type: 8, index: null };
@@ -2014,6 +2024,15 @@ function placeSet() {
 }
 
 const exists = c => !!c && !!(c.code || c.position);
+/* zona vuota ma non utilizzabile: lo dice il motore (MSG_FIELD_DISABLED), qui si spiega solo il perché */
+const isTrapMon = c => exists(c) && !!(c.type & 0x100);
+function zoneLock(p, loc, seq) {
+  if (!D.locked || seq > 4 || (loc !== L.MZONE && loc !== L.SZONE)) return '';
+  if (!((D.locked >>> (p * 16 + (loc === L.SZONE ? 8 : 0) + seq)) & 1)) return '';
+  const tm = loc === L.SZONE && D.cfg.rules === 'edison' ? (D.state[p].m || []).filter(isTrapMon) : [];
+  return tm.length === 1 ? `Zona occupata da ${nameOf(tm[0].code)}: in Edison un Mostro Trappola blocca anche la sua zona Magie/Trappole`
+    : tm.length ? 'Zona occupata da un Mostro Trappola: in Edison blocca anche la sua zona Magie/Trappole' : 'Zona bloccata: ora non si può usare';
+}
 function cardHTML(c, p, loc, seq, opts = {}) {
   const k = keyOf(p, loc, seq);
   const cls = ['dc'];
@@ -2025,6 +2044,8 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   if (opts.picked) cls.push('picked');
   if (opts.tgt) cls.push(opts.tgt);
   if (opts.enter && !D.silent) cls.push('enter');
+  const lock = exists(c) ? '' : zoneLock(p, loc, seq);
+  if (lock) return `<div class="${cls.join(' ')} empty locked" data-k="${k}" aria-label="${esc(lock)}"><i>🔒</i></div>`;
   if (!exists(c)) {
     return `<div class="${cls.join(' ')} empty" data-k="${k}"></div>`;
   }
@@ -3628,7 +3649,7 @@ function onCard(k, srcEl) {
     return render();
   }
   const { p, loc, c } = cardAt(k);
-  if (!exists(c)) return;
+  if (!exists(c)) { const lock = zoneLock(p, loc, +k.split('|')[2]); if (lock) toast(lock); return; }
   const acts = actionMap().get(k) || [];
   if (p !== D.me && !c.isPublic && ((c.position & 0xA) || loc === L.HAND || !c.code) && !acts.length)
     return toast('Carta coperta: non puoi vederla');
@@ -3917,7 +3938,7 @@ function askInner(req) {
         <span><b>${esc(nameOf(l.code))}</b><small>${l.mine ? 'Tu' : 'Avversario'} · ${esc(effectHighlight(l.code, l.desc).hint || 'effetto')}</small></span><em>Leggi</em></button>`).join('')}</div>` : '';
     const bpHere = bpOn() && D.bp.cur !== 'battle';
     const title = req.forced ? 'Scegli quale effetto attivare' : links.length ? 'Vuoi attivare qualcosa in catena?'
-      : bpHere ? 'Vuoi attivare qualcosa in questo passo?' : D.prioAsk ? 'Priorità: vuoi attivare subito un effetto, prima che l\'avversario risponda?' : 'Vuoi attivare qualcosa in catena?';
+      : bpHere ? 'Vuoi attivare qualcosa in questo passo?' : D.prioAsk === 'sum' ? 'Hai la priorità: vuoi attivare qualcosa prima che l\'avversario risponda?' : D.prioAsk ? 'Priorità: vuoi attivare subito un effetto, prima che l\'avversario risponda?' : 'Vuoi attivare qualcosa in catena?';
     openSheet(`${bpHere ? `<div class="dbp-in">${bpBody()}</div>` : ''}${linksHTML}<h2>${title}</h2>
       <div class="dlist">${req.selects.map((c, i) => `<button class="dchain" data-o="${i}" data-code="${c.code}"><img src="${imgS(c.code)}" alt="" onerror="this.classList.add('noimg')">
         <span><b>${esc(nameOf(c.code))}</b><small>${esc(descText(c.description, c.code))}</small></span></button>`).join('')}</div>
@@ -4116,7 +4137,7 @@ function barAction(what) {
 }
 
 /* quando chiedere "vuoi attivare qualcosa in catena?" */
-const CHAIN_MODES = { auto: ['Auto', 'Ti chiedo di attivare carte solo quando l\'avversario evoca, attiva un effetto o attacca'],
+const CHAIN_MODES = { auto: ['Auto', 'Ti chiedo di attivare carte quando l\'avversario evoca, attiva un effetto o attacca, e dopo una tua evocazione, quando hai tu la priorità'],
   always: ['Manuale', 'Come la modalità manuale di Master Duel: mi fermo a ogni occasione in cui puoi rispondere (attivazioni, anche le tue, evocazioni, attacchi, cambi di fase)'],
   never: ['Mai', 'Non ti chiedo mai di rispondere in catena (gli effetti obbligatori restano)'] };
 const chainMode = () => (CHAIN_MODES[settings.chainMode] ? settings.chainMode : 'auto');
@@ -4389,7 +4410,7 @@ function ensureView() {
     const card = e.target.closest('.dc[data-k]');
     if (card) {
       setPreview(card.dataset.k);
-      if (card.classList.contains('empty') && D.mode !== 'place') return;
+      if (card.classList.contains('empty') && !card.classList.contains('locked') && D.mode !== 'place') return;
       if (D.mode === 'place') return onCard(card.dataset.k);
       if (D.mode === 'target' && onTarget(card.dataset.k)) return;
       pulse(card, 'tap', 260);
