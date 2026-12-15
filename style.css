@@ -713,9 +713,13 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 
 #duelView { background: var(--bg); background-image: var(--pattern); background-size: var(--pattern-size); }
 #duelView .topbar { gap: 4px; }
-.duel-status { flex: 1; display: flex; flex-direction: column; align-items: center; line-height: 1.15; }
-.duel-status b { font-family: var(--font-name); font-size: 15px; }
-.duel-status small { color: var(--muted); font-size: 12px; }
+.duel-status { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; white-space: nowrap; overflow: hidden; }
+/* stato del turno: "Turno 2" e sotto "Tocca a te" / "Avversario", con il carattere normale: si legge al volo */
+.duel-status b { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 15px; font-weight: 800; letter-spacing: 0; text-transform: none; font-variant: normal; }
+.duel-status small { color: var(--muted); font-size: 12px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.duel-status small.me { color: var(--accent); }
+.duel-status small.opp { color: #ff8a96; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .duel-body {
   flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
   padding: 6px 8px calc(env(safe-area-inset-bottom) + 8px); max-width: 560px; width: 100%; margin: 0 auto;
@@ -740,7 +744,7 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 .dfield { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; width: 100%; }
 .dc, .dpile, .dgap { position: relative; aspect-ratio: 59 / 86; border-radius: 6px; min-width: 0; }
 .dc { background: color-mix(in srgb, var(--panel2) 70%, transparent); border: 1px solid var(--line); overflow: hidden; display: flex; align-items: center; justify-content: center; }
-.dc.empty { background: color-mix(in srgb, var(--panel) 50%, transparent); border-style: dashed; }
+.dc.empty { background: color-mix(in srgb, var(--panel) 50%, transparent); border-style: dashed; padding: 0; }   /* padding 0: la classe generica .empty (messaggi "Nessuna combo ancora") aggiungeva 96px a ogni riga del campo */
 .dgap { visibility: hidden; }
 .dc img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .dc.def img, .dc.def .back { transform: rotate(-90deg) scale(.68); }
@@ -997,6 +1001,13 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 
 /* ---------- barra delle fasi ---------- */
 .dphases { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 4px 0 2px; }
+/* i tuoi Life Points sulla stessa riga della barra delle fasi: una riga in meno sopra la mano */
+.drow-me { display: flex; align-items: center; gap: 6px; }
+.drow-me .dplayer.me { flex: none; gap: 6px; }
+.drow-me .dphases { flex: 1; min-width: 0; justify-content: flex-end; }
+.drow-me .ph { width: 34px; height: 34px; font-size: 11px; }
+.drow-me .ph-arrow { width: 8px; font-size: 15px; }
+@media (max-width: 370px) { .drow-me .ph { width: 30px; height: 30px; font-size: 10px; } .drow-me .ph-arrow { width: 6px; } .drow-me .dlp { min-width: 0; font-size: 18px; } }
 .ph {
   width: 42px; height: 42px; border-radius: 50%; flex: none; padding: 0;
   border: 2px solid var(--line); background: color-mix(in srgb, var(--panel) 85%, transparent); color: var(--muted);
@@ -1061,8 +1072,10 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
   }
   .duel-body > .dplayer.opp { grid-column: 2; grid-row: 1; }
   .duel-body > .dfield { grid-column: 2; grid-row: 2; width: 100%; gap: 6px; }
-  .duel-body > .dplayer.me { grid-column: 2; grid-row: 3; justify-self: start; align-self: center; }
-  .duel-body > .dphases { grid-column: 2; grid-row: 3; justify-self: end; }
+  .duel-body > .drow-me { display: contents; }
+  .duel-body > .drow-me > .dplayer.me { grid-column: 2; grid-row: 3; justify-self: start; align-self: center; }
+  .duel-body > .drow-me > .dphases { grid-column: 2; grid-row: 3; justify-self: end; flex: none; }
+  .drow-me .ph { width: 46px; height: 46px; font-size: 14px; }
   .duel-body > .dhand { grid-column: 2; grid-row: 4; justify-content: center; min-height: 128px; overflow-x: auto; }
   .duel-body > .dbar { grid-column: 3; grid-row: 4; align-self: center; }
   .dhand .dc { flex: 0 0 84px; }
@@ -1105,15 +1118,15 @@ html[data-theme="arcano"] .fab { box-shadow: 0 0 22px rgba(185,145,255,.4), 0 8p
 }
 .dmin.btn span { font-size: 16px; }
 .dresume {
-  position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); transform: translateX(-50%); z-index: 15;
-  display: flex; flex-direction: column; align-items: center; gap: 1px; max-width: 86%;
-  background: var(--accent); color: var(--on-accent); border: 0; border-radius: 22px; padding: 10px 22px;
-  font-weight: 800; font-size: 15px; box-shadow: 0 8px 24px rgba(0, 0, 0, .55), 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent);
+  /* nella barra sotto la mano (non più sopra le carte): una riga, larga quanto la barra */
+  flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: var(--accent); color: var(--on-accent); border: 0; border-radius: 22px; padding: 9px 16px;
+  font-weight: 800; font-size: 14px; white-space: nowrap; box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent);
   animation: dResume 1.8s ease-in-out infinite;
 }
 .dresume span { font-size: 11px; line-height: 1; }
-.dresume small { font-weight: 600; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-@keyframes dResume { 50% { transform: translateX(-50%) translateY(-3px); } }
+.dresume small { font-weight: 600; font-size: 11px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@keyframes dResume { 50% { box-shadow: 0 0 22px color-mix(in srgb, var(--accent) 70%, transparent); } }
 
 /* pulsante della modalità catene (in alto) */
 .chainmode {
@@ -2056,6 +2069,16 @@ html:has(#sheet.open) :is(.dtarget, .datk-arrow, .datk-mark, .dchain-n) { z-inde
    barra Conferma fluttuante seguirebbero il contenitore invece dello schermo) */
 #duelView.v3d .dfield { transform-origin: 50% 100%; transform: perspective(1000px) rotateX(16deg); }
 #duelView.v3d .dfield.dl-zoom { transform: perspective(1000px) rotateX(16deg) scale(1.06); }
+/* telefono: il campo si rimpicciolisce se l'altezza non basta, così mano, Life Points e fasi stanno nello schermo
+   senza scorrere. 360px = barra in alto + avversario + fasi + mano + barra + spazi; 0.9 (3D) e 1.04 (piatto) = altezza
+   occupata dal campo / larghezza. In 3D il bordo alto del campo si allontana e lascia uno spazio vuoto: margine
+   negativo pari al 12% della larghezza */
+@media (max-width: 899px), (max-height: 559px) {
+  #duelView .dfield { --dfw: min(100%, calc((100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 0.9)); width: var(--dfw); margin-inline: auto;
+    flex: none; min-height: 0; align-content: start; }
+  #duelView:not(.v3d) .dfield { --dfw: min(100%, calc((100dvh - 360px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) / 1.04)); }
+  #duelView.v3d .dfield { margin-top: calc(var(--dfw) * -0.12); }
+}
 
 /* ================= particelle d'ambiente ================= */
 .dambient { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }

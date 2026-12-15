@@ -2281,7 +2281,8 @@ function render() {
       <button class="btn" data-do="tlist">Lista</button>${r.type === 15 && r.can_cancel || r.type === 26 && r.can_cancel ? '<button class="btn" data-do="tcancel">Annulla</button>' : ''}${r.type === 26 && r.can_finish ? '<button class="btn primary" data-do="tfinish">Fine</button>' : ''}${multi ? `<button class="btn primary" data-do="tok"${okAll ? '' : ' disabled'}>Conferma</button>` : ''}`;
   }
   else if (r && D.mode === 'place') bar = `<span class="dhint">${esc(D.hint || 'Scegli una zona')} (${D.picks.length}/${r.count})</span><button class="btn" data-do="autoplace">Automatico</button>`;
-  else if (r && D.minimized) bar = `<span class="dhint">Scelta in sospeso: ${esc(D.hint || 'devi fare una scelta')}</span>`;
+  // scelta ridotta con "Guarda il campo": il pulsante per riprenderla sta qui, sotto la mano, e non copre le carte
+  else if (r && D.minimized) bar = `<button class="dresume" data-do="reopen"><span>▲</span> Riprendi la scelta<small>${esc(D.hint || 'devi fare una scelta')}</small></button>`;
 
   // variazioni dei Life Points dall'ultimo disegno: il contatore scorrerà quando parte l'effetto del danno
   if (!D.lpDisp) D.lpDisp = [...D.lp];
@@ -2304,11 +2305,10 @@ function render() {
   morphHTML(v.querySelector('.duel-body'), `
     <div class="dplayer opp"><span class="dname">Avversario</span><span class="dlp${lpShow(op) < 2000 ? ' low' : ''}" data-p="${op}">${lpShow(op)}</span><span class="dopphand">${oppHand}</span></div>
     <div class="dfield">${field}</div>
-    <div class="dphases">${phasesHTML(r)}${atkTotalHTML()}</div>
-    <div class="dplayer me"><span class="dname">Tu</span><span class="dlp${lpShow(me) < 2000 ? ' low' : ''}" data-p="${me}">${lpShow(me)}</span></div>
+    <div class="drow-me"><div class="dplayer me"><span class="dname">Tu</span><span class="dlp${lpShow(me) < 2000 ? ' low' : ''}" data-p="${me}">${lpShow(me)}</span></div>
+    <div class="dphases">${phasesHTML(r)}${atkTotalHTML()}</div></div>
     <div class="dhand">${hand || '<span class="dhint">Mano vuota</span>'}</div>
     <div class="dbar${r && !D.over && (D.mode === 'target' || D.mode === 'place') ? ' dbar-float' : ''}">${bar}</div>
-    ${r && D.minimized && D.mode !== 'place' ? `<button class="dresume" data-do="reopen"><span>▲</span> Riprendi la scelta<small>${esc(D.hint || '')}</small></button>` : ''}
     ${wide() ? `<aside class="dside-l">${previewHTML()}</aside>
     <aside class="dside-r"><h3>Cronologia</h3><div class="dlog live">${D.log.slice(-120).map(l => `<div class="${l.cls}">${esc(l.text)}</div>`).join('')}</div></aside>` : ''}`);
   const lg = v.querySelector('.dlog.live');
@@ -2682,7 +2682,9 @@ const uiTurn = () => (D.uiTurn !== undefined ? D.uiTurn : D.turn);
 const uiTp = () => (D.uiTp !== undefined ? D.uiTp : D.tp);
 function statusHTML() {
   const phase = PHASE_NAME[uiPhase()] || '';
-  return `<b>Turno ${uiTurn()}${phase ? ' · ' + esc(phase) : ''}</b><small>${uiTp() === D.me ? 'Tocca a te' : "Turno dell'avversario"}</small>`;
+  // "Turno N" e sotto chi deve giocare: la fase si legge già nella barra delle fasi (resta nel tooltip e per i lettori di schermo)
+  const mine = uiTp() === D.me;
+  return `<b title="${esc(phase)}">Turno ${uiTurn()}</b><small class="${mine ? 'me' : 'opp'}">${mine ? 'Tocca a te' : 'Avversario'}</small>${phase ? `<span class="sr-only"> · ${esc(phase)}</span>` : ''}`;
 }
 function phaseUI() {
   const v = view();

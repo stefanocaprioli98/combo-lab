@@ -7,6 +7,14 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v142 — Duella: tutto il tavolo nello schermo del telefono
+- Il campo si adatta all'altezza dello schermo: mano, Life Points e fasi si vedono senza scorrere, anche sui telefoni piccoli.
+- Lo stato del turno è più corto e leggibile ("Turno 2" e sotto "Tocca a te" o "Avversario", prima andava su 4 righe): la fase si legge nella barra delle fasi.
+- I tuoi Life Points sono sulla stessa riga della barra delle fasi.
+- Tolto lo spazio vuoto sopra il campo in prospettiva.
+- Corretto un errore che rendeva le righe del campo alte quasi il doppio del necessario (le zone vuote prendevano lo spazio dei messaggi "Nessuna combo ancora").
+- "Riprendi la scelta" è nella barra sotto la mano e non copre più le carte.
+
 ### v141 — Duella: bersaglio nella catena, segni sotto le finestre di scelta
 - Il mirino "BERSAGLIO", la freccia e il mirino dell'attacco e i numeri della catena non coprono più la finestra "Vuoi attivare qualcosa…": restano sul campo, sotto la finestra. Con "Guarda il campo" si vedono di nuovo in primo piano.
 - Nella riga della catena c'è anche il bersaglio dell'effetto (per esempio "→ Bersaglio: carta coperta tua"), così si sa cosa viene preso di mira anche quando la carta è nascosta dalla finestra. Le carte coperte o in mano dell'avversario restano nascoste.
