@@ -40,7 +40,7 @@ function step(text) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function log(line) { report.push(line); logEl.hidden = false; logEl.textContent += line + '\n'; }
 
-/* ---------- deck dell'app (stessa origine: legge i dati salvati da Combo Lab) ---------- */
+/* ---------- deck dell'app (stessa origine: legge i dati salvati da Duelist Lab) ---------- */
 function appDecks() {
   try {
     const d = JSON.parse(localStorage.getItem('combolab.data.v1') || '{}');

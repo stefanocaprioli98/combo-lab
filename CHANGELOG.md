@@ -7,6 +7,10 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v140 — Nuovo nome: Duelist Lab
+- L'app si chiama **Duelist Lab**: titolo nella home, scheda del browser, nome dell'app installata, scheda Ruling e file .ydk esportati. Ora fa molto più delle combo (deck, ruling, duelli), quindi il nome è più ampio.
+- Le combo, i deck e le impostazioni salvati restano dove sono: i nomi interni dei dati non cambiano. Anche l'indirizzo del sito resta lo stesso.
+
 ### v139 — Versione nella home
 - Accanto al titolo "Combo Lab" compare la versione pubblicata (per esempio "v139 · 1a2b3c4", con il numero in verde): il numero viene dal sito a ogni apertura, il codice è l'ultimo commit di `main` su GitHub. Così dopo un aggiornamento si vede subito se il sito è nuovo.
 

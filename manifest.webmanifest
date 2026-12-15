@@ -1,7 +1,7 @@
 {
-  "name": "Combo Lab",
-  "short_name": "Combo Lab",
-  "description": "Schemi a blocchi per le combo di Yu-Gi-Oh!",
+  "name": "Duelist Lab",
+  "short_name": "Duelist Lab",
+  "description": "Combo, deck, ruling e duelli per Yu-Gi-Oh! e Magic",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

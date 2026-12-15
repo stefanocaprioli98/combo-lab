@@ -1,4 +1,4 @@
-/* Combo Lab — Guida alle regole: Edison (marzo 2010) e moderne (Master Rule 5).
+/* Duelist Lab — Guida alle regole: Edison (marzo 2010) e moderne (Master Rule 5).
    Le differenze descritte sono quelle che il motore applica davvero nei due formati
    (Edison = Master Rule 1 con le regole TCG; moderno = Master Rule 5). */
 
@@ -212,7 +212,7 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
       `L'avversario può rispondere all'evocazione prima che tu possa usare un effetto Ignizione.`)}
     <p>Se l'evocazione innesca un effetto (per esempio ${C.sangan} usato come materiale Synchro), niente priorità.</p>
     <p class="rg-warn"><b>Fonti in disaccordo:</b> se il mostro evocato ha un suo effetto <b>facoltativo</b> (${card(28985331, 'Armageddon Knight')}), per edisonformat.com
-    non hai la priorità; per edisonformat.net puoi rinunciare a quell'effetto e usare un Ignizione. Combo Lab segue la seconda: in torneo chiedi al judge.</p>
+    non hai la priorità; per edisonformat.net puoi rinunciare a quell'effetto e usare un Ignizione. Duelist Lab segue la seconda: in torneo chiedi al judge.</p>
     ${src(S_RULE, S_IGN, S_DIFF)}
   </details>
 
@@ -275,7 +275,7 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
   </details>
 
   <details><summary>Testi originali: carte che cambiano davvero</summary>
-    <p>Nei duelli Edison Combo Lab usa da solo il testo originale di queste carte: Brain Control, Brionac, Catapult Turtle, Darkness Approaches, Future Fusion,
+    <p>Nei duelli Edison Duelist Lab usa da solo il testo originale di queste carte: Brain Control, Brionac, Catapult Turtle, Darkness Approaches, Future Fusion,
     Goyo Guardian, Necrovalley, Rescue Cat, Ryko, Sangan, Ultimate Offering. Se vuoi quello di oggi, lo scegli nella scheda della carta dentro al deck.</p>
     ${ex(`${C.brionac}: <b>nessun limite</b> per turno.<br>${C.sangan}: puoi usare subito la carta cercata.<br>
       ${card(87910978, 'Brain Control')}: prende anche un Synchro.`,
@@ -412,21 +412,21 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
     ${card(50251045, 'Calamity of the Sacred Beasts - Hamon, Lord of Striking Thunder')} non possono usare l'effetto che le rivela
     per aggiungere una carta dal Deck alla mano.</p>
     <p>Mind Scan tiene rivelata la mano dell'avversario solo finché chi la controlla ha una carta "Toon" sul campo o nel Cimitero.
-    Combo Lab applica già questa regola: con la mano rivelata, questi effetti non si possono attivare.</p>
+    Duelist Lab applica già questa regola: con la mano rivelata, questi effetti non si possono attivare.</p>
     ${src(S_FAQ_REVEAL)}
   </details>
 
 `;
   const howto = () => `
-  <h3>Quanto è preciso Combo Lab</h3>
-  <p>Le regole le applica il motore di EDOPro. Per un deck <b>Edison</b> Combo Lab accende le regole del 2010 descritte qui sopra; per un deck <b>moderno</b>
+  <h3>Quanto è preciso Duelist Lab</h3>
+  <p>Le regole le applica il motore di EDOPro. Per un deck <b>Edison</b> Duelist Lab accende le regole del 2010 descritte qui sopra; per un deck <b>moderno</b>
   la Master Rule 5. Per provarle passo per passo usa la Modalità Sperimentale con <b>⚔️ Duella Enhanced</b> e <b>🎭 Decido io per l'avversario</b>.</p>
   <details><summary>Cosa non è ancora garantito</summary>
     <p><b>Non lo sappiamo con certezza:</b> ${card(44178886, 'Ehren, Lightsworn Monk')} contro ${card(91133740, 'Snowman Eater')} coperto in Edison. Non ho trovato un ruling del
-    2010: Combo Lab lo fa attivare, come succede con ${card(81306586, 'Nightmare Penguin')}. Nel moderno il ruling dice che non si attiva.</p>
+    2010: Duelist Lab lo fa attivare, come succede con ${card(81306586, 'Nightmare Penguin')}. Nel moderno il ruling dice che non si attiva.</p>
     <p>${card(70902743, 'Red Dragon Archfiend')} in Edison distrugge i mostri in Difesa <b>prima</b> che si attivino i FLIP (ruling UDE, edisonformat.com, Format Library);
     il FLIP del mostro attaccato si attiva lo stesso, in una catena nuova. Yugipedia segnala una revisione successiva del Damage Step che li mette insieme, ma senza data.
-    Non ho trovato un ruling su Snowman Eater distrutto così: Combo Lab lo fa attivare come un FLIP.</p>
+    Non ho trovato un ruling su Snowman Eater distrutto così: Duelist Lab lo fa attivare come un FLIP.</p>
     <p><b>Non riprodotto in Edison:</b></p>
     <ul>
       <li>i testi originali di altre carte, per esempio Quickdraw Synchron, Mausoleum of the Emperor, Urgent Tuning, Mark of the Rose,

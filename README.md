@@ -1,4 +1,4 @@
-# Combo Lab
+# Duelist Lab
 
 Web app per studiare le combo di **Yu-Gi-Oh!** con schemi a blocchi, costruire deck e
 provare le mani iniziali, con una sezione per il deck building di **Magic: The Gathering**.

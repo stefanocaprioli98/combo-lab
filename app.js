@@ -1,7 +1,7 @@
 'use strict';
 
 /* =========================================================
-   Combo Lab — schemi a blocchi per combo Yu-Gi-Oh!
+   Duelist Lab — schemi a blocchi per combo Yu-Gi-Oh!
    Dati carte: YGOPRODeck API (https://ygoprodeck.com/api-guide/)
    ========================================================= */
 
@@ -3486,7 +3486,7 @@ function deckMenu(id, fromDeck) {
 
 /* ---------- Formato .ydk ---------- */
 function deckToYdk(d) {
-  const lines = ['#created by Combo Lab', '#main'];
+  const lines = ['#created by Duelist Lab', '#main'];
   const push = s => d[s].forEach(e => { for (let i = 0; i < e.qty; i++) lines.push(String(e.card.id)); });
   push('main'); lines.push('#extra'); push('extra'); lines.push('!side'); push('side');
   return lines.join('\n') + '\n';

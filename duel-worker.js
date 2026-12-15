@@ -1,4 +1,4 @@
-/* Combo Lab · Duella: corsia separata (Web Worker) dove la CPU Difficile prova le sue alternative
+/* Duelist Lab · Duella: corsia separata (Web Worker) dove la CPU Difficile prova le sue alternative
    ("duelli ombra") senza bloccare animazioni e tocchi sulla pagina.
    Worker "classico": sql.js si carica con importScripts (funziona anche dalla cache offline),
    il codice del duello con import() dinamico. */
