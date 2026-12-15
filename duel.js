@@ -162,7 +162,8 @@ function resolveDeck(deck) {
     const b = deck.board, z = x => (x && x.id ? { id: conv(+x.id), pos: x.pos, np: !!x.np } : null);
     const gid = x => +(x && typeof x === 'object' ? x.id : x);
     board = { lp: b.lp, mz: (b.mz || []).map(z), sz: (b.sz || []).map(z), fz: z(b.fz), gy: (b.gy || []).map(x => conv(gid(x))),
-      gyNp: (b.gy || []).filter(x => x && typeof x === 'object' && x.np).map(x => conv(gid(x))) };
+      // rivincita e replay ripartono da una situazione già letta: gyNp c'è già
+      gyNp: b.gyNp || (b.gy || []).filter(x => x && typeof x === 'object' && x.np).map(x => conv(gid(x))), rem: (b.rem || []).map(z) };
   }
   return { cards, missing: [...new Set(missing)], hand, board };
 }
@@ -308,6 +309,16 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i 
 const r64 = () => (BigInt(Math.floor(Math.random() * 2 ** 32)) << 32n | BigInt(Math.floor(Math.random() * 2 ** 32))) || 1n;
 const who = p => p === D.me ? 'Tu' : 'Avversario';
 
+/* Edison: nel 2010 gli effetti di mostro che cambiano l'ATK "durante il Damage Step" dalla mano (Honest, Kalut) si attivavano
+   durante il calcolo dei danni; gli script di oggi li fanno attivare prima del calcolo */
+const EDISON_CALC = new Set(['c37742478.lua', 'c85215458.lua']);
+function edisonScript(key, txt) {
+  if (!EDISON_CALC.has(key)) return txt;
+  return txt.replace('phase~=PHASE_DAMAGE or', 'phase~=PHASE_DAMAGE_CAL or')
+    .replace('SetProperty(EFFECT_FLAG_DAMAGE_STEP)', 'SetProperty(EFFECT_FLAG_DAMAGE_STEP+EFFECT_FLAG_DAMAGE_CAL)')
+    .replace('SetHintTiming(TIMING_DAMAGE_STEP)', 'SetHintTiming(TIMING_DAMAGE_CAL)');
+}
+
 function createDuel(cfg, first, setup) {
   const { core } = E;
   const me = setup ? setup.me : first === 'opp' ? 1 : 0;
@@ -322,10 +333,10 @@ function createDuel(cfg, first, setup) {
   };
   const missing = new Set();
   const h = core.createDuel({
-    // Edison: regole del 2010 (Master Rule 1 di EDOPro) senza la regola solo-OCG "OCG_OBSOLETE_IGNITION" (0x100),
-    // perché Edison è un formato TCG: si pesca al primo turno, una sola Magia Terreno per i due campi,
+    // Edison: regole del 2010 (Master Rule 1 di EDOPro), compresa la priorità degli effetti Ignizione dopo un'evocazione (0x100).
+    // I replay salvati prima della v132 (senza cfg.rv) si rigiocano con le impostazioni di allora. Si pesca al primo turno, una sola Magia Terreno per i due campi,
     // niente Extra Monster Zone né Zone Pendulum. Altrimenti le regole attuali (Master Rule 5).
-    flags: cfg.rules === 'edison' ? (OcgDuelMode.MODE_MR1 & ~0x100n) : OcgDuelMode.MODE_MR5,
+    flags: cfg.rules === 'edison' ? (cfg.rv >= 2 ? OcgDuelMode.MODE_MR1 : OcgDuelMode.MODE_MR1 & ~0x100n) : OcgDuelMode.MODE_MR5,
     seed,
     team1: teamOf(0), team2: teamOf(1),
     cardReader: code => { const c = info(code); return c ? c.data : null; },
@@ -333,7 +344,7 @@ function createDuel(cfg, first, setup) {
       const key = name.replace(/^.*[\\/]/, '');
       const v = scripts.get(key);
       if (v == null) missing.add(key);
-      return v ?? null;
+      return v != null && cfg.rules === 'edison' && cfg.rv >= 2 ? edisonScript(key, v) : v ?? null;
     },
     errorHandler: (type, text) => console.warn('[motore]', text)
   });
@@ -353,7 +364,7 @@ function createDuel(cfg, first, setup) {
       shuffle(main);
       // le carte messe sul campo o nel Cimitero non stanno più nel Deck
       const b = boardOf(p);
-      if (b) for (const x of [...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id).concat(b.gy)) {
+      if (b) for (const x of [...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id).concat(b.gy, b.rem.map(x => x.id))) {
         let i = main.indexOf(+x);
         if (i >= 0) { main.splice(i, 1); continue; }
         i = extra.indexOf(+x);
@@ -385,6 +396,7 @@ function createDuel(cfg, first, setup) {
     b.sz.forEach((x, i) => x && put(x.id, L.SZONE, i, x.pos || 0xA));
     if (b.fz) put(b.fz.id, L.SZONE, 5, b.fz.pos || 1);
     b.gy.forEach(id => put(id, L.GRAVE, 0, 1));
+    b.rem.forEach(x => put(x.id, L.REMOVED, 0, x.pos || 1));
   }
   sandboxProc(core, h, boardOf);
   const lp0 = teamOf(0).startingLP, lp1 = teamOf(1).startingLP;
@@ -404,10 +416,11 @@ function sandboxProc(core, h, boardOf) {
     const b = boardOf(p);
     if (!b) continue;
     b.mz.forEach((x, i) => { if (x && !x.np && info(x.id)) lines.push(`fix(Duel.GetFieldCard(${p},LOCATION_MZONE,${i}),true)`); });
-    if (b.gy.length) {
+    for (const [loc, ids, bad] of [['LOCATION_GRAVE', b.gy, b.gyNp || []], ['LOCATION_REMOVED', b.rem, b.rem.filter(x => x.np).map(x => x.id)]]) {
+      if (!ids.length) continue;
       const np = {};
-      for (const c of b.gyNp || []) np[c] = (np[c] || 0) + 1;
-      lines.push(`do local np={${Object.entries(np).map(([c, n]) => `[${+c}]=${n}`).join(',')}} local g=Duel.GetFieldGroup(${p},LOCATION_GRAVE,0) local tc=g:GetFirst()
+      for (const c of bad) np[c] = (np[c] || 0) + 1;
+      lines.push(`do local np={${Object.entries(np).map(([c, n]) => `[${+c}]=${n}`).join(',')}} local g=Duel.GetFieldGroup(${p},${loc},0) local tc=g:GetFirst()
   while tc do local k=tc:GetOriginalCode() if np[k] and np[k]>0 then np[k]=np[k]-1 else fix(tc,false) end tc=g:GetNext() end end`);
     }
   }
@@ -438,8 +451,15 @@ function step(resumeSt) {
     let st;
     if (resumeSt !== undefined) { st = resumeSt; resumeSt = undefined; }
     else {
-      st = core.duelProcess(D.h);
-      for (const m of core.duelGetMessage(D.h)) onMsg(m);
+      let msgs;
+      if (D.stash) { ({ st, msgs } = D.stash); D.stash = null; }
+      else {
+        if (D.cfg.steps && D.bp && D.bp.pend && !D.sim && !D.replay && !D.watch) D.state = readState();
+        st = core.duelProcess(D.h); msgs = [...core.duelGetMessage(D.h)];
+      }
+      // Duella Enhanced: ci si ferma nel passo della battaglia appena iniziato, prima che succeda altro
+      if (D.cfg.steps && bpHold(msgs)) { D.stash = { st, msgs }; render(); return bpPause(); }
+      for (const m of msgs) onMsg(m);
       // pescata manuale: ci si ferma finché non tocchi lo schermo
       if (D.pendingDraw) {
         if (D.replay || D.sim || D.watch || !manualDraw()) D.pendingDraw = null;
@@ -623,6 +643,9 @@ function cpuThinking(on) {
   if (!c) { c = document.createElement('div'); c.className = 'dthink'; c.innerHTML = '<i></i><i></i><i></i><span>La CPU sta pensando</span>'; v.appendChild(c); }
 }
 function send(resp) {
+  // Duella Enhanced: lasciando il Battle Step (Main Phase 2 o End Phase) si passa dall'End Step della Battle Phase
+  if (D.cfg.steps && D.req && D.req.type === 10 && resp && (resp.action === 2 || resp.action === 3)) { D.bp = {}; bpEnter('end'); }
+  D.prioAsk = false;
   D.history.push(resp);
   E.core.duelSetResponse(D.h, resp);
   D.lastReq = D.req; D.req = null;
@@ -645,6 +668,7 @@ function onMsg(m) {
       else D.botRetry++;
       break;
     case 2: // HINT
+      if (D.cfg.steps && bpHintKey(m)) { bpEnter(bpHintKey(m)); break; }
       if (m.player !== D.me) { if (m.hint_type === 3) D.aiHint = Number(BigInt(m.hint) < 10000n ? m.hint : 0n); break; }
       if (m.hint_type === 3) D.hint = descText(m.hint);
       else if (m.hint_type === 2 && !D.sim) { const t = descText(m.hint); if (t) toast(t); }
@@ -662,6 +686,7 @@ function onMsg(m) {
     case 41:
       if (D.atkPose || D.fx.some(f => f.kind === 'attack')) D.fx.push({ kind: 'atkcancel' });   // fase finita: niente colpo in sospeso
       D.phase = m.phase;
+      if (D.cfg.steps) { D.bp = {}; if (m.phase === 8) bpEnter('start'); }
       if (m.phase >= 4) D.fx.push({ kind: 'sound', name: 'phase' });
       if (PHASE_BANNER[m.phase]) D.fx.push({ kind: 'banner', phase: m.phase, mine: D.tp === D.me });
       else D.fx.push({ kind: 'phaseui', phase: m.phase });
@@ -671,12 +696,16 @@ function onMsg(m) {
       log(m.player === D.me ? `Peschi: ${m.drawn.map(c => nameOf(c.code)).join(', ')}` : `L'avversario pesca ${m.drawn.length}`); break;
     case 60: case 62: case 64:
       if (m.controller !== D.me) D.oppEvent = true;
+      else if (D.tp === D.me) D.ignPrio = true;   // Edison: dopo una mia evocazione posso usare subito un effetto Ignizione
       log(`${who(m.controller)}: ${{ 60: 'Evocazione Normale', 62: 'Evocazione Speciale', 64: 'Evocazione di Scoperta' }[m.type]} di ${nameOf(m.code)}`);
       if (m.type === 64) pushFlip(keyOf(m.controller, m.location, m.sequence), m.code);
       D.fx.push({ kind: 'summon', key: keyOf(m.controller, m.location, m.sequence), code: m.code, how: m.type, mine: m.controller === D.me });
       break;
     case 53: // POS_CHANGE: una carta coperta viene scoperta: si gira in 3D
-      if ((m.location === L.MZONE || m.location === L.SZONE) && (m.prev_position & 0xA) && (m.position & 0x5)) pushFlip(keyOf(m.controller, m.location, m.sequence), m.code);
+      if ((m.location === L.MZONE || m.location === L.SZONE) && (m.prev_position & 0xA) && (m.position & 0x5)) {
+        pushFlip(keyOf(m.controller, m.location, m.sequence), m.code);
+        if (D.cfg.steps && D.bp && D.bp.cur === 'ds1' && !D.chainMax && D.bp.t === keyOf(m.controller, m.location, m.sequence)) bpEnter('reveal');
+      }
       break;
     case 54: log(`${who(D.tp)}: posiziona una carta`); break;
     case 70:
@@ -713,6 +742,12 @@ function onMsg(m) {
       D.atkBy = m.card.controller;
       if (m.card.controller !== D.me) D.oppEvent = true;
       log(m.target ? 'Attacco a un mostro' : 'Attacco diretto');
+      if (D.cfg.steps) {
+        D.bp = { a: keyOf(m.card.controller, m.card.location, m.card.sequence), t: m.target && m.target.location ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null };
+        const tc = m.target && m.target.location && !D.sim && D.state ? (D.state[m.target.controller].m || [])[m.target.sequence] : null;
+        D.bp.hid = !!(tc && tc.position & 0xA);
+        bpEnter('attack');
+      }
       D.fx.push({ kind: 'attack', key: keyOf(m.card.controller, m.card.location, m.card.sequence),
         tkey: m.target ? keyOf(m.target.controller, m.target.location, m.target.sequence) : null, attacker: m.card.controller,
         lethal: predictLethal(m) });
@@ -729,7 +764,13 @@ function onMsg(m) {
       }
       break;
     }
-    case 113: D.fx.push({ kind: 'strike' }); break;          // DAMAGE_STEP_START: l'attacco va a segno
+    case 113: if (!D.cfg.steps) D.fx.push({ kind: 'strike' }); break;          // DAMAGE_STEP_START: l'attacco va a segno
+    case 111:   // BATTLE: calcolo dei danni. In Duella Enhanced il colpo arriva qui, nel momento reale
+      if (D.cfg.steps) { D.fx.push({ kind: 'strike' }); if (D.bp) { D.bp.struck = true; D.bp.res = m; } }
+      break;
+    case 114:   // DAMAGE_STEP_END: si torna al Battle Step
+      if (D.cfg.steps) { if (!D.bp || !D.bp.struck) D.fx.push({ kind: 'atkcancel' }); D.bp = { cur: 'battle' }; }
+      break;
     case 112: D.fx.push({ kind: 'atkcancel' }); break;       // ATTACK_DISABLED: attacco annullato
     case 31: // CONFIRM_CARDS: carte rivelate
       if (m.player === D.me && m.cards.some(c => c.controller !== D.me)) {
@@ -753,6 +794,122 @@ function onMsg(m) {
   }
 }
 
+/* Edison, priorità: ho appena evocato nella mia Main Phase e ho un effetto di mostro sul campo da usare prima dell'avversario */
+function ignPriority(req) {
+  if (!D.ignPrio || D.cfg.rules !== 'edison' || !(D.cfg.rv >= 2)) return false;
+  if (D.tp !== D.me || !(D.phase === 4 || D.phase === 256) || D.chainMax) return false;
+  if (!req.selects.some(c => c.controller === D.me && c.location === L.MZONE)) return false;
+  D.ignPrio = false;
+  return D.prioAsk = true;
+}
+
+/* ============================================================
+   DUELLA ENHANCED: la Battle Phase passo per passo.
+   I passi non sono simulati: li annuncia il motore (HINT_EVENT 24, 40-44, inizio fase, attacco, carta scoperta).
+   Quando ne inizia uno ci si ferma prima che succeda altro; se hai carte attivabili si apre direttamente la scelta.
+   ============================================================ */
+const BP_HINT = { 24: 'pre', 40: 'ds1', 41: 'ds3', 42: 'ds4', 43: 'ds5', 44: 'ds7' };
+const BP_ORDER = ['attack', 'pre', 'ds1', 'reveal', 'ds3', 'ds4', 'ds5', 'ds7'];
+const bpEd = () => D.cfg.rules === 'edison';
+const BP_TXT = {
+  start: { n: 'Start Step', t: 'Inizio della Battle Phase', h: 'Si entra nella Battle Phase. Nessun attacco è stato ancora dichiarato.',
+    c: 'Magie Rapide, Trappole ed effetti rapidi (es. Threatening Roar).' },
+  attack: { n: 'Battle Step', t: "Dichiarazione d'attacco", h: "L'attacco è dichiarato e il bersaglio è scelto.",
+    c: "Carte che rispondono all'attacco (es. Mirror Force), Magie Rapide, Trappole ed effetti rapidi." },
+  pre: { n: 'Battle Step', t: 'Prima del Damage Step', h: "Ultimo momento per fermare l'attacco prima del Damage Step. Mirror Force non si può più attivare.",
+    c: 'Magie Rapide, Trappole ed effetti rapidi (es. Book of Moon, Mystical Space Typhoon).' },
+  ds1: { n: '1', t: 'Inizio del Damage Step', h: 'Un mostro attaccato coperto è ancora COPERTO.',
+    c: 'Effetti "all\'inizio del Damage Step" (es. Catastor), carte che cambiano ATK/DEF (es. Shrink), Trappole Contro, effetti di mostro che negano un\'attivazione.' },
+  reveal: { n: '2', t: 'Il mostro coperto viene scoperto', h: 'Il mostro attaccato si gira. I suoi effetti Continui valgono subito; gli effetti FLIP aspettano il passo dopo il calcolo.',
+    c: 'Niente in questo istante.' },
+  ds3: { n: '3', t: 'Prima del calcolo dei danni', h: 'I due mostri sono scoperti. Ultima occasione per le carte come Shrink o Rush Recklessly.',
+    c: 'Carte che cambiano ATK/DEF, effetti "prima del calcolo dei danni", Trappole Contro, effetti di mostro che negano un\'attivazione.' },
+  ds4: { n: '4', t: 'Calcolo dei danni', h: 'Si confrontano ATK e DEF, poi si infligge il danno. Shrink e simili qui non si possono attivare.',
+    c: 'Solo effetti "durante il calcolo dei danni" (es. Kuriboh), Trappole Contro ed effetti di mostro che negano un\'attivazione.' },
+  ds5: { n: '5', t: 'Dopo il calcolo dei danni', h: 'Il danno è stato inflitto. Un mostro distrutto in battaglia resta ancora sul campo.',
+    c: 'Effetti FLIP (es. Ryko), effetti che scattano con il danno o dopo il calcolo, Trappole Contro, effetti di mostro che negano un\'attivazione.' },
+  ds7: { n: '6', t: 'Fine del Damage Step', h: 'I mostri distrutti in battaglia vanno al Cimitero.',
+    c: 'Effetti "quando viene distrutto in battaglia" (es. Giant Rat) o "quando distrugge un mostro in battaglia", Trappole Contro, effetti di mostro che negano un\'attivazione.' },
+  end: { n: 'End Step', t: 'Fine della Battle Phase', h: 'Non ci sono altri attacchi: la Battle Phase sta per finire.',
+    c: 'Magie Rapide, Trappole ed effetti rapidi, effetti "alla fine della Battle Phase".' }
+};
+/* numero del passo nel Damage Step: 7 tempi nel 2010, 5 oggi (scoprire il mostro fa parte del "prima del calcolo") */
+const bpNum = k => (bpEd() ? { ds1: '1', reveal: '2', ds3: '3', ds4: '4', ds5: '5-6', ds7: '7' } : { ds1: '1', reveal: '2', ds3: '2', ds4: '3', ds5: '4', ds7: '5' })[k];
+const bpIsDs = k => k === 'reveal' || /^ds/.test(k);
+const bpTitle = k => bpIsDs(k) ? `Damage Step ${bpNum(k)} di ${bpEd() ? 7 : 5}` : BP_TXT[k].n;
+/* cosa succede: il testo cambia se l'attacco è diretto o se il bersaglio era coperto */
+const bpWhat = k => {
+  const b = D.bp;
+  if (!b.t) {
+    if (k === 'attack') return "L'attacco diretto è dichiarato.";
+    if (k === 'ds1') return 'Attacco diretto: comincia il Damage Step.';
+    if (k === 'ds3') return "Ultima occasione per cambiare l'ATK del mostro che attacca con carte come Shrink o Rush Recklessly.";
+    if (k === 'ds4') return "Si calcola il danno dell'attacco diretto, poi lo si infligge. Shrink e simili qui non si possono attivare.";
+    if (k === 'ds5') return 'Il danno è stato inflitto.';
+    if (k === 'ds7') return "Il Damage Step finisce e si torna al Battle Step.";
+  }
+  if (k === 'ds1') return b.hid ? 'Il mostro attaccato è ancora COPERTO: gli effetti che controllano il suo Attributo o il suo Tipo, come Catastor, non si attivano.' : 'Comincia il Damage Step: i due mostri sono scoperti.';
+  return BP_TXT[k].h;
+};
+const bpCan = k => k === 'ds4' && bpEd() ? BP_TXT.ds4.c.replace('(es. Kuriboh)', '(es. Kuriboh, Honest, Kalut)') : BP_TXT[k].c;
+const bpHintKey = m => m.type === 2 && m.hint_type === 1 ? BP_HINT[Number(m.hint)] || null : null;
+const bpOn = () => !!(D.cfg.steps && D.bp && D.bp.cur && (D.phase & (8 | 16 | 32 | 64 | 128)));
+function bpEnter(key) {
+  const b = D.bp || (D.bp = {});
+  if (b.cur === key) return;                      // stesso passo ancora aperto (per esempio dopo una catena)
+  b.cur = key; b.none = false; b.pend = !b.skip;
+  log(`▸ ${bpTitle(key)} · ${BP_TXT[key].t}`, 'bpstep');
+}
+/* true: il passo annunciato va mostrato adesso, prima di questi messaggi */
+function bpHold(msgs) {
+  const b = D.bp;
+  if (!b || !b.pend) return false;
+  if (D.sim || D.replay || D.watch) { b.pend = false; return false; }
+  for (const m of msgs) {
+    if (m.type === 2) { const k = bpHintKey(m); if (k && k !== b.cur) return true; continue; }
+    if (m.type === 3) continue;
+    if (m.type === 16 && !m.selects.length) { if (m.player === D.me) b.none = true; continue; }
+    if (m.type === 16 && m.player === D.me) { b.pend = false; return false; }   // si apre subito la scelta
+    return true;
+  }
+  return false;
+}
+function bpPause() {
+  const myD = D, b = D.bp;
+  b.pend = false; b.wait = true;
+  b.go = () => { if (D !== myD || !b.wait) return; b.wait = false; bpUI(); step(); };
+  later(() => { if (D === myD && b.wait) { b.ready = true; bpUI(); } }, Math.max(0, fxBusyUntil - vnow()) + 120);
+}
+function bpCardText(key, res) {
+  const [p, loc, seq] = key.split('|').map(Number);
+  const c = loc === L.MZONE && D.state && D.state[p] ? (D.state[p].m || [])[seq] : null;
+  if (!c || !(c.code || c.position)) return 'non più sul campo';
+  if (c.position & 0xA) return p === D.me ? `${nameOf(c.code)} (coperto)` : 'Mostro coperto';
+  return `${nameOf(c.code)} · ${c.position & 0x1 ? 'ATK ' + (c.attack || 0) : 'DEF ' + (c.defense || 0)}${res && res.destroyed ? ' · distrutto' : ''}`;
+}
+/* riquadro dei passi: titolo, cosa succede, cosa si può attivare */
+function bpBody() {
+  const b = D.bp, k = b.cur, x = BP_TXT[k];
+  const at = BP_ORDER.indexOf(k);
+  const chips = at < 0 ? '' : `<div class="bp-steps">${BP_ORDER.filter(q => q !== 'reveal' || b.hid || k === 'reveal').map(q => {
+    const i = BP_ORDER.indexOf(q);
+    return `<i class="${i < at ? 'done' : i === at ? 'on' : ''}" title="${esc(BP_TXT[q].t)}">${q === 'attack' ? 'Attacco' : q === 'pre' ? 'Pre' : q === 'reveal' && !bpEd() ? 'Scopri' : bpNum(q)}</i>`; }).join('')}</div>`;
+  const vs = b.a ? `<div class="bp-vs"><b>${esc(bpCardText(b.a, b.res && b.res.card))}</b><span>attacca</span><b>${b.t ? esc(bpCardText(b.t, b.res && b.res.target)) : 'direttamente'}</b></div>` : '';
+  return `${chips}<div class="bp-t"><small>${esc(bpTitle(k))}</small><b>${esc(x.t)}</b></div>${vs}
+    <p>${esc(bpWhat(k))}</p><p class="bp-can"><b>Si può attivare:</b> ${esc(bpCan(k))}</p>`;
+}
+function bpUI() {
+  const v = view();
+  if (!v) return;
+  let el = v.querySelector('.dbp');
+  const b = D && D.bp;
+  if (!D || D.over || !bpOn() || !b.wait || !b.ready) { if (el) el.remove(); v.classList.remove('bp-open'); return; }
+  if (!el) { el = document.createElement('div'); el.className = 'dbp'; v.appendChild(el); }
+  v.classList.add('bp-open');
+  el.innerHTML = `${bpBody()}${b.none ? '<p class="bp-none">Ora non hai carte da attivare.</p>' : ''}
+    <div class="bp-btns">${b.a ? '<button class="btn" data-do="bp-skip">Salta questo attacco</button>' : ''}<button class="btn primary" data-do="bp-go">Avanti ›</button></div>`;
+}
+
 /* risposte automatiche per me: niente da attivare in catena, ordinamenti, carta/forbice */
 function autoMine(req) {
   switch (req.type) {
@@ -760,7 +917,9 @@ function autoMine(req) {
       if (!req.selects.length) return { type: 8, index: null };
       if (req.forced && req.selects.length === 1) return { type: 8, index: 0 };
       if (req.forced) return null;
+      if (bpOn()) { D.oppEvent = false; return null; }   // Duella Enhanced: nella battaglia si chiede sempre
       const mode = chainMode();
+      if (mode !== 'never' && ignPriority(req)) { D.oppEvent = false; return null; }
       if (mode === 'never') return { type: 8, index: null };
       // Auto: chiede solo se l'avversario ha appena fatto qualcosa (evocazione, attivazione, attacco)
       // o se c'è un effetto innescato da usare; altrimenti si va avanti da soli
@@ -1744,6 +1903,17 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
     <b>${count}</b><small>${label}</small></button>`;
 }
 
+/* stato del campo letto dal motore */
+function readState() {
+  const st = {};
+  for (const p of [0, 1]) {
+    st[p] = {
+      m: q(p, L.MZONE), s: q(p, L.SZONE), hand: q(p, L.HAND), grave: q(p, L.GRAVE), rem: q(p, L.REMOVED), extra: q(p, L.EXTRA),
+      deck: E.core.duelQueryCount(D.h, p, L.DECK)
+    };
+  }
+  return st;
+}
 function render() {
   if (!D || !E) return;
   const v = view();
@@ -1751,13 +1921,7 @@ function render() {
   const acts = actionMap();
   const places = placeSet();
   const targets = targetSet();
-  D.state = {};
-  for (const p of [0, 1]) {
-    D.state[p] = {
-      m: q(p, L.MZONE), s: q(p, L.SZONE), hand: q(p, L.HAND), grave: q(p, L.GRAVE), rem: q(p, L.REMOVED), extra: q(p, L.EXTRA),
-      deck: E.core.duelQueryCount(D.h, p, L.DECK)
-    };
-  }
+  if (!D.stash || !D.state) D.state = readState();   // passo della battaglia in pausa: il motore è già avanti, si mostra lo stato di prima
   const S = D.state;
   const nextPrev = new Map();
   const pileActs = (p, loc, list) => (list || []).flatMap((_, i) => acts.get(keyOf(p, loc, i)) || []);
@@ -1863,6 +2027,7 @@ function render() {
   const lg = v.querySelector('.dlog.live');
   if (lg) lg.scrollTop = lg.scrollHeight;
   D.prev = nextPrev;
+  bpUI();
   holdAttackPose();
   playFx();
   fieldArenaSoon();
@@ -3591,7 +3756,10 @@ function askInner(req) {
     const linksHTML = links.length ? `<div class="dlinks"><small>In catena · tocca per vedere cosa si sta attivando</small>${links.map(l => `
       <button class="dlink${l.mine ? ' mine' : ''}" data-ln="${l.n}"><i>${l.n}</i><img src="${imgS(l.code)}" alt="" onerror="this.classList.add('noimg')">
         <span><b>${esc(nameOf(l.code))}</b><small>${l.mine ? 'Tu' : 'Avversario'} · ${esc(effectHighlight(l.code, l.desc).hint || 'effetto')}</small></span><em>Leggi</em></button>`).join('')}</div>` : '';
-    openSheet(`${linksHTML}<h2>${req.forced ? 'Scegli quale effetto attivare' : 'Vuoi attivare qualcosa in catena?'}</h2>
+    const bpHere = bpOn() && D.bp.cur !== 'battle';
+    const title = req.forced ? 'Scegli quale effetto attivare' : links.length ? 'Vuoi attivare qualcosa in catena?'
+      : bpHere ? 'Vuoi attivare qualcosa in questo passo?' : D.prioAsk ? 'Priorità: vuoi attivare subito un effetto, prima che l\'avversario risponda?' : 'Vuoi attivare qualcosa in catena?';
+    openSheet(`${bpHere ? `<div class="dbp-in">${bpBody()}</div>` : ''}${linksHTML}<h2>${title}</h2>
       <div class="dlist">${req.selects.map((c, i) => `<button class="dchain" data-o="${i}" data-code="${c.code}"><img src="${imgS(c.code)}" alt="" onerror="this.classList.add('noimg')">
         <span><b>${esc(nameOf(c.code))}</b><small>${esc(descText(c.description, c.code))}</small></span></button>`).join('')}</div>
       ${req.forced ? '' : '<div class="row-btns"><button class="btn btn-orange" data-no>No, continua</button></div>'}`, { onClose });
@@ -4042,6 +4210,8 @@ function ensureView() {
       if (b.dataset.do === 'undo') return undo();
       if (b.dataset.do === 'pause') return togglePause();
       if (b.dataset.do === 'rp-one') return watchOne();
+      if (b.dataset.do === 'bp-go') return D.bp && D.bp.go && D.bp.go();
+      if (b.dataset.do === 'bp-skip') { if (D.bp && D.bp.go) { D.bp.skip = true; D.bp.go(); } return; }
       if (b.dataset.do === 'rp-speed') return watchSpeed(+b.dataset.s);
       if (b.dataset.do === 'sound') return toggleSound(b);
       if (b.dataset.do === 'chainmode') {
@@ -4094,7 +4264,8 @@ function closeDuel() {
 async function start(cfg, rep) {
   const v = ensureView();
   setTimeScale(1);
-  v.querySelectorAll('.dreplay').forEach(x => x.remove());
+  v.querySelectorAll('.dreplay, .dbp').forEach(x => x.remove());
+  v.classList.remove('bp-open');
   v.classList.toggle('watching', !!rep);
   fxIdleWatch(v);
   dismissSheet();
@@ -4166,7 +4337,7 @@ function saveReplay() {
     v: 1, id: Date.now().toString(36), at: Date.now(), mine: c.mine.name || 'Tu', opp: c.opp.name || 'Avversario',
     result: !D.over ? 'stop' : D.over.winner === D.me ? 'won' : D.over.winner < 0 ? 'draw' : 'lost',
     turn: D.turn, lp: [D.lp[D.me], D.lp[1 - D.me]],
-    cfg: { rules: c.rules, sandbox: c.sandbox, test: c.test, ai: c.ai, speed: c.speed, arena: c.arena, gfx: c.gfx, fieldArena: c.fieldArena, first: c.first, mine: side(c.mine), opp: side(c.opp) },
+    cfg: { rules: c.rules, rv: c.rv, steps: c.steps, sandbox: c.sandbox, test: c.test, ai: c.ai, speed: c.speed, arena: c.arena, gfx: c.gfx, fieldArena: c.fieldArena, first: c.first, mine: side(c.mine), opp: side(c.opp) },
     setup: { me: D.setup.me, seed: D.setup.seed.map(String), orders: D.setup.orders },
     history: JSON.parse(JSON.stringify(D.history, (k, v) => typeof v === 'bigint' ? v.toString() : v))
   };
@@ -4228,7 +4399,7 @@ export function openReplays() {
 }
 
 /* cfg: { mine: { name, cards: [codici] }, opp: { name, cards }, first: 'me' | 'opp' | 'random' } */
-export function openDuel(cfg) { return start(cfg); }
+export function openDuel(cfg) { return start(Object.assign({ rv: 2 }, cfg)); }
 
 /* prepara il simulatore per giocare senza rete: motore, database, effetti di tutte le carte dei deck
    (e di quelle che i loro effetti richiamano) e immagini; tutto resta nella memoria dell'app */

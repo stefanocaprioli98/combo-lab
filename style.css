@@ -1658,7 +1658,7 @@ html.no-select, html.no-select * { -webkit-user-select: none !important; user-se
 .sb-slot span { position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; border-radius: 50%; background: rgba(0, 0, 0, .75); color: #fff; font-size: 11px; display: grid; place-items: center; }
 .sb-pos { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; font-size: 10px; font-weight: 900; text-align: center; background: rgba(240, 180, 60, .92); color: #241500; letter-spacing: .5px; }
 .sb-pos.fd { background: rgba(110, 90, 200, .92); color: #fff; }
-.sb-slot.field { border-color: #3fbf7f; }
+.sb-slot.fzone { border-color: #3fbf7f; }
 
 /* versioni originali (pre-errata) */
 .ver-box { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--panel2) 60%, transparent); }
@@ -2626,3 +2626,57 @@ html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }
 .gfx-open .go-txt small { color: var(--muted); font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gfx-open .go-arr { font-size: 22px; color: var(--muted); }
 .set-sec { margin: 22px 0 -4px; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 800; font-size: 15px; }
+/* Duella Enhanced: passi della Battle Phase */
+.dbp { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 8px); transform: translateX(-50%); z-index: 21; width: min(560px, calc(100% - 12px));
+  padding: 10px 12px; border-radius: 14px; background: rgba(12, 12, 18, .96); border: 1px solid var(--accent); box-shadow: 0 6px 24px rgba(0, 0, 0, .6); }
+.dbp-in { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--accent); }
+.dbp p, .dbp-in p { margin: 5px 0 0; font-size: 13px; line-height: 1.35; }
+.bp-can { color: var(--muted); }
+.bp-can b { color: var(--text); }
+.dbp .bp-none { color: var(--muted); font-style: italic; }
+.bp-steps { display: flex; gap: 4px; margin-bottom: 8px; }
+.bp-steps i { flex: 1 1 auto; padding: 3px 5px; border-radius: 7px; background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+  font-style: normal; font-size: 11px; font-weight: 700; text-align: center; white-space: nowrap; }
+.bp-steps i.done { color: var(--text); border-color: var(--muted); }
+.bp-steps i.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.bp-t small { display: block; color: var(--accent); font-size: 11px; font-weight: 700; }
+.bp-t b { font-size: 16px; }
+.bp-vs { display: flex; flex-wrap: wrap; gap: 2px 6px; margin-top: 4px; font-size: 12px; }
+.bp-vs span { color: var(--muted); }
+.bp-btns { display: flex; gap: 8px; margin-top: 10px; }
+.bp-btns .btn { flex: 1; }
+.dlog .bpstep { color: var(--accent); font-size: 12px; }
+/* Modalità Sperimentale: il campo intero, si tocca la zona da riempire */
+.sbf-wrap { display: grid; gap: 6px; margin: 8px 0 12px; }
+.sbf-who { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+.sbf-who button { padding: 6px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-size: 13px; font-weight: 700; }
+.sbf-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.sbf-grid.opp { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+button.sb-slot { padding: 0; background: var(--panel); color: var(--text); font: inherit; width: 100%; }
+.sbf i { font-size: 9px; }
+.sbf.pile { border-color: var(--muted); }
+.sbf.pile.full i { position: absolute; left: 0; right: 0; bottom: 0; padding: 2px 0; background: rgba(0, 0, 0, .78); color: #fff; font-size: 8px; font-weight: 700; }
+.sbf.pile em { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-style: normal; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; }
+.sbf .sb-pos { font-size: 9px; padding: 1px 0; }
+.sbf-hand { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 5px 8px; border-radius: 10px; border: 1px dashed var(--line); background: var(--panel2); color: var(--text); font: inherit; text-align: left; overflow: hidden; }
+.sbf-hand b { font-size: 12px; margin-right: 4px; }
+.sbf-hand img { height: 44px; width: 30px; object-fit: cover; border-radius: 3px; flex: 0 1 auto; min-width: 0; }
+.sbf-hand small { color: var(--muted); }
+.sb-enh { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; text-align: left; }
+.sb-enh b { display: block; font-size: 14px; }
+.sb-enh small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.sb-enh em { flex: none; padding: 6px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-style: normal; font-weight: 800; }
+.sb-enh.on { border-color: var(--accent); }
+.sb-enh.on em { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.sb-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding-right: 44px; }
+.sb-head .btn { flex: none; }
+.sb-head h2 { margin: 0; font-size: 18px; }
+.sb-head small { display: block; color: var(--muted); font-size: 12px; font-family: var(--font-body, inherit); }
+.sb-list { grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 10px 8px; }
+.sb-look { padding: 0; border: 0; background: none; width: 100%; height: 100%; }
+.sb-x { position: absolute; top: 0; right: 0; width: 32px; height: 32px; border: 0; border-radius: 0 0 0 10px; background: rgba(200, 50, 50, .94); color: #fff; font-size: 15px; font-weight: 800; }
+.sb-tag { width: 100%; margin-top: 4px; padding: 5px 2px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; font-size: 10px; font-weight: 700; }
+.sb-tag.fd { border-color: #8f7cf0; }
+.sb-tag.ok { border-color: #3fbf7f; }
+.sb-tag.no { border-color: #e05a5a; }
+.sb-empty { margin: 4px 0 0; }

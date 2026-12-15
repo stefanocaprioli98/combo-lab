@@ -13,11 +13,19 @@ const C = {
 const ex = (ed, mod) => `<div class="rg-ex"><div class="rg-ed"><b class="rg-lab">Edison</b>${ed}</div><div class="rg-mod"><b class="rg-lab">Moderno</b>${mod}</div></div>`;
 const same = html => `<div class="rg-same">${html}</div>`;
 
+const src = (...l) => `<p class="muted small">Fonte: ${l.map(([u, n]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(' · ')}</p>`;
+const S_BP = ['https://www.edisonformat.com/battle-phase.html', 'Battle Phase in Edison (edisonformat.com)'];
+const S_IGN = ['https://edisonformat.net/rules/compendium/ignition-priority', 'Priorità Ignizione (edisonformat.net)'];
+const S_OPT = ['https://yugipedia.com/wiki/Hard_once_per_turn', 'Once per turn (Yugipedia)'];
+const S_CORE = ['https://github.com/edo9300/ygopro-core', 'motore di EDOPro'];
+
 const ROWS = [
   ['Periodo', 'Regole e carte di marzo 2010 (TCG), prima degli Xyz', 'Regole di oggi (Master Rule 5, dal 2020)'],
   ['Life Points e mano iniziale', '8000 LP, 5 carte', '8000 LP, 5 carte'],
   ['Chi inizia pesca al 1° turno?', '<b class="y">Sì</b>: ha 6 carte nel primo turno', '<b class="n">No</b>: resta con 5'],
   ['Attacco al 1° turno', 'No', 'No'],
+  ['Effetto Ignizione dopo un\'evocazione', '<b class="y">Priorità</b>: chi evoca può usarlo subito', '<b class="n">No</b>: prima può rispondere l\'avversario'],
+  ['Damage Step', '<b>7</b> tempi', '<b>5</b> tempi'],
   ['Magie Terreno', '<b>Una sola</b> per tutti e due i campi', '<b>Una per giocatore</b>'],
   ['Zone', '5 Mostri, 5 Magie/Trappole, 1 Terreno', 'In più 2 <b>Extra Monster Zone</b> in mezzo; le zone Pendulum sono le Magie/Trappole agli estremi'],
   ['Mostri dall\'Extra Deck', 'Fusion e Synchro in qualsiasi zona Mostri libera', 'Fusion, Synchro e Xyz in qualsiasi Main Monster Zone; Link e Pendulum dall\'Extra Deck solo in Extra Monster Zone o in una zona puntata da un Link'],
@@ -202,14 +210,39 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
     <p class="muted small">Curiosità: dal 2017 al 2020 (Master Rule 4) anche Fusion e Synchro dovevano andare nella Extra Monster Zone. Dal 2020 non più.</p>
   </details>
 
-  <details><summary>5 · Testi vecchi e testi PSCT</summary>
+  <details><summary>5 · Priorità: l'effetto Ignizione dopo un'evocazione</summary>
+    <p>Un effetto <b>Ignizione</b> è un effetto di mostro che usi nella tua Main Phase, senza scritto "Effetto Rapido". In Edison,
+    se evochi un mostro e l'evocazione non fa partire una catena, puoi attivare <b>subito</b> un effetto Ignizione, prima che
+    l'avversario risponda all'evocazione. Nel moderno questa priorità non c'è più.</p>
+    ${ex(`Evochi ${card(9596126, 'Chaos Sorcerer')} e attivi subito il suo effetto. L'avversario può rispondere con ${card(29401950, 'Bottomless Trap Hole')},
+      ma l'effetto è già in catena e risolve lo stesso.`,
+      `Evochi Chaos Sorcerer: l'avversario può attivare subito Bottomless Trap Hole, prima che tu possa usare l'effetto.`)}
+    <p>Se invece l'evocazione fa partire un effetto a trigger (per esempio ${C.sangan} usato come materiale Synchro), non puoi mettere
+    l'effetto Ignizione in quella catena.</p>
+    ${src(S_IGN)}
+  </details>
+
+  <details><summary>6 · Damage Step: 7 tempi in Edison, 5 nel moderno</summary>
+    <p><b>Edison:</b> 1 inizio · 2 si scopre il mostro coperto · 3 prima del calcolo · 4 calcolo dei danni · 5 dopo il calcolo
+    (effetti che scattano con il danno) · 6 effetti FLIP e altri trigger · 7 fine, i mostri distrutti vanno al Cimitero.</p>
+    <p><b>Moderno:</b> 1 inizio · 2 prima del calcolo (si scopre il mostro) · 3 calcolo · 4 dopo il calcolo (anche i FLIP) · 5 fine.</p>
+    ${same(`${card(26593852, 'Ally of Justice Catastor')} attacca ${card(21502796, 'Ryko, Lightsworn Hunter')} coperto. L'effetto di Catastor si attiva solo
+      all'inizio del Damage Step, quando Ryko è ancora coperto: <b>non si attiva</b>. Ryko viene scoperto, si calcolano i danni e
+      Ryko perde la battaglia. Solo dopo si attiva il suo effetto FLIP, che può distruggere Catastor.`)}
+    ${ex(`${card(37742478, 'Honest')} e ${card(85215458, 'Blackwing - Kalut the Moon Shadow')} si attivano durante il calcolo dei danni (4), quando ${card(55713623, 'Shrink')} non si può più usare.`,
+      `Honest e Kalut si attivano prima del calcolo dei danni (1 o 2), come Shrink.`)}
+    <p class="muted small">Per vederlo passo per passo accendi <b>⚔️ Duella Enhanced</b> nella Modalità Sperimentale (scheda Duella).</p>
+    ${src(S_BP, ['https://yugipedia.com/wiki/Card_Rulings:Ally_of_Justice_Catastor', 'Ruling di Catastor (Yugipedia)'])}
+  </details>
+
+  <details><summary>7 · Testi vecchi e testi PSCT</summary>
     <p>Le carte Edison sono state stampate con testi "vecchio stile", spesso ambigui (per esempio "Quando" usato anche per
     effetti che in realtà non perdono il tempismo). Dal 2011 i testi seguono il PSCT: <b>":"</b> separa la condizione,
     <b>";"</b> separa il costo dall'effetto, <b>"Quando…: puoi"</b> e <b>"Se…"</b> hanno significati precisi.
     Le regole sono le stesse: il PSCT le rende solo leggibili. Combo Lab mostra i testi PSCT anche per le carte Edison.</p>
   </details>
 
-  <details><summary>6 · Errata: il testo originale delle carte</summary>
+  <details><summary>8 · Errata: il testo originale delle carte</summary>
     <p>Negli anni Konami ha cambiato il testo di alcune carte (errata). In Edison si gioca di solito il <b>testo originale</b>
     del 2010. In Combo Lab, nel deck, puoi scegliere per ogni carta la versione Attuale o Originale.</p>
     ${ex(`${C.brionac}: <b>nessun limite</b>, puoi usare l'effetto più volte nello stesso turno (scartando ogni volta).<br>
@@ -255,9 +288,10 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
   </details>
 
   <details><summary>Damage Step: cosa si può attivare</summary>
-    <p>Nel Damage Step si possono attivare solo le Trappole Contro, le carte che modificano direttamente ATK/DEF, e gli
-    effetti che negano un'attivazione (più gli effetti che si attivano da soli in quel momento).</p>
-    ${same(`${C.rush} (+700 ATK) si può attivare nel Damage Step, fino al calcolo dei danni. ${C.mst} invece no: se vuoi
+    <p>Nel Damage Step si possono attivare solo le Trappole Contro, le carte che modificano direttamente ATK/DEF (fino a prima del
+    calcolo dei danni), gli effetti <b>di mostro</b> che negano un'attivazione, e gli effetti che si attivano proprio in quel momento
+    (trigger, FLIP, "durante il calcolo dei danni").</p>
+    ${same(`${C.rush} (+700 ATK) si può attivare nel Damage Step, ma solo prima del calcolo dei danni. ${C.mst} invece no: se vuoi
       togliere una carta, fallo prima, nel Battle Step.`)}
   </details>
 
@@ -278,9 +312,11 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
     l'effetto di una copia, le altre copie quel turno non possono. Conta anche se l'effetto viene negato.</p>
     <p><b>"Una volta per turno"</b> (soft once per turn): vale per <b>quella copia</b>. Un'altra copia può usarlo; e se la carta
     lascia il campo e ci ritorna, è considerata una carta nuova e può usarlo di nuovo.</p>
-    <p><b>"Puoi attivare solo 1 X per turno"</b>: limita l'attivazione della carta stessa (per esempio una Magia), per nome.</p>
+    <p><b>"Puoi attivare solo 1 X per turno"</b>: limita l'attivazione della carta stessa (per esempio una Magia), per nome. Se viene
+    negata l'<b>attivazione</b>, non conta come attivata: puoi attivarne un'altra. Se viene negato solo l'<b>effetto</b>, il limite è usato.</p>
     ${same(`${k(M.ash)} dice "puoi usare questo effetto una sola volta per turno": se la tua prima Ash viene negata, quel turno non
       puoi usare la seconda.`)}
+    ${src(S_OPT)}
   </details>
 
   <details><summary>"Quando" e "Se": il tempismo</summary>
@@ -295,21 +331,27 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
 
   <details><summary>Negare l'attivazione o negare l'effetto</summary>
     <p><b>Negare l'attivazione</b> (es. Solemn Judgment): la carta non risolve e di solito viene distrutta. <b>Negare l'effetto</b>
-    (es. Ash Blossom, Dominus): la carta è stata attivata ma non fa niente. In tutti e due i casi il costo è pagato e il limite
-    per turno è usato.</p>
+    (es. Ash Blossom, Dominus): la carta è stata attivata ma non fa niente. In tutti e due i casi il costo resta pagato.</p>
+    <p>Il limite per turno invece dipende dal testo. "Puoi <b>usare</b> questo effetto una volta per turno": è usato in tutti e due i
+    casi. "Puoi <b>attivare</b> solo 1 X per turno": se è stata negata l'attivazione puoi attivarne un'altra, se è stato negato solo
+    l'effetto no.</p>
+    ${src(S_OPT)}
   </details>
 
   <details><summary>Restrizioni: "il turno in cui attivi…"</summary>
     <p>Molte carte moderne hanno frasi come "Non puoi Evocare Specialmente, tranne…, il turno in cui attivi questa carta". Sono
-    condizioni dell'attivazione: valgono <b>anche se la carta viene negata</b>. Quelle scritte dentro l'effetto ("…, poi per il resto
+    condizioni dell'attivazione: valgono <b>anche se l'effetto viene negato</b>. Se invece viene negata l'<b>attivazione</b>, la carta non
+    conta come attivata e la restrizione non vale. Quelle scritte dentro l'effetto ("…, poi per il resto
     del turno non puoi…") invece non valgono se l'effetto viene negato.</p>
-    ${same(`${k(M.prosperity)}: "non puoi pescare carte con effetti il turno in cui attivi questa carta" vale anche se Prosperity viene
-      negata.`)}
+    ${same(`${k(M.prosperity)}: "non puoi pescare carte con effetti il turno in cui attivi questa carta" vale anche se ${k(M.ash)} ne nega
+      l'effetto. Se Solemn Judgment ne nega l'attivazione, no.`)}
+    ${src(S_CORE)}
   </details>
 
   <details><summary>Hand trap ed Effetti Rapidi</summary>
     <p>Le hand trap si attivano dalla mano anche nel turno avversario perché sono <b>Effetti Rapidi</b> ("Quick Effect") e lo dicono
-    nel testo. Un effetto di mostro normale (Ignizione) si usa solo nella tua Main Phase, a catena vuota.</p>
+    nel testo. Un effetto di mostro normale (Ignizione) si usa solo nella tua Main Phase, a catena vuota,
+    e dopo un'evocazione l'avversario può rispondere prima che tu lo attivi.</p>
     <p>Alcune carte non si possono "rispondere": se il testo dice che nessuno può attivare carte o effetti in risposta, niente
     hand trap in quella finestra.</p>
   </details>
@@ -318,10 +360,14 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
   const howto = () => `
   <h3>Come funziona in Combo Lab</h3>
   <p>Le regole le applica il motore di EDOPro. Per un deck <b>Edison</b> si usano le regole del 2010 (Master Rule 1
-  con le impostazioni TCG: si pesca al primo turno, una sola Magia Terreno, Mostri Trappola su due zone, niente Extra
+  con priorità degli effetti Ignizione, pescata al primo turno, una sola Magia Terreno, Mostri Trappola su due zone, niente Extra
   Monster Zone né Pendulum). Per un deck <b>moderno</b>, la Master Rule 5.</p>
-  <p class="muted small">Le singole carte usano gli script di oggi, quindi seguono i ruling attuali di ogni carta: in qualche caso
-  raro sono diversi da come si giocava nel 2010. Se i due deck hanno formati diversi, valgono le regole del tuo deck.</p>
+  <p class="muted small">Le singole carte usano gli script di oggi, quindi seguono i ruling attuali: in qualche caso sono diversi da
+  come si giocava nel 2010. Honest e Kalut in Edison sono corretti per attivarsi durante il calcolo dei danni. Resta una differenza:
+  il motore unisce i tempi 5 e 6 del Damage Step in uno solo, quindi un effetto che scatta con il danno e un FLIP finiscono nella stessa
+  catena, mentre nel 2010 facevano due catene separate. Inoltre nei tempi 4-7 il motore permette più catene di fila, nel 2010 di norma una.</p>
+  <p class="muted small">Questa guida non è un testo ufficiale Konami: le spiegazioni si basano sul motore e su siti della community. In torneo
+  decide il judge. Se i due deck hanno formati diversi, valgono le regole del tuo deck.</p>
 `;
   if (part === 'modern') return `<div class="rguide">
   <p class="muted small" style="margin-top:0">Le regole di oggi (Master Rule 5). Prima le regole tipiche del moderno, poi gli esempi
@@ -334,8 +380,8 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
   ${howto()}
   </div>`;
   return `<div class="rguide">
-  <p class="muted small" style="margin-top:0">Le regole di marzo 2010. Le regole di base (fasi, catene, costi, Damage Step) sono uguali al
-  moderno; cambiano alcune regole del campo e del primo turno. Qui trovi il riepilogo, ogni differenza con un esempio, gli esempi
+  <p class="muted small" style="margin-top:0">Le regole di marzo 2010. Le regole di base (fasi, catene, costi) sono uguali al
+  moderno; cambiano la priorità, i tempi del Damage Step, alcune regole del campo e il primo turno. Qui trovi il riepilogo, ogni differenza con un esempio, gli esempi
   con le carte dei tuoi deck Edison e le regole di base che confondono di più.</p>
   ${breve()}
   ${diffs()}

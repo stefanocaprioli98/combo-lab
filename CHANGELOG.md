@@ -5,6 +5,23 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 15 dicembre 2026
+
+### v132 — Duella Enhanced, nuova Modalità Sperimentale, priorità in Edison
+- **⚔️ Duella Enhanced** (interruttore ON/OFF nella Modalità Sperimentale): la Battle Phase si ferma a ogni passo, dallo Start Step
+  ai tempi del Damage Step (7 in Edison, 5 nel moderno). A ogni passo si vede cosa succede, cosa si può attivare e i due mostri
+  che combattono; se hai carte attivabili si apre la scelta. I passi sono quelli annunciati dal motore, non una simulazione.
+- **Modalità Sperimentale rifatta**: si vede tutto il campo, tuo e dell'avversario, e si tocca la zona da riempire.
+  Nuova zona **Carte bandite** (scoperte o coperte), ricerca di qualsiasi carta in alto e senza limiti di formato,
+  ✕ su ogni carta per toglierla, **Svuota tutto** con possibilità di ripristinare.
+- **Edison, priorità degli effetti Ignizione**: ora attiva. Dopo una tua evocazione puoi usare subito l'effetto Ignizione, prima
+  della risposta dell'avversario. Prima era disattivata per errore.
+- **Edison, Honest e Kalut** si attivano durante il calcolo dei danni, come nel 2010.
+- **Guida Ruling corretta**: priorità, tempi del Damage Step, limiti per turno e restrizioni quando viene negata l'attivazione;
+  aggiunte le fonti.
+- Rivincita e replay di una Modalità Sperimentale ricordano i mostri del Cimitero "non evocati correttamente".
+- I replay salvati prima di questa versione si rivedono con le regole di allora.
+
 ## 14 dicembre 2026
 
 ### v131 — Duella più pulita: grafica nelle Impostazioni, regole nella scheda Ruling

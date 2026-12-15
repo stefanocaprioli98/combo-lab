@@ -923,9 +923,9 @@ function pickTestHands(mine, opp) {
 
 /* ---------- Modalità Sperimentale: Life Points, mano, campo e Cimitero di partenza ---------- */
 const sbId = x => +(x && typeof x === 'object' ? x.id : x);   // Cimitero: id, oppure { id, np } se non evocato correttamente
-const SB_EMPTY = () => ({ lp: 8000, hand: [], mz: [null, null, null, null, null], sz: [null, null, null, null, null], fz: null, gy: [], pool: [] });
+const SB_EMPTY = () => ({ lp: 8000, hand: [], mz: [null, null, null, null, null], sz: [null, null, null, null, null], fz: null, gy: [], rem: [], pool: [] });
 /* quante copie di una carta usa la situazione preparata (mano, campo, Cimitero) */
-const sbUsed = (b, id) => [...b.hand, ...b.gy.map(sbId), ...[...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id)].filter(x => +x === +id).length;
+const sbUsed = (b, id) => [...b.hand, ...b.gy.map(sbId), ...(b.rem || []).map(sbId), ...[...b.mz, ...b.sz, b.fz].filter(Boolean).map(x => x.id)].filter(x => +x === +id).length;
 /* carte prese fuori dal deck: entrano nel duello solo le copie usate */
 const sbExtraCodes = b => (b && b.pool || []).flatMap(c => Array(sbUsed(b, c.id)).fill(+c.id));
 const sbExtraNames = b => Object.fromEntries((b && b.pool || []).map(c => [+c.id, [c.name, c.altName].filter(Boolean)]));
@@ -933,7 +933,7 @@ function pickSandbox(mine, opp) {
   return new Promise(resolve => {
     const pool = d => {
       const out = [];
-      for (const [sec] of [['main'], ['extra']]) for (const e of (d[sec] || [])) if (e.qty > 0) out.push({ card: e.card, qty: e.qty, extra: sec === 'extra' });
+      for (const sec of ['main', 'extra']) for (const e of (d[sec] || [])) if (e.qty > 0) out.push({ card: e.card, qty: e.qty, extra: sec === 'extra' });
       return out;
     };
     const pools = { mine: pool(mine), opp: pool(opp) };
@@ -947,10 +947,13 @@ function pickSandbox(mine, opp) {
     for (const s of ['mine', 'opp']) {
       const ids = new Set(pools[s].map(e => +e.card.id));
       const ok = x => x && ids.has(+x.id) ? x : null;
-      B[s].hand = B[s].hand.filter(id => ids.has(+id)); B[s].gy = B[s].gy.filter(x => ids.has(sbId(x)));
+      B[s].hand = B[s].hand.filter(id => ids.has(+id)); B[s].gy = B[s].gy.filter(x => ids.has(sbId(x))); B[s].rem = B[s].rem.filter(ok);
       B[s].mz = B[s].mz.map(ok); B[s].sz = B[s].sz.map(ok); B[s].fz = ok(B[s].fz);
     }
-    let side = 'mine', sec = 'hand', sel = null, posM = 1, posS = null;   // posizione scelta per le prossime carte (posS null = automatica)
+    let at = null;                               // zona aperta: { side, sec, i }; null = tutto il campo
+    let posM = 1, posS = null, remFd = false;    // posizione per le prossime carte (posS null = automatica)
+    let undoAll = null, q = '';
+    const MAX = { hand: 10, gy: 40, rem: 40 };
     const kind = c => {
       const t = String(c.type || '') + ' ' + String(c.frame || '');
       return /field spell/i.test(t) ? 'field' : /spell/i.test(t) ? 'spell' : /trap/i.test(t) ? 'trap' : 'monster';
@@ -959,172 +962,187 @@ function pickSandbox(mine, opp) {
     const needsProc = c => kind(c) === 'monster' && (/fusion|synchro|xyz|link|ritual|rituale/i.test(String(c.type || '') + ' ' + String(c.frame || ''))
       || /cannot be normal summoned|non può essere evocat[oa] normalmente/i.test(String(c.desc || '')));
     const cardOf = (s, id) => (pools[s].find(e => +e.card.id === +id) || {}).card || { id, name: '?', small: '' };
-    const used = (s, id) => sbUsed(B[s], id);
-    const POS_M = [[1, 'ATK'], [4, 'DEF'], [8, 'COP']], POS_S = [[1, 'SCO'], [0xA, 'COP']];
-    const posLabel = (x, isMon) => ((isMon ? POS_M : POS_S).find(([v]) => v === x.pos) || [0, '?'])[1];
+    const isFd = x => x.pos === 8 || x.pos === 0xA;
     const save = () => {
       settings.sandbox = Object.assign({}, settings.sandbox, { [key]: { mine: B.mine, opp: B.opp } });
       saveJSON(KEY_SETTINGS, settings);
     };
-    openSheet(`<h2>🔬 Modalità Sperimentale</h2>
-      <p class="muted small" style="margin-top:0">Prepara la situazione di partenza per te e per l'avversario: Life Points, carte in mano, carte sul campo e nel Cimitero. Le carte vengono dai due deck. Se non scegli la mano, se ne pescano 5 a caso. Tutto resta salvato per questa coppia di deck.</p>
-      <div class="seg" id="sbSide"><button data-s="mine" class="on">Tu</button><button data-s="opp">Avversario</button></div>
-      <div class="sb-lp"><label>Life Points <input id="sbLp" type="number" inputmode="numeric" min="1" max="999999" step="100"></label>
-        <div class="sb-lpq">${[8000, 4000, 2000, 1000, 500, 100].map(v => `<button data-lp="${v}">${v}</button>`).join('')}</div></div>
-      <div class="seg sb-sec" id="sbSec"><button data-c="hand" class="on">Mano</button><button data-c="mz">Mostri</button><button data-c="sz">Magie/Trap.</button><button data-c="gy">Cimitero</button></div>
-      <div id="sbZones"></div>
-      <div class="seg sb-posq" id="sbPos"></div>
-      <div class="sb-proc" id="sbProc"></div>
-      <p class="muted small" id="sbHint"></p>
-      <div class="th-grid" id="sbGrid"></div>
-      <div class="sb-more">
-        <label class="lbl">➕ Carte fuori dal deck</label>
-        <p class="muted small" style="margin:0 0 6px">Cerca qualsiasi carta per provarla senza metterla nel deck: toccala per aggiungerla dove sei (mano, campo o Cimitero). Vale solo per la Modalità Sperimentale.</p>
-        <label class="searchbox"><span data-icon="search"></span><input id="sbQ" type="search" placeholder="Nome della carta…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></label>
-        <div class="th-grid" id="sbRes"></div>
-      </div>
-      <div class="row-btns"><button class="btn" id="sbClear">🧹 Pulisci</button><button class="btn primary" id="sbGo">Inizia il duello</button></div>`,
-      { tall: true, onClose: () => resolve(null) });
-    const draw = () => {
-      const b = B[side];
-      [...$('#sbSide').children].forEach(x => x.classList.toggle('on', x.dataset.s === side));
-      [...$('#sbSec').children].forEach(x => x.classList.toggle('on', x.dataset.c === sec));
-      $('#sbLp').value = b.lp;
-      const img = id => `<img src="${esc(cardOf(side, id).small || '')}" alt="">`;
-      let z = '', hint = '';
-      if (sec === 'hand' || sec === 'gy') {
-        const list = b[sec], max = sec === 'hand' ? 10 : 20;
-        z = `<div class="sb-list">${list.map((x, i) => `<button class="th-slot full" data-rm="${i}">${img(sbId(x))}<span>✕</span>${x && x.np ? '<b class="sb-np">non evocato</b>' : ''}</button>`).join('') || `<p class="muted small">${sec === 'hand' ? 'Mano: nessuna carta scelta (5 a caso)' : 'Cimitero vuoto'}</p>`}</div>`;
-        hint = sec === 'hand' ? `Mano: ${list.length}/${max}. Tocca una carta qui sotto per aggiungerla.` : `Cimitero: ${list.length}/${max}.`;
-      } else {
-        const slots = sec === 'mz' ? b.mz : b.sz, isMon = sec === 'mz';
-        const slot = (x, i) => x
-          ? `<div class="sb-slot full${sel === i ? ' sel' : ''}" data-z="${i}">${img(x.id)}${x.np ? '<b class="sb-np">non evocato</b>' : ''}<b class="sb-pos${x.pos === 8 || x.pos === 0xA ? ' fd' : ''}">${posLabel(x, isMon)}</b><span data-zx="${i}">✕</span></div>`
-          : `<div class="sb-slot${sel === i ? ' sel' : ''}" data-z="${i}"><i>${isMon ? 'Mostro' : 'M/T'} ${typeof i === 'number' ? i + 1 : ''}</i></div>`;
-        z = `<div class="sb-zones">${slots.map(slot).join('')}${isMon ? '' : `<div class="sb-fz">${b.fz
-          ? `<div class="sb-slot full field${sel === 'fz' ? ' sel' : ''}" data-z="fz">${img(b.fz.id)}<b class="sb-pos">TERRENO</b><span data-zx="fz">✕</span></div>`
-          : `<div class="sb-slot field${sel === 'fz' ? ' sel' : ''}" data-z="fz"><i>Magia Terreno</i></div>`}</div>`}</div>`;
-        hint = isMon ? 'Scegli la posizione (Attacco, Difesa o Coperto), poi tocca un mostro qui sotto (anche dell\'Extra Deck). Per cambiarla dopo: tocca il mostro sul campo e poi la posizione.'
-          : 'Scegli scoperta o coperta, poi tocca una Magia o Trappola; la zona Terreno accetta le Magie Terreno. Per cambiarla dopo: tocca la carta e poi la posizione.';
-      }
-      $('#sbZones').innerHTML = z;
-      // posizione: della carta selezionata sul campo, altrimenti quella per le prossime carte
-      const pz = $('#sbPos');
-      if (sec === 'mz' || (sec === 'sz' && sel !== 'fz')) {
-        const slots = sec === 'mz' ? b.mz : b.sz, x = typeof sel === 'number' ? slots[sel] : null;
-        const cur = x ? x.pos : sec === 'mz' ? posM : posS;
-        const opts = sec === 'mz' ? [[1, 'Attacco'], [4, 'Difesa'], [8, 'Coperto']] : [[null, 'Automatica'], [1, 'Scoperta'], [0xA, 'Coperta']];
-        pz.innerHTML = (x ? '' : '<b>Prossima carta:</b>') + opts.filter(([v]) => !(x && v === null)).map(([v, l]) => `<button data-pos="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('');
-        pz.hidden = false;
-      } else pz.hidden = true;
-      // evocato correttamente? (si può rianimare, contano gli effetti "se è stato Synchro Evocato"...)
-      const pr = $('#sbProc');
-      const elig = sec === 'mz' ? b.mz.map((x, i) => x && needsProc(cardOf(side, x.id)) ? { i, id: x.id, np: !!x.np } : null).filter(Boolean)
-        : sec === 'gy' ? b.gy.map((x, i) => needsProc(cardOf(side, sbId(x))) ? { i, id: sbId(x), np: !!(x && x.np) } : null).filter(Boolean) : [];
-      pr.innerHTML = elig.length ? `<b>Evocati correttamente?</b><small>Un mostro Extra Deck, Rituale o "non può essere Evocato Normalmente" che non è stato evocato correttamente non si può rianimare.</small>
-        ${elig.map(e => `<button data-proc="${e.i}" class="${e.np ? 'no' : 'ok'}"><img src="${esc(cardOf(side, e.id).small || '')}" alt=""><span>${esc(cardOf(side, e.id).name)}</span><em>${e.np ? '✗ No' : '✓ Sì'}</em></button>`).join('')}` : '';
-      pr.hidden = !elig.length;
-      $('#sbHint').textContent = hint;
-      // carte disponibili per la sezione
-      const fits = e => {
-        const k = kind(e.card);
-        if (sec === 'hand') return !e.extra;
-        if (sec === 'gy') return true;
-        if (sec === 'mz') return k === 'monster';
-        return sel === 'fz' ? k === 'field' : (k === 'spell' || k === 'trap' || k === 'field');
+    const changed = () => { undoAll = null; save(); draw(); };
+    const isList = sec => sec === 'hand' || sec === 'gy' || sec === 'rem';
+    const single = () => at.sec === 'fz' ? B[at.side].fz : B[at.side][at.sec][at.i];
+    const setSingle = x => { if (at.sec === 'fz') B[at.side].fz = x; else B[at.side][at.sec][at.i] = x; };
+    const img = (s, id) => `<img src="${esc(cardOf(s, id).small || '')}" alt="${esc(cardOf(s, id).name)}">`;
+
+    openSheet('<div id="sbRoot"></div>', { tall: true, onClose: () => resolve(null) });
+    const root = $('#sbRoot');
+    const toTop = () => { const b = root.closest('.sheet-body') || root.parentElement; if (b) b.scrollTop = 0; };
+
+    /* ---- vista 1: tutto il campo ---- */
+    const fieldHTML = () => {
+      const on = !!(settings.duel && settings.duel.enh);
+      const zone = (s, sec, i, label) => {
+        const x = sec === 'fz' ? B[s].fz : B[s][sec][i];
+        const pos = x ? (sec === 'mz' ? { 1: 'ATK', 4: 'DEF', 8: 'COP' }[x.pos] : sec === 'sz' && isFd(x) ? 'COP' : '') : '';
+        return `<button class="sb-slot sbf${x ? ' full' : ''}${sec === 'fz' ? ' fzone' : ''}" data-at="${s}|${sec}|${i}" aria-label="${label}">${x ? img(s, x.id) : `<i>${label}</i>`}${pos ? `<b class="sb-pos${isFd(x) ? ' fd' : ''}">${pos}</b>` : ''}</button>`;
       };
-      $('#sbGrid').innerHTML = pools[side].filter(fits).map(e => {
-        const left = e.qty - used(side, e.card.id);
-        return `<button class="th-card${left ? '' : ' none'}" data-id="${e.card.id}"${left ? '' : ' disabled'}>
-          <img src="${esc(e.card.small)}" alt="" loading="lazy"><em>${left}/${e.qty}</em>${e.ext ? '<i class="sb-ext">fuori deck</i>' : ''}<span>${esc(e.card.name)}</span></button>`;
-      }).join('') || '<p class="muted small">Nessuna carta adatta in questo deck.</p>';
+      const pile = (s, sec, label) => {
+        const l = B[s][sec], top = l[l.length - 1];
+        return `<button class="sb-slot sbf pile${l.length ? ' full' : ''}" data-at="${s}|${sec}|0" aria-label="${label}">${l.length ? img(s, sbId(top)) : ''}<i>${label}</i>${l.length ? `<em>${l.length}</em>` : ''}</button>`;
+      };
+      const row = (s, rev) => {
+        const monsters = [zone(s, 'fz', 0, 'Terreno'), ...[0, 1, 2, 3, 4].map(i => zone(s, 'mz', i, 'Mostro')), pile(s, 'gy', 'Cimitero')];
+        const spells = ['<span></span>', ...[0, 1, 2, 3, 4].map(i => zone(s, 'sz', i, 'M/T')), pile(s, 'rem', 'Bandite')];
+        return rev ? [...spells.reverse(), ...monsters.reverse()].join('') : [...monsters, ...spells].join('');
+      };
+      const hand = s => `<button class="sbf-hand" data-at="${s}|hand|0"><b>Mano</b>${B[s].hand.length ? B[s].hand.map(id => img(s, id)).join('') : '<small>5 carte a caso · tocca per sceglierle</small>'}</button>`;
+      const who = (s, t) => `<div class="sbf-who"><b>${t}</b><button data-at="${s}|lp|0">LP ${B[s].lp} ✎</button></div>`;
+      return `<h2>🔬 Modalità Sperimentale</h2>
+        <p class="muted small" style="margin-top:0">Tocca una zona per aggiungere, cambiare o togliere carte.</p>
+        <div class="sbf-wrap">
+          ${who('opp', 'Avversario')}${hand('opp')}
+          <div class="sbf-grid opp">${row('opp', true)}</div>
+          <div class="sbf-grid">${row('mine', false)}</div>
+          ${hand('mine')}${who('mine', 'Tu')}
+        </div>
+        <button class="sb-enh${on ? ' on' : ''}" id="sbEnh" role="switch" aria-checked="${on}"><span><b>⚔️ Duella Enhanced</b><small>La battaglia si ferma a ogni passo, compresi i tempi del Damage Step, e ti mostra cosa si può attivare.</small></span><em>${on ? 'ON' : 'OFF'}</em></button>
+        <div class="row-btns"><button class="btn" id="sbClear">${undoAll ? '↶ Ripristina' : '🧹 Svuota tutto'}</button><button class="btn primary" id="sbGo">Inizia il duello</button></div>`;
     };
+
+    /* ---- vista 2: una zona ---- */
+    const SEC = { hand: 'Mano', gy: 'Cimitero', rem: 'Carte bandite', mz: 'Zona Mostri', sz: 'Zona Magie/Trappole', fz: 'Magia Terreno', lp: 'Life Points' };
+    const fits = c => {
+      const k = kind(c), sec = at.sec;
+      return sec === 'hand' ? !isExtraCard(c) : sec === 'mz' ? k === 'monster' : sec === 'sz' ? k === 'spell' || k === 'trap' : sec === 'fz' ? k === 'field' : true;
+    };
+    const chosenHTML = () => {
+      const { side: s, sec } = at, b = B[s];
+      const item = (x, i) => {
+        const c = cardOf(s, sbId(x)), o = x && typeof x === 'object' ? x : {};
+        const proc = sec !== 'hand' && sec !== 'sz' && sec !== 'fz' && needsProc(c) && !(sec === 'rem' && isFd(o));
+        return `<div class="sb-item"><div class="sb-slot full">
+          <button class="sb-look" data-look="${c.id}" aria-label="Leggi ${esc(c.name)}">${img(s, c.id)}</button>
+          <button class="sb-x" data-rm="${i}" aria-label="Togli ${esc(c.name)}">✕</button></div>
+          ${sec === 'rem' ? `<button class="sb-tag${isFd(o) ? ' fd' : ''}" data-fd="${i}">${isFd(o) ? 'Coperta' : 'Scoperta'}</button>` : ''}
+          ${proc ? `<button class="sb-tag ${o.np ? 'no' : 'ok'}" data-proc="${i}">${o.np ? '✗ Non evocato' : '✓ Evocato'}</button>` : ''}</div>`;
+      };
+      const list = isList(sec) ? b[sec] : [single()].filter(Boolean);
+      const anyProc = sec !== 'hand' && list.some(x => needsProc(cardOf(s, sbId(x))));
+      return `${list.length ? `<div class="sb-list">${list.map(item).join('')}</div>` : `<p class="muted small">${sec === 'hand' ? 'Nessuna carta scelta: se ne pescano 5 a caso.' : 'Vuota.'}</p>`}
+        ${anyProc ? '<p class="muted small">Evocato o no: un mostro Extra Deck, Rituale o "non può essere Evocato Normalmente" si può rianimare solo se era stato evocato correttamente. Tocca l\'etichetta per cambiare.</p>' : ''}`;
+    };
+    const posHTML = () => {
+      const { sec } = at, x = isList(sec) ? null : single();
+      const opts = sec === 'mz' ? [[1, 'Attacco'], [4, 'Difesa'], [8, 'Coperto']] : sec === 'sz' ? (x ? [] : [[null, 'Automatica']]).concat([[1, 'Scoperta'], [0xA, 'Coperta']])
+        : sec === 'rem' ? [[1, 'Scoperta'], [8, 'Coperta']] : null;
+      if (!opts) return '';
+      const cur = x ? x.pos : sec === 'mz' ? posM : sec === 'sz' ? posS : remFd ? 8 : 1;
+      return `<div class="seg sb-posq" id="sbPos"><b>${x ? 'Posizione:' : 'Prossima carta:'}</b>${opts.map(([v, l]) => `<button data-pos="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    };
+    const gridHTML = () => {
+      const s = at.side;
+      return pools[s].filter(e => fits(e.card)).map(e => {
+        const left = e.qty - sbUsed(B[s], e.card.id);
+        return `<button class="th-card${left > 0 ? '' : ' none'}" data-id="${e.card.id}"${left > 0 ? '' : ' disabled'}>
+          <img src="${esc(e.card.small)}" alt="" loading="lazy"><em>${Math.max(0, left)}/${e.qty}</em>${e.ext ? '<i class="sb-ext">fuori deck</i>' : ''}<span>${esc(e.card.name)}</span></button>`;
+      }).join('') || '<p class="muted small">Nessuna carta adatta nel deck: cercala qui sopra.</p>';
+    };
+    const editHTML = () => {
+      const { side: s, sec, i } = at, b = B[s];
+      const title = `${SEC[sec]}${sec === 'mz' || sec === 'sz' ? ' ' + (i + 1) : ''}`;
+      const head = `<div class="sb-head"><button class="btn" data-back>‹ Campo</button><h2>${title}<small>${s === 'mine' ? 'Tu' : 'Avversario'}${isList(sec) ? ` · ${b[sec].length}/${MAX[sec]}` : ''}</small></h2></div>`;
+      if (sec === 'lp') return `${head}<div class="sb-lp"><label>Life Points <input id="sbLp" type="number" inputmode="numeric" min="1" max="999999" step="100" value="${b.lp}"></label>
+        <div class="sb-lpq">${[8000, 4000, 2000, 1000, 500, 100].map(v => `<button data-lp="${v}">${v}</button>`).join('')}</div></div>`;
+      return `${head}<div id="sbChosen">${chosenHTML()}</div>${isList(sec) && b[sec].length > 1 ? '<button class="btn sb-empty" data-empty>🧹 Svuota questa zona</button>' : ''}${posHTML()}
+        <label class="lbl">Cerca qualsiasi carta, anche fuori dal deck</label>
+        <label class="searchbox"><span data-icon="search"></span><input id="sbQ" type="search" placeholder="Nome della carta…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" value="${esc(q)}"></label>
+        <div class="th-grid" id="sbRes"></div>
+        <label class="lbl">Dal deck: ${esc((s === 'mine' ? mine : opp).name)}</label>
+        <div class="th-grid" id="sbGrid">${gridHTML()}</div>`;
+    };
+
+    const draw = () => {
+      const keep = at && $('#sbRes') ? $('#sbRes') : null;   // i risultati della ricerca restano mentre aggiungi carte
+      root.innerHTML = at ? editHTML() : fieldHTML();
+      root.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dataset.icon); });
+      if (keep && $('#sbRes')) $('#sbRes').replaceWith(keep);
+    };
+    const open = (side, sec, i) => { at = { side, sec, i }; q = ''; qTok++; root.innerHTML = ''; draw(); toTop(); };
+    const back = () => { at = null; qTok++; draw(); toTop(); };
     const place = id => {
-      const b = B[side], c = cardOf(side, id), k = kind(c);
-      if (sec === 'hand') { if (b.hand.length < 10) b.hand.push(+id); else toast('Al massimo 10 carte in mano'); return; }
-      if (sec === 'gy') { if (b.gy.length < 20) b.gy.push(+id); return; }   // di base: evocato correttamente (si cambia sotto)
-      if (sec === 'mz') {
-        const i = typeof sel === 'number' ? sel : b.mz.findIndex(x => !x);
-        if (i < 0) return toast('Zone dei mostri piene');
-        b.mz[i] = { id: +id, pos: posM }; sel = null; return;
+      const { side: s, sec } = at, b = B[s], c = cardOf(s, id);
+      if (isList(sec)) {
+        if (b[sec].length >= MAX[sec]) return toast(`Al massimo ${MAX[sec]} carte`);
+        b[sec].push(sec === 'rem' ? { id: +id, pos: remFd ? 8 : 1 } : +id);
+        return changed();
       }
-      if (k === 'field') { b.fz = { id: +id, pos: 1 }; sel = null; return; }   // le Magie Terreno vanno nella loro zona
-      const i = typeof sel === 'number' ? sel : b.sz.findIndex(x => !x);
-      if (i < 0) return toast('Zone Magie/Trappole piene');
       const cont = /continuous|equip/i.test(String(c.type || ''));
-      b.sz[i] = { id: +id, pos: posS !== null ? posS : k === 'trap' || !cont ? 0xA : 1 }; sel = null;
+      setSingle({ id: +id, pos: sec === 'mz' ? posM : sec === 'fz' ? 1 : posS !== null ? posS : kind(c) === 'trap' || !cont ? 0xA : 1 });
+      at = null; qTok++; changed(); toTop();   // zona singola: si torna a vedere il campo
     };
-    $('#sbSide').onclick = e => { const b = e.target.closest('button'); if (b) { side = b.dataset.s; sel = null; draw(); } };
-    $('#sbSec').onclick = e => { const b = e.target.closest('button'); if (b) { sec = b.dataset.c; sel = null; draw(); } };
-    $('#sbLp').onchange = () => { const v = Math.round(+$('#sbLp').value); B[side].lp = v > 0 ? Math.min(999999, v) : 8000; save(); draw(); };
-    document.querySelector('#sheet .sb-lpq').onclick = e => { const b = e.target.closest('[data-lp]'); if (b) { B[side].lp = +b.dataset.lp; save(); draw(); } };
-    $('#sbZones').onclick = e => {
-      const b = B[side];
-      const rm = e.target.closest('[data-rm]');
-      if (rm) { b[sec].splice(+rm.dataset.rm, 1); save(); return draw(); }
-      const zx = e.target.closest('[data-zx]');
-      if (zx) { const k = zx.dataset.zx; if (k === 'fz') b.fz = null; else (sec === 'mz' ? b.mz : b.sz)[+k] = null; sel = null; save(); return draw(); }
-      const zEl = e.target.closest('[data-z]');
-      if (!zEl) return;
-      const k = zEl.dataset.z, i = k === 'fz' ? 'fz' : +k;
-      const x = i === 'fz' ? b.fz : (sec === 'mz' ? b.mz : b.sz)[i];
-      sel = sel === i ? null : i;   // una carta già messa: selezionata, poi si sceglie la posizione
-      draw();
-    };
-    $('#sbProc').onclick = e => {
-      const bt = e.target.closest('[data-proc]');
-      if (!bt) return;
-      const b = B[side], i = +bt.dataset.proc;
-      if (sec === 'mz') { const x = b.mz[i]; if (x) { if (x.np) delete x.np; else x.np = true; } }
-      else { const x = b.gy[i]; b.gy[i] = x && typeof x === 'object' ? sbId(x) : { id: sbId(x), np: true }; }
-      save(); draw();
-    };
-    $('#sbPos').onclick = e => {
-      const bt = e.target.closest('[data-pos]');
-      if (!bt) return;
-      const v = bt.dataset.pos === 'null' ? null : +bt.dataset.pos;
-      const slots = sec === 'mz' ? B[side].mz : B[side].sz, x = typeof sel === 'number' ? slots[sel] : null;
-      if (x) { if (v !== null) x.pos = v; sel = null; save(); }
-      else if (sec === 'mz') posM = v; else posS = v;
-      draw();
-    };
-    $('#sbGrid').onclick = e => {
-      const b = e.target.closest('.th-card');
-      if (!b || b.disabled) return;
-      place(b.dataset.id); save(); draw();
-    };
-    // ricerca di carte fuori dal deck
+
+    // ricerca tra tutte le carte
     let qTimer = null, qTok = 0;
-    const fmtSide = () => fmtOf(side === 'mine' ? mine : opp);
     const runQ = async () => {
-      const q = $('#sbQ').value.trim(), tok = ++qTok, res = $('#sbRes');
-      if (q.length < 2) { res.innerHTML = ''; return; }
+      const tok = ++qTok, res = $('#sbRes');
+      if (!res || !at) return;
+      const text = q.trim();
+      if (text.length < 2) { res.innerHTML = ''; return; }
       res.innerHTML = '<p class="muted small">Cerco…</p>';
       try {
-        const list = (await searchCards(q, fmtSide())).filter(c => c.game !== 'mtg').slice(0, 30);
-        if (tok !== qTok) return;
+        const all = (await searchCards(text, 'modern')).filter(c => c.game !== 'mtg');
+        if (tok !== qTok || !at) return;
+        const list = all.filter(fits).slice(0, 30);
         res.innerHTML = list.map(c => `<button class="th-card" data-qid="${c.id}"><img src="${esc(c.small)}" alt="" loading="lazy"><span>${esc(c.name)}</span></button>`).join('')
-          || '<p class="muted small">Nessuna carta trovata.</p>';
+          || `<p class="muted small">${all.length ? 'Le carte trovate non vanno in questa zona.' : 'Nessuna carta trovata.'}</p>`;
         res._list = list;
       } catch { if (tok === qTok) res.innerHTML = '<p class="muted small">Serve la connessione per cercare.</p>'; }
     };
-    $('#sbQ').oninput = () => { clearTimeout(qTimer); qTimer = setTimeout(runQ, 350); };
-    $('#sbRes').onclick = e => {
-      const bt = e.target.closest('[data-qid]');
-      if (!bt) return;
-      const c = ($('#sbRes')._list || []).find(x => +x.id === +bt.dataset.qid);
-      if (!c) return;
-      const sc = slimCard(c);
-      if (!B[side].pool.some(x => +x.id === +sc.id)) B[side].pool.push(sc);
-      addPool(side, sc);
-      const k = kind(sc);
-      if (sec === 'hand' && isExtraCard(sc)) toast('Le carte dell\'Extra Deck non vanno in mano: aggiunta all\'elenco');
-      else if ((sec === 'mz' && k !== 'monster') || (sec === 'sz' && k === 'monster')) toast('Aggiunta all\'elenco: scegli la sezione giusta per piazzarla');
-      else place(sc.id);
-      save(); draw();
+    root.oninput = e => { if (e.target.id === 'sbQ') { q = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(runQ, 350); } };
+    const setLp = v => { B[at.side].lp = v > 0 ? Math.min(999999, Math.round(v)) : 8000; };
+    root.onchange = e => { if (e.target.id === 'sbLp' && at) { setLp(+e.target.value); changed(); } };
+    root.onclick = e => {
+      const hit = sel => e.target.closest(sel);
+      let x;
+      if ((x = hit('[data-at]'))) { const [s, sec, i] = x.dataset.at.split('|'); return open(s, sec, +i); }
+      if (hit('[data-back]')) return back();
+      if (hit('#sbGo')) { save(); dismissSheet(); return resolve({ mine: B.mine, opp: B.opp }); }
+      if (hit('#sbEnh')) { settings.duel = Object.assign({}, settings.duel, { enh: !(settings.duel && settings.duel.enh) }); saveJSON(KEY_SETTINGS, settings); return draw(); }
+      if (hit('#sbClear')) {
+        if (undoAll) { const u = undoAll; B.mine = u.mine; B.opp = u.opp; changed(); return toast('Situazione ripristinata'); }
+        const old = { mine: B.mine, opp: B.opp };
+        for (const s of ['mine', 'opp']) B[s] = Object.assign(SB_EMPTY(), { pool: B[s].pool });
+        save(); undoAll = old; draw();
+        return toast('Tutto svuotato');
+      }
+      if (!at) return;
+      const { side: s, sec } = at, b = B[s];
+      if ((x = hit('[data-lp]'))) { setLp(+x.dataset.lp); return changed(); }
+      if (hit('[data-empty]')) { b[sec] = []; return changed(); }
+      if ((x = hit('[data-rm]'))) { if (isList(sec)) b[sec].splice(+x.dataset.rm, 1); else setSingle(null); return changed(); }
+      if ((x = hit('[data-look]'))) return openCardPeek(cardOf(s, +x.dataset.look));
+      if ((x = hit('[data-fd]'))) { const r = b.rem[+x.dataset.fd]; r.pos = isFd(r) ? 1 : 8; return changed(); }
+      if ((x = hit('[data-proc]'))) {
+        const i = +x.dataset.proc;
+        if (sec === 'gy') { const g = b.gy[i]; b.gy[i] = g && g.np ? sbId(g) : { id: sbId(g), np: true }; }
+        else { const r = sec === 'rem' ? b.rem[i] : single(); if (r.np) delete r.np; else r.np = true; }
+        return changed();
+      }
+      if ((x = hit('[data-pos]'))) {
+        const v = x.dataset.pos === 'null' ? null : +x.dataset.pos, c = isList(sec) ? null : single();
+        if (c) { c.pos = v; return changed(); }
+        if (sec === 'mz') posM = v; else if (sec === 'sz') posS = v; else remFd = v === 8;
+        return draw();
+      }
+      if ((x = hit('[data-qid]'))) {
+        const c = ($('#sbRes')._list || []).find(y => +y.id === +x.dataset.qid);
+        if (!c) return;
+        const inDeck = pools[s].find(y => +y.card.id === +c.id);
+        if (inDeck && inDeck.qty - sbUsed(b, c.id) <= 0) return toast('Hai già usato tutte le copie disponibili');
+        if (!inDeck) { const sc = slimCard(c); b.pool.push(sc); addPool(s, sc); }
+        return place(c.id);
+      }
+      if ((x = hit('#sbGrid .th-card')) && !x.disabled) return place(x.dataset.id);
     };
-    $('#sbClear').onclick = () => { B[side] = Object.assign(SB_EMPTY(), { lp: B[side].lp, pool: B[side].pool }); sel = null; save(); draw(); toast(side === 'mine' ? 'Il tuo lato è vuoto' : "Il lato dell'avversario è vuoto"); };
-    $('#sbGo').onclick = () => { save(); dismissSheet(); resolve({ mine: B.mine, opp: B.opp }); };
     draw();
   });
 }
@@ -1315,7 +1333,7 @@ function renderDuelSetup() {
   const MODE_INFO = {
     normal: 'Duello normale: mani pescate a caso, 8000 Life Points.',
     test: "Scegli le 5 carte della tua mano iniziale e di quella dell'avversario.",
-    sandbox: "Prepari tutto: Life Points di partenza, carte in mano (fino a 10), mostri, Magie/Trappole e Magia Terreno già sul campo, carte nel Cimitero, per te e per l'avversario."
+    sandbox: "Prepari tutto: Life Points di partenza, carte in mano (fino a 10), mostri, Magie/Trappole e Magia Terreno già sul campo, carte nel Cimitero e bandite, per te e per l'avversario. Da lì puoi accendere anche la Duella Enhanced."
   };
   const showModeInfo = () => { const b = $('#duelMode .on'); $('#duelModeInfo').textContent = MODE_INFO[b ? b.dataset.md : 'normal'] || ''; };
   showModeInfo();
@@ -1434,7 +1452,7 @@ function renderDuelSetup() {
     const arenaSel = gs.arena && (ARENAS[gs.arena] || gs.arena === 'random') ? gs.arena : 'classic';
     const arena = arenaSel === 'random' ? Object.keys(ARENAS).filter(k => k !== 'classic')[Math.floor(Math.random() * (Object.keys(ARENAS).length - 1))] : arenaSel;
     const fieldBg = gs.fieldBg || 'fixed', gfx = gs.gfx || 'high', view3d = gs.view || '3d';
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx, view: view3d };
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx, view: view3d, enh: !!gs.enh };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
@@ -1456,7 +1474,7 @@ function renderDuelSetup() {
     btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine).concat(sbExtraCodes(boards.mine)), names: { ...duelDeckNames(mine), ...sbExtraNames(boards.mine) }, hand: hands.mine, board: boards.mine, versions: deckVersions(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp).concat(sbExtraCodes(boards.opp)), names: { ...duelDeckNames(opp), ...sbExtraNames(boards.opp) }, hand: hands.opp, board: boards.opp, versions: deckVersions(opp) }, first: firstSel, ai, speed, arena, gfx, view3d: view3d !== 'flat', fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ steps: sandbox && !!settings.duel.enh, test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine).concat(sbExtraCodes(boards.mine)), names: { ...duelDeckNames(mine), ...sbExtraNames(boards.mine) }, hand: hands.mine, board: boards.mine, versions: deckVersions(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp).concat(sbExtraCodes(boards.opp)), names: { ...duelDeckNames(opp), ...sbExtraNames(boards.opp) }, hand: hands.opp, board: boards.opp, versions: deckVersions(opp) }, first: firstSel, ai, speed, arena, gfx, view3d: view3d !== 'flat', fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');
