@@ -2310,6 +2310,8 @@ mark.eff-now { background: rgba(255, 150, 40, .22); color: #ffb44a; border-radiu
 .dlink span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .dlink span b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dlink span small { font-size: 11px; color: #ffb44a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* bersaglio dell'anello: su più righe se serve, per non tagliare il nome */
+.dlink span small.dl-tg { color: #ff8a96; font-weight: 700; white-space: normal; }
 .dlink em { flex: none; font-style: normal; font-size: 11px; font-weight: 700; color: #ffb44a; border: 1px solid rgba(255, 150, 40, .5); border-radius: 8px; padding: 3px 8px; }
 /* carta ingrandita o finestra grande aperta: numeri della catena e mirini non finiscono sopra */
 html.duel-idle .dchain-n, html.duel-idle .dtarget { visibility: hidden; }

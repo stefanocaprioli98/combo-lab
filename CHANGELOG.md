@@ -7,8 +7,9 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
-### v141 — Duella: segni sul campo sotto le finestre di scelta
+### v141 — Duella: bersaglio nella catena, segni sotto le finestre di scelta
 - Il mirino "BERSAGLIO", la freccia e il mirino dell'attacco e i numeri della catena non coprono più la finestra "Vuoi attivare qualcosa…": restano sul campo, sotto la finestra. Con "Guarda il campo" si vedono di nuovo in primo piano.
+- Nella riga della catena c'è anche il bersaglio dell'effetto (per esempio "→ Bersaglio: carta coperta tua"), così si sa cosa viene preso di mira anche quando la carta è nascosta dalla finestra. Le carte coperte o in mano dell'avversario restano nascoste.
 
 ### v140 — Nuovo nome: Duelist Lab
 - L'app si chiama **Duelist Lab**: titolo nella home, scheda del browser, nome dell'app installata, scheda Ruling e file .ydk esportati. Ora fa molto più delle combo (deck, ruling, duelli), quindi il nome è più ampio.

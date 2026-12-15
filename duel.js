@@ -994,6 +994,9 @@ function onMsg(m) {
         D.fx.push({ kind: 'target', key: loc === L.MZONE || loc === L.SZONE ? keyOf(c.controller, loc, c.sequence) : null,
           rect: cardRect(el), mine: by === D.me, hold: D.chainBy !== null && D.chainBy !== undefined, link: D.chainMax || 0, code: c.code });
       }
+      // il bersaglio si scrive anche nell'anello della catena, così si legge nella finestra "Vuoi attivare…"
+      const link = D.chainBy !== null && D.chainBy !== undefined && D.chainLinks[D.chainMax];
+      if (link) for (const c of m.cards || []) { const t = targetLabel(c); if (t && !(link.targets || (link.targets = [])).includes(t)) link.targets.push(t); }
       break;
     }
     case 113: if (!D.cfg.steps) D.fx.push({ kind: 'strike' }); break;          // DAMAGE_STEP_START: l'attacco va a segno
@@ -3722,6 +3725,21 @@ function showChainCard(fx) {
 
 
 /* trova la carta di una chiave "giocatore|luogo|sequenza" nello stato corrente */
+/* nome del bersaglio per la riga della catena: "Ryko, Lightsworn Hunter (tuo)"; le carte coperte o in mano
+   dell'avversario restano nascoste ("carta coperta dell'avversario") */
+function targetLabel(c) {
+  const loc = c.location & 0x3ff;
+  const cell = cardAt(keyOf(c.controller, loc, c.sequence));
+  const card = cell && cell.c;
+  const mine = c.controller === D.me;
+  const whose = mine ? 'tua' : "dell'avversario";
+  const facedown = (loc === L.MZONE || loc === L.SZONE) && card && (card.position & 0xA);
+  const where = { [L.MZONE]: '', [L.SZONE]: '', [L.HAND]: ' in mano', [L.GRAVE]: ' nel Cimitero', [L.REMOVED]: ' bandita', [L.EXTRA]: " nell'Extra Deck", [L.DECK]: ' nel Deck' }[loc] ?? '';
+  const code = card && card.code;
+  if (!code || (!mine && (facedown || loc === L.HAND || loc === L.DECK))) return `carta ${facedown ? 'coperta ' : ''}${whose}${where}`;
+  return `${nameOf(code)} (${whose}${facedown ? ', coperta' : ''}${where})`;
+}
+
 function cardAt(k) {
   const [p, loc, seq] = k.split('|').map(Number);
   const S = D.state[p];
@@ -4043,7 +4061,7 @@ function askInner(req) {
     if (D.chainBy !== null && D.chainBy !== undefined) for (let n = D.chainMax || 0; n >= 1; n--) if (D.chainLinks[n]) links.push(D.chainLinks[n]);
     const linksHTML = links.length ? `<div class="dlinks"><small>In catena · tocca per vedere cosa si sta attivando</small>${links.map(l => `
       <button class="dlink${l.mine ? ' mine' : ''}" data-ln="${l.n}"><i>${l.n}</i><img src="${imgS(l.code)}" alt="" onerror="this.classList.add('noimg')">
-        <span><b>${esc(nameOf(l.code))}</b><small>${l.mine ? 'Tu' : 'Avversario'} · ${esc(effectHighlight(l.code, l.desc).hint || 'effetto')}</small></span><em>Leggi</em></button>`).join('')}</div>` : '';
+        <span><b>${esc(nameOf(l.code))}</b><small>${l.mine ? 'Tu' : 'Avversario'} · ${esc(effectHighlight(l.code, l.desc).hint || 'effetto')}</small>${l.targets && l.targets.length ? `<small class="dl-tg">→ Bersaglio: ${esc(l.targets.join(', '))}</small>` : ''}</span><em>Leggi</em></button>`).join('')}</div>` : '';
     const bpHere = bpOn() && D.bp.cur !== 'battle';
     const title = req.forced ? 'Scegli quale effetto attivare' : links.length ? 'Vuoi attivare qualcosa in catena?'
       : bpHere ? 'Vuoi attivare qualcosa in questo passo?' : D.prioAsk === 'sum' ? 'Hai la priorità: vuoi attivare qualcosa prima che l\'avversario risponda?' : D.prioAsk ? 'Priorità: vuoi attivare subito un effetto, prima che l\'avversario risponda?' : 'Vuoi attivare qualcosa in catena?';
