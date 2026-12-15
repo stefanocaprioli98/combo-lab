@@ -14,26 +14,29 @@ const ex = (ed, mod) => `<div class="rg-ex"><div class="rg-ed"><b class="rg-lab"
 const same = html => `<div class="rg-same">${html}</div>`;
 
 const src = (...l) => `<p class="muted small">Fonte: ${l.map(([u, n]) => `<a href="${u}" target="_blank" rel="noopener">${n}</a>`).join(' · ')}</p>`;
-const S_BP = ['https://www.edisonformat.com/battle-phase.html', 'Battle Phase in Edison (edisonformat.com)'];
-const S_IGN = ['https://edisonformat.net/rules/compendium/ignition-priority', 'Priorità Ignizione (edisonformat.net)'];
+const N = 'https://edisonformat.net/rules/compendium/';
+const S_RULE = ['https://edisonformat.net/data/pdf/RULE.pdf', 'Regolamento 7.0, 2010 (ufficiale Konami)'];
+const S_RB10 = ['https://img.yugioh-card.com/en/downloads/rulebook/SD_RuleBook_EN_10.pdf', 'Regolamento 10 (ufficiale Konami)'];
+const S_KDS = ['https://www.yugioh-card.com/eu/play/damage-step-rules/', 'Damage Step di oggi (ufficiale Konami)'];
+const S_BP = ['https://www.edisonformat.com/battle-phase.html', 'Battle Phase (edisonformat.com, community)'];
+const S_DIFF = ['https://www.edisonformat.com/edison-rule-differences.html', 'Differenze Edison (edisonformat.com, community)'];
+const S_ERR = ['https://www.edisonformat.com/functional-errata.html', 'Errata (edisonformat.com, community)'];
+const net = (p, n) => [N + p, `${n} (edisonformat.net, community)`];
+const S_IGN = net('Ignition-Priority', 'Priorità Ignizione'), S_TRIG = net('Trigger-Locations', 'Trigger Locations'), S_SUB = net('Damage-Substeps', 'Tempi del Damage Step'),
+  S_SEGOC = net('SEGOC-And-Early-Trigger', 'Ordine dei trigger'), S_PHASE = net('Phase-Triggers', 'Effetti di fase'), S_DISC = net('End-of-Turn-Discard', 'Scarto di fine turno'),
+  S_LP = net('Paying-Life-Points', 'Pagare Life Points'), S_CTRL = net('Changing-Control', 'Cambio di controllo'), S_ZERO = net('Zero-ATK-monsters', 'Mostri con 0 ATK'),
+  S_BPN = net('Battle-Phase', 'Battle Phase');
+const TIMES = [
+  ['Inizio', '<b>1</b> · Catastor si attiva qui', '<b>1</b> · uguale'],
+  ['Si scopre il mostro', '<b>2</b> · il FLIP non parte ancora', '<b>2</b>'],
+  ['Prima del calcolo', '<b>3</b> · Ehren; ultime Magie/Trappole che cambiano ATK/DEF', '<b>2</b> · Ehren; ultimi effetti che cambiano ATK/DEF, anche Honest'],
+  ['Calcolo dei danni', '<b>4</b> · ancora Honest e Kalut', '<b>3</b> · solo effetti che dicono "durante il calcolo dei danni"'],
+  ['Danno inflitto', '<b>5</b> · Airknight, Don Zaloog, Tragoedia', '<b>4</b> · uguale'],
+  ['FLIP e "dopo il calcolo"', '<b>6</b> · Ryko, D.D. Warrior Lady', '<b>4</b> · insieme agli effetti del danno'],
+  ['Fine', '<b>7</b> · i mostri distrutti vanno al Cimitero', '<b>5</b> · uguale']
+];
 const S_OPT = ['https://yugipedia.com/wiki/Hard_once_per_turn', 'Once per turn (Yugipedia)'];
 const S_CORE = ['https://github.com/edo9300/ygopro-core', 'motore di EDOPro'];
-
-const ROWS = [
-  ['Periodo', 'Regole e carte di marzo 2010 (TCG), prima degli Xyz', 'Regole di oggi (Master Rule 5, dal 2020)'],
-  ['Life Points e mano iniziale', '8000 LP, 5 carte', '8000 LP, 5 carte'],
-  ['Chi inizia pesca al 1° turno?', '<b class="y">Sì</b>: ha 6 carte nel primo turno', '<b class="n">No</b>: resta con 5'],
-  ['Attacco al 1° turno', 'No', 'No'],
-  ['Effetto Ignizione dopo un\'evocazione', '<b class="y">Priorità</b>: chi evoca può usarlo subito', '<b class="n">No</b>: prima può rispondere l\'avversario'],
-  ['Damage Step', '<b>7</b> tempi', '<b>5</b> tempi'],
-  ['Magie Terreno', '<b>Una sola</b> per tutti e due i campi', '<b>Una per giocatore</b>'],
-  ['Zone', '5 Mostri, 5 Magie/Trappole, 1 Terreno', 'In più 2 <b>Extra Monster Zone</b> in mezzo; le zone Pendulum sono le Magie/Trappole agli estremi'],
-  ['Mostri dall\'Extra Deck', 'Fusion e Synchro in qualsiasi zona Mostri libera', 'Fusion, Synchro e Xyz in qualsiasi Main Monster Zone; Link e Pendulum dall\'Extra Deck solo in Extra Monster Zone o in una zona puntata da un Link'],
-  ['Mostri Trappola', 'Occupano anche la loro zona Magie/Trappole', 'Occupano solo la zona Mostri'],
-  ['Tipi di mostri', 'Normali, Effetto, Rituali, Fusion, Synchro', 'In più Xyz, Pendulum, Link'],
-  ['Testi delle carte', 'Testo "vecchio stile"', 'Testo PSCT (dal 2011): prima dei <b>:</b> quando si attiva, prima del <b>;</b> il costo, dopo l\'effetto'],
-  ['Deck, limite di mano', 'Main 40–60, Extra e Side fino a 15; a fine turno massimo 6 carte in mano', 'Uguale']
-];
 
 /* esempi con carte dei deck Edison: si mostrano quelli con carte dei tuoi deck Edison (se ne hai) */
 const K = (id, name) => ({ id, name });
@@ -164,92 +167,130 @@ const MOD_EXAMPLES = [
 
 /* part: 'edison' o 'modern' (scheda Ruling) */
 export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
-  const breve = () => `
-  <details open><summary>In breve</summary>
+  const diffs = () => `
+  <h3>Edison e moderno: le differenze che contano</h3>
+  <p class="muted small">Solo le regole complicate. Accanto a ogni fonte trovi se è <b>ufficiale Konami</b> o della <b>community</b>:
+  molte regole del 2010 non sono scritte nel regolamento e le conosciamo dai ruling raccolti dai siti Edison.</p>
+
+  <details open><summary>Il mostro FLIP che non è più sul campo (Ehren e Ryko)</summary>
+    <p>In Edison un effetto che si è innescato si attiva <b>anche se la carta ha già cambiato posto</b>. Nel moderno un mostro scoperto in
+    battaglia non attiva il suo effetto se ha lasciato la Zona Mostri prima della fine del calcolo dei danni.</p>
+    ${ex(`${card(44178886, 'Ehren, Lightsworn Monk')} attacca ${card(21502796, 'Ryko, Lightsworn Hunter')} coperto. Tempo 2: Ryko viene scoperto. Tempo 3: Ehren lo
+      rimette nel Deck. Tempo 6: il FLIP di Ryko <b>si attiva dal Deck</b>, può distruggere una carta e manda 3 carte al Cimitero.`,
+      `Ehren rimette Ryko nel Deck prima del calcolo dei danni: il FLIP <b>non si attiva</b>.`)}
+    ${src(S_TRIG, ['https://yugipedia.com/wiki/Damage_Step', 'Damage Step (Yugipedia, community)'])}
+  </details>
+
+  <details><summary>Damage Step: 7 tempi contro 5</summary>
     <div class="rg-table">
       <div class="rg-h"><span></span><b class="ed">Edison</b><b class="mod">Moderno</b></div>
-      ${ROWS.map(([k, a, b]) => `<div class="rg-r"><span>${k}</span><div>${a}</div><div>${b}</div></div>`).join('')}
+      ${TIMES.map(([k, a, b]) => `<div class="rg-r"><span>${k}</span><div>${a}</div><div>${b}</div></div>`).join('')}
     </div>
+    <p><b>Danno e FLIP sono separati.</b> In Edison gli effetti che scattano con il danno si attivano al tempo 5, i FLIP e quelli "dopo il
+    calcolo dei danni" al 6: sono <b>due catene diverse</b>. Nel moderno si attivano tutti nello stesso momento.</p>
+    ${ex(`${card(18036057, 'Airknight Parshath')} attacca Ryko coperto: prima peschi (tempo 5), poi, in un'altra catena, si attiva Ryko (tempo 6).`,
+      `La pescata di Airknight e il FLIP di Ryko vanno nella stessa catena.`)}
+    <p><b>Una catena sola.</b> In Edison, dal tempo 4 in poi, si può costruire di norma <b>una sola catena per tempo</b>.</p>
+    ${src(S_BP, S_SUB, S_KDS)}
   </details>
 
-`;
-  const diffs = () => `
-  <h3>Le differenze, con esempi</h3>
-
-  <details><summary>1 · Il primo turno: chi inizia pesca?</summary>
-    <p>In Edison chi inizia ha la sua Draw Phase normale e pesca: gioca il primo turno con 6 carte.
-    Nel moderno chi inizia salta la pescata e gioca con 5. In tutti e due nessuno può attaccare al primo turno.</p>
-    ${ex('Inizi tu: peschi e hai 6 carte. L\'avversario al suo primo turno pesca e ne ha 6 anche lui.',
-      'Inizi tu: non peschi, hai 5 carte. L\'avversario al suo turno pesca e ne ha 6.')}
-    <p class="muted small">In pratica in Edison andare per primi conviene ancora di più: prepari il campo con una carta in più.</p>
+  <details><summary>Honest e Kalut: anche durante il calcolo dei danni</summary>
+    <p>Magie e Trappole che cambiano ATK/DEF si usano solo fino a prima del calcolo dei danni, in tutti e due i formati. Cambia la regola
+    per gli Effetti Rapidi dei mostri.</p>
+    ${ex(`${card(37742478, 'Honest')} e ${card(85215458, 'Blackwing - Kalut the Moon Shadow')} si possono usare ai tempi 1 e 3 <b>e anche al 4</b>, quando
+      l'avversario non può più rispondere con ${card(55713623, 'Shrink')}.`,
+      `Solo prima del calcolo dei danni: l'avversario può sempre rispondere con Shrink.`)}
+    ${src(S_BP, ['https://yugipedia.com/wiki/Card_Rulings:Honest', 'Ruling di Honest (Yugipedia, community)'])}
   </details>
 
-  <details><summary>2 · Magie Terreno: una per tutto il campo</summary>
-    <p>In Edison sul campo può esserci <b>una sola Magia Terreno scoperta in totale</b>. Se ne viene attivata un'altra,
-    di chiunque sia, quella di prima viene distrutta. Nel moderno ogni giocatore ha la sua zona Terreno: ce ne possono
-    essere due, una per parte.</p>
-    ${ex(`Tu hai ${C.yami}. L'avversario attiva ${C.necro}: la tua Yami viene distrutta e resta solo Necrovalley.`,
-      `Tu hai ${C.yami}. L'avversario attiva ${C.necro} nella sua zona: restano attive tutte e due. Se tu attivassi un'altra tua Magia Terreno, Yami andrebbe al Cimitero.`)}
-    <p class="muted small">Nel duello lo vedi anche dallo sfondo: in Edison c'è una sola Magia Terreno; nel moderno lo schermo si divide in due.</p>
+  <details><summary>Priorità: effetto Ignizione subito dopo un'evocazione</summary>
+    <p>In Edison, se la tua evocazione non fa partire una catena, puoi attivare un effetto Ignizione <b>prima che l'avversario risponda</b>.
+    Vale per qualsiasi tuo effetto Ignizione, <b>anche dal Cimitero</b>, non solo per quello del mostro evocato.</p>
+    ${ex(`Evochi ${card(9596126, 'Chaos Sorcerer')} e attivi subito il suo effetto: ${card(29401950, 'Bottomless Trap Hole')} può solo rispondere in catena.
+      Oppure evochi un mostro e attivi ${card(33420078, 'Plaguespreader Zombie')} dal Cimitero prima di ${card(53582587, 'Torrential Tribute')}.`,
+      `L'avversario può rispondere all'evocazione prima che tu possa usare un effetto Ignizione.`)}
+    <p>Se l'evocazione innesca un effetto (per esempio ${C.sangan} usato come materiale Synchro), niente priorità.</p>
+    <p class="rg-warn"><b>Fonti in disaccordo:</b> se il mostro evocato ha un suo effetto <b>facoltativo</b> (${card(28985331, 'Armageddon Knight')}), per edisonformat.com
+    non hai la priorità; per edisonformat.net puoi rinunciare a quell'effetto e usare un Ignizione. Combo Lab segue la seconda: in torneo chiedi al judge.</p>
+    ${src(S_RULE, S_IGN, S_DIFF)}
   </details>
 
-  <details><summary>3 · Mostri Trappola: occupano due zone</summary>
-    <p>Un Mostro Trappola è una Trappola che, quando si risolve, diventa un mostro. In Edison continua a occupare anche la
-    sua zona Magie/Trappole finché resta sul campo come mostro. Nel moderno occupa solo la zona Mostri.</p>
-    ${ex(`Attivi ${C.apophis}: diventa un mostro. Occupa una zona Mostri <b>e</b> la zona Magie/Trappole da cui è stata attivata: hai una zona Magie/Trappole in meno finché resta in campo.`,
-      `Attivi ${C.apophis}: diventa un mostro e occupa solo una zona Mostri. La sua zona Magie/Trappole torna subito libera.`)}
+  <details><summary>Ordine in catena: chi si innesca prima va prima</summary>
+    <p>Se due tuoi effetti obbligatori si attivano insieme ma si sono innescati in momenti diversi, in Edison <b>non scegli l'ordine</b>: prima va quello
+    innescato prima. Lo stesso per i facoltativi.</p>
+    ${ex(`Tributi ${C.sangan} per ${card(9748752, 'Caius the Shadow Monarch')}: Sangan è per forza l'anello 1 e Caius l'anello 2.`,
+      `Scegli tu quale dei due è l'anello 1.`)}
+    ${src(S_DIFF, S_SEGOC)}
   </details>
 
-  <details><summary>4 · Extra Deck e zone dei mostri</summary>
-    <p>In Edison non esistono le Extra Monster Zone: un Fusion o un Synchro va in qualsiasi zona Mostri libera.
-    Nel moderno ci sono 2 Extra Monster Zone al centro, condivise: puoi usarne una sola alla volta.
-    Fusion, Synchro e Xyz possono andare anche nelle zone normali; i Link (e i Pendulum scoperti che escono dall'Extra
-    Deck) solo in una Extra Monster Zone o in una zona puntata da un Link.</p>
-    ${ex(`Synchro Evochi ${C.brionac}: va in qualsiasi zona Mostri libera. Puoi riempire tutte e 5 le zone di Synchro.`,
-      `Synchro Evochi ${C.brionac}: puoi metterlo in una zona normale o nella Extra Monster Zone. Un Link invece andrebbe per forza nella Extra Monster Zone o dove punta un altro Link.`)}
-    <p class="muted small">Curiosità: dal 2017 al 2020 (Master Rule 4) anche Fusion e Synchro dovevano andare nella Extra Monster Zone. Dal 2020 non più.</p>
+  <details><summary>Effetti innescati: non importa dove finisce la carta</summary>
+    <p>È la stessa regola di Ryko, ma vale ovunque: in Edison l'effetto parte anche se la carta viene bandita, torna in mano o nel Deck prima di attivarsi.</p>
+    ${ex(`Scarti ${card(15341821, 'Dandylion')} per ${card(74848038, 'Monster Reincarnation')} e te la riprendi in mano: <b>i 2 Token arrivano lo stesso</b>. E se
+      ${card(24508238, 'D.D. Crow')} bandisce ${C.sangan} prima che si attivi, Sangan cerca comunque.`,
+      `Dandylion non è più nel Cimitero: niente Token.`)}
+    ${src(S_TRIG, S_DIFF)}
   </details>
 
-  <details><summary>5 · Priorità: l'effetto Ignizione dopo un'evocazione</summary>
-    <p>Un effetto <b>Ignizione</b> è un effetto di mostro che usi nella tua Main Phase, senza scritto "Effetto Rapido". In Edison,
-    se evochi un mostro e l'evocazione non fa partire una catena, puoi attivare <b>subito</b> un effetto Ignizione, prima che
-    l'avversario risponda all'evocazione. Nel moderno questa priorità non c'è più.</p>
-    ${ex(`Evochi ${card(9596126, 'Chaos Sorcerer')} e attivi subito il suo effetto. L'avversario può rispondere con ${card(29401950, 'Bottomless Trap Hole')},
-      ma l'effetto è già in catena e risolve lo stesso.`,
-      `Evochi Chaos Sorcerer: l'avversario può attivare subito Bottomless Trap Hole, prima che tu possa usare l'effetto.`)}
-    <p>Se invece l'evocazione fa partire un effetto a trigger (per esempio ${C.sangan} usato come materiale Synchro), non puoi mettere
-    l'effetto Ignizione in quella catena.</p>
-    ${src(S_IGN)}
+  <details><summary>Effetti obbligatori di fase: se li neghi, si riattivano</summary>
+    <p>Vale per gli effetti obbligatori di una fase, come quelli di fine turno dei Lightsworn e degli Spirit. In Edison, se viene negata l'<b>attivazione</b>,
+    l'effetto si attiva di nuovo, finché non si risolve. Se viene negato solo l'<b>effetto</b> (${card(82732705, 'Skill Drain')}), no.</p>
+    ${ex(`${card(47297616, 'Light and Darkness Dragon')} nega ${card(95503687, 'Lumina, Lightsworn Summoner')} più volte, perdendo ogni volta 500 ATK e DEF,
+      finché non può più negare. Alla fine Lumina si risolve.`,
+      `Light and Darkness Dragon nega Lumina una volta e finisce lì.`)}
+    ${src(S_DIFF, S_PHASE)}
   </details>
 
-  <details><summary>6 · Damage Step: 7 tempi in Edison, 5 nel moderno</summary>
-    <p><b>Edison:</b> 1 inizio · 2 si scopre il mostro coperto · 3 prima del calcolo · 4 calcolo dei danni · 5 dopo il calcolo
-    (effetti che scattano con il danno) · 6 effetti FLIP e altri trigger · 7 fine, i mostri distrutti vanno al Cimitero.</p>
-    <p><b>Moderno:</b> 1 inizio · 2 prima del calcolo (si scopre il mostro) · 3 calcolo · 4 dopo il calcolo (anche i FLIP) · 5 fine.</p>
-    ${same(`${card(26593852, 'Ally of Justice Catastor')} attacca ${card(21502796, 'Ryko, Lightsworn Hunter')} coperto. L'effetto di Catastor si attiva solo
-      all'inizio del Damage Step, quando Ryko è ancora coperto: <b>non si attiva</b>. Ryko viene scoperto, si calcolano i danni e
-      Ryko perde la battaglia. Solo dopo si attiva il suo effetto FLIP, che può distruggere Catastor.`)}
-    ${ex(`${card(37742478, 'Honest')} e ${card(85215458, 'Blackwing - Kalut the Moon Shadow')} si attivano durante il calcolo dei danni (4), quando ${card(55713623, 'Shrink')} non si può più usare.`,
-      `Honest e Kalut si attivano prima del calcolo dei danni (1 o 2), come Shrink.`)}
-    <p class="muted small">Per vederlo passo per passo accendi <b>⚔️ Duella Enhanced</b> nella Modalità Sperimentale (scheda Duella).</p>
-    ${src(S_BP, ['https://yugipedia.com/wiki/Card_Rulings:Ally_of_Justice_Catastor', 'Ruling di Catastor (Yugipedia)'])}
+  <details><summary>Scarto di fine turno: quasi nessuno può rispondere</summary>
+    <p>In Edison scartare fino a 6 carte è l'<b>ultima azione del turno</b>. Si attivano solo gli effetti obbligatori; in catena a quelli si possono usare solo
+    Trappole Contro ed effetti che negano.</p>
+    ${ex(`Scarti ${card(52624755, 'Peten the Dark Clown')}: è facoltativo, <b>non si attiva</b>. Scarti ${card(79814787, 'The White Stone of Legend')}: è
+      obbligatorio, cerca ${card(89631139, 'Blue-Eyes White Dragon')}.`,
+      `Si attivano tutti e due.`)}
+    ${src(S_DISC, S_DIFF)}
   </details>
 
-  <details><summary>7 · Testi vecchi e testi PSCT</summary>
-    <p>Le carte Edison sono state stampate con testi "vecchio stile", spesso ambigui (per esempio "Quando" usato anche per
-    effetti che in realtà non perdono il tempismo). Dal 2011 i testi seguono il PSCT: <b>":"</b> separa la condizione,
-    <b>";"</b> separa il costo dall'effetto, <b>"Quando…: puoi"</b> e <b>"Se…"</b> hanno significati precisi.
-    Le regole sono le stesse: il PSCT le rende solo leggibili. Combo Lab mostra i testi PSCT anche per le carte Edison.</p>
+  <details><summary>Life Points: non puoi pagare fino a 0</summary>
+    ${ex(`Con 800 LP <b>non puoi</b> attivare ${card(87910978, 'Brain Control')}: il costo ti porterebbe a 0.`,
+      `Puoi pagare gli ultimi 800 LP (e perdi il duello).`)}
+    ${src(S_LP, S_DIFF)}
   </details>
 
-  <details><summary>8 · Errata: il testo originale delle carte</summary>
-    <p>Negli anni Konami ha cambiato il testo di alcune carte (errata). In Edison si gioca di solito il <b>testo originale</b>
-    del 2010. In Combo Lab, nel deck, puoi scegliere per ogni carta la versione Attuale o Originale.</p>
-    ${ex(`${C.brionac}: <b>nessun limite</b>, puoi usare l'effetto più volte nello stesso turno (scartando ogni volta).<br>
-      ${card(26202165, 'Sangan')}: cerca e basta, <b>nessun limite</b> né divieto sulla carta presa.<br>
-      ${card(87910978, 'Brain Control')}: prende <b>qualsiasi</b> mostro scoperto, anche un Synchro.`,
-      `Brionac: <b>una volta per turno</b>.<br>Sangan: una volta per turno, e quel turno non puoi attivare la carta che hai preso.<br>
-      Brain Control: solo mostri che si possono Evocare Normalmente; niente Synchro né Dark Armed Dragon.`)}
+  <details><summary>Cambiare posizione a un mostro appena rubato</summary>
+    <p>Non puoi cambiare posizione a un mostro evocato in questo turno. In Edison questo vale solo per i mostri che hai evocato <b>tu</b>.</p>
+    ${ex(`Nel tuo turno l'avversario evoca un mostro con ${card(97077563, 'Call of the Haunted')}. Lo prendi con Brain Control: <b>puoi</b> cambiargli posizione.`,
+      `Non puoi: è stato evocato in questo turno, non importa da chi.`)}
+    ${src(S_CTRL)}
+  </details>
+
+  <details><summary>0 ATK contro 0 ATK</summary>
+    ${ex(`Due mostri in Attacco con 0 ATK <b>si distruggono a vicenda</b>.`, `Non succede niente: un mostro con 0 ATK non distrugge in battaglia.`)}
+    ${src(S_DIFF, S_ZERO)}
+  </details>
+
+  <details><summary>Mostri Trappola: bloccano due zone</summary>
+    ${ex(`${C.apophis} occupa una zona Mostri <b>e</b> una zona Magie/Trappole. Per prenderne il controllo servono libere tutte e due.`,
+      `Occupa solo la zona Mostri: la zona Magie/Trappole torna libera.`)}
+    ${src(S_DIFF)}
+  </details>
+
+  <details><summary>Testi originali: carte che cambiano davvero</summary>
+    <p>Nei duelli Edison Combo Lab usa da solo il testo originale di queste carte: Brain Control, Brionac, Catapult Turtle, Darkness Approaches, Future Fusion,
+    Goyo Guardian, Necrovalley, Rescue Cat, Ryko, Sangan, Ultimate Offering. Se vuoi quello di oggi, lo scegli nella scheda della carta dentro al deck.</p>
+    ${ex(`${C.brionac}: <b>nessun limite</b> per turno.<br>${C.sangan}: puoi usare subito la carta cercata.<br>
+      ${card(87910978, 'Brain Control')}: prende anche un Synchro.`,
+      `Brionac: una volta per turno.<br>Sangan: in quel turno non puoi attivare la carta cercata.<br>Brain Control: solo mostri che si possono Evocare Normalmente.`)}
+    ${src(S_ERR)}
+  </details>
+
+  <h3>Replay dell'attacco (uguale nei due formati)</h3>
+  <details><summary>Quando cambia il bersaglio</summary>
+    <p>Se dopo la dichiarazione d'attacco, ma <b>prima del Damage Step</b>, cambia il numero di mostri dell'avversario, c'è un <b>replay</b>. Puoi:
+    attaccare di nuovo con lo stesso mostro (anche un bersaglio diverso), attaccare con un altro mostro, oppure non attaccare.</p>
+    ${same(`Attacchi con ${card(89631139, 'Blue-Eyes White Dragon')} e l'avversario attiva ${card(73915051, 'Scapegoat')}: ora ha altri 4 mostri, quindi scegli di nuovo.
+      Se rinunci, Blue-Eyes ha comunque <b>già dichiarato</b> il suo attacco: in quel turno non può più attaccare.`)}
+    <p>Dopo un replay l'attacco <b>non è una nuova dichiarazione</b>: ${C.mirror} e ${card(70342110, 'Dimensional Prison')} non si possono più usare.</p>
+    <p>Nel Damage Step non c'è replay: se il bersaglio sparisce, l'attacco finisce lì.</p>
+    ${src(S_RULE, S_RB10, S_BPN)}
   </details>
 
 `;
@@ -358,32 +399,32 @@ export function rulesGuideHTML(myDecks = [], modDecks = [], part = 'edison') {
 
 `;
   const howto = () => `
-  <h3>Come funziona in Combo Lab</h3>
-  <p>Le regole le applica il motore di EDOPro. Per un deck <b>Edison</b> si usano le regole del 2010 (Master Rule 1
-  con priorità degli effetti Ignizione, pescata al primo turno, una sola Magia Terreno, Mostri Trappola su due zone, niente Extra
-  Monster Zone né Pendulum). Per un deck <b>moderno</b>, la Master Rule 5.</p>
-  <p class="muted small">Le singole carte usano gli script di oggi, quindi seguono i ruling attuali: in qualche caso sono diversi da
-  come si giocava nel 2010. Honest e Kalut in Edison sono corretti per attivarsi durante il calcolo dei danni. Resta una differenza:
-  il motore unisce i tempi 5 e 6 del Damage Step in uno solo, quindi un effetto che scatta con il danno e un FLIP finiscono nella stessa
-  catena, mentre nel 2010 facevano due catene separate. Inoltre nei tempi 4-7 il motore permette più catene di fila, nel 2010 di norma una.</p>
-  <p class="muted small">Questa guida non è un testo ufficiale Konami: le spiegazioni si basano sul motore e su siti della community. In torneo
-  decide il judge. Se i due deck hanno formati diversi, valgono le regole del tuo deck.</p>
+  <h3>Quanto è preciso Combo Lab</h3>
+  <p>Le regole le applica il motore di EDOPro. Per un deck <b>Edison</b> Combo Lab accende le regole del 2010 descritte qui sopra; per un deck <b>moderno</b>
+  la Master Rule 5. Per provarle passo per passo usa la Modalità Sperimentale con <b>⚔️ Duella Enhanced</b> e <b>🎭 Decido io per l'avversario</b>.</p>
+  <details><summary>Cosa non è ancora garantito</summary>
+    <p><b>Non lo sappiamo con certezza:</b> ${card(44178886, 'Ehren, Lightsworn Monk')} contro ${card(91133740, 'Snowman Eater')} coperto in Edison. Non ho trovato un ruling del
+    2010: Combo Lab lo fa attivare, come succede con ${card(81306586, 'Nightmare Penguin')}. Nel moderno il ruling dice che non si attiva.</p>
+    <p><b>Non riprodotto in Edison:</b></p>
+    <ul>
+      <li>i testi originali di altre carte, per esempio Quickdraw Synchron, Mausoleum of the Emperor, Urgent Tuning, Mark of the Rose, My Body as a Shield,
+      Cyber Phoenix, D.D. Survivor, Soul Exchange, Light End e Dark End Dragon, Fortune Lady Light, Black Garden;</li>
+      <li>il limite di un solo mostro Union per mostro;</li>
+      <li>il divieto di creare di proposito un ciclo infinito.</li>
+    </ul>
+    <p>Le singole carte usano gli script di oggi: qualche altro ruling del 2010 può essere diverso. Se trovi un caso strano, segnamelo.</p>
+  </details>
+  <p class="muted small">Questa guida non è un testo ufficiale Konami: in torneo decide il judge. Se i due deck hanno formati diversi, valgono le regole del tuo deck.</p>
 `;
   if (part === 'modern') return `<div class="rguide">
-  <p class="muted small" style="margin-top:0">Le regole di oggi (Master Rule 5). Prima le regole tipiche del moderno, poi gli esempi
-  con le carte dei tuoi deck moderni, poi le regole di base che confondono di più.</p>
+  <p class="muted small" style="margin-top:0">Le regole di oggi (Master Rule 5), gli esempi con i tuoi deck moderni e le differenze complicate con Edison.</p>
   ${modern()}
   ${examplesHTML(MOD_EXAMPLES, modDecks, 'moderni')}
   ${common()}
-  <h3>Differenze con Edison</h3>
-  ${breve().replace('<details open>', '<details>')}
+  ${diffs().replace('<details open>', '<details>')}
   ${howto()}
   </div>`;
   return `<div class="rguide">
-  <p class="muted small" style="margin-top:0">Le regole di marzo 2010. Le regole di base (fasi, catene, costi) sono uguali al
-  moderno; cambiano la priorità, i tempi del Damage Step, alcune regole del campo e il primo turno. Qui trovi il riepilogo, ogni differenza con un esempio, gli esempi
-  con le carte dei tuoi deck Edison e le regole di base che confondono di più.</p>
-  ${breve()}
   ${diffs()}
   ${examplesHTML(EXAMPLES, myDecks, 'Edison')}
   ${common()}

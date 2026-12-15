@@ -7,6 +7,20 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ## 15 dicembre 2026
 
+### v133 — Ruling controllati sulle fonti, regole Edison molto più fedeli
+Regole Edison confrontate con il regolamento Konami 7.0 (2010), i ruling ufficiali 2009-2010 e i siti edisonformat.com ed edisonformat.net.
+- **Damage Step Edison a 7 tempi veri**: gli effetti che scattano con il danno (tempo 5) e i FLIP (tempo 6) ora fanno due catene separate;
+  dal tempo 4 in poi una sola catena per tempo.
+- **Effetti innescati da qualsiasi posto**: se Ehren rimette nel Deck Ryko coperto, il FLIP di Ryko si attiva dal Deck al tempo 6. Nel moderno no.
+- **Altre regole Edison**: priorità Ignizione anche dal Cimitero, ordine in catena di chi si innesca prima (Sangan poi Caius), niente costi che portano
+  a 0 LP, scarto di fine turno, effetti obbligatori di fase che si riattivano se negati, cambio di posizione di un mostro appena rubato, 0 ATK contro 0 ATK.
+- **Correzione di un errore della v132**: Honest e Kalut in Edison si usano ai tempi 1, 3 e 4, non solo al 4.
+- **Testi originali automatici in Edison** per 11 carte (Sangan, Ryko, Brionac, Brain Control…). Nel deck si può sempre scegliere il testo di oggi.
+- **Duella Enhanced** mostra il **replay dell'attacco** e le battaglie interrotte prima del calcolo dei danni.
+- **🎭 Decido io per l'avversario** (Modalità Sperimentale): nel tuo turno scegli tu le risposte dell'avversario, per provare replay e catene particolari.
+- **Scheda Ruling riscritta**: solo le differenze complicate tra Edison e moderno, con fonti (ufficiali o community), punti incerti e limiti noti.
+- I replay salvati prima di questa versione si rivedono con le regole di allora.
+
 ### v132 — Duella Enhanced, nuova Modalità Sperimentale, priorità in Edison
 - **⚔️ Duella Enhanced** (interruttore ON/OFF nella Modalità Sperimentale): la Battle Phase si ferma a ogni passo, dallo Start Step
   ai tempi del Damage Step (7 in Edison, 5 nel moderno). A ogni passo si vede cosa succede, cosa si può attivare e i due mostri

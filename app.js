@@ -812,6 +812,8 @@ function loadErrata() {
   }).catch(() => { errataLoading = null; return new Map(); });
   return errataLoading;
 }
+/* carte che nei duelli Edison usano da sole la versione originale (stesso elenco di ED_ORIG in duel.js): nel deck, -1 = voglio quella di oggi */
+const ED_ORIG = new Set([87910978, 50321796, 95727991, 80168720, 77565204, 7391448, 47355498, 14878871, 21502796, 26202165, 80604091]);
 const deckVersions = d => (d.versions && Object.keys(d.versions).length ? d.versions : null);
 const duelDeckCards = d => DECK_SECTIONS.filter(([s]) => s !== 'side')
   .flatMap(([s]) => (d[s] || []).flatMap(e => Array(e.qty || 1).fill(+e.card.id))).filter(Boolean);
@@ -979,7 +981,7 @@ function pickSandbox(mine, opp) {
 
     /* ---- vista 1: tutto il campo ---- */
     const fieldHTML = () => {
-      const on = !!(settings.duel && settings.duel.enh);
+      const on = !!(settings.duel && settings.duel.enh), both = !!(settings.duel && settings.duel.both);
       const zone = (s, sec, i, label) => {
         const x = sec === 'fz' ? B[s].fz : B[s][sec][i];
         const pos = x ? (sec === 'mz' ? { 1: 'ATK', 4: 'DEF', 8: 'COP' }[x.pos] : sec === 'sz' && isFd(x) ? 'COP' : '') : '';
@@ -1005,6 +1007,7 @@ function pickSandbox(mine, opp) {
           ${hand('mine')}${who('mine', 'Tu')}
         </div>
         <button class="sb-enh${on ? ' on' : ''}" id="sbEnh" role="switch" aria-checked="${on}"><span><b>⚔️ Duella Enhanced</b><small>La battaglia si ferma a ogni passo, compresi i tempi del Damage Step, e ti mostra cosa si può attivare.</small></span><em>${on ? 'ON' : 'OFF'}</em></button>
+        <button class="sb-enh${both ? ' on' : ''}" id="sbBoth" role="switch" aria-checked="${both}"><span><b>🎭 Decido io per l'avversario</b><small>Nel tuo turno le risposte dell'avversario (catene, effetti, bersagli) le scegli tu: utile per provare replay e catene particolari.</small></span><em>${both ? 'ON' : 'OFF'}</em></button>
         <div class="row-btns"><button class="btn" id="sbClear">${undoAll ? '↶ Ripristina' : '🧹 Svuota tutto'}</button><button class="btn primary" id="sbGo">Inizia il duello</button></div>`;
     };
 
@@ -1107,6 +1110,7 @@ function pickSandbox(mine, opp) {
       if (hit('[data-back]')) return back();
       if (hit('#sbGo')) { save(); dismissSheet(); return resolve({ mine: B.mine, opp: B.opp }); }
       if (hit('#sbEnh')) { settings.duel = Object.assign({}, settings.duel, { enh: !(settings.duel && settings.duel.enh) }); saveJSON(KEY_SETTINGS, settings); return draw(); }
+      if (hit('#sbBoth')) { settings.duel = Object.assign({}, settings.duel, { both: !(settings.duel && settings.duel.both) }); saveJSON(KEY_SETTINGS, settings); return draw(); }
       if (hit('#sbClear')) {
         if (undoAll) { const u = undoAll; B.mine = u.mine; B.opp = u.opp; changed(); return toast('Situazione ripristinata'); }
         const old = { mine: B.mine, opp: B.opp };
@@ -1404,7 +1408,7 @@ function renderDuelSetup() {
     const ygo = data.decks.filter(d => !isMtg(d) && duelDeckCards(d).length);
     try {
       const m = await import('./duel.js');
-      const r = await m.prepareOffline(ygo.map(d => ({ cards: duelDeckCards(d), names: duelDeckNames(d), versions: deckVersions(d) })), t => { info.textContent = t; });
+      const r = await m.prepareOffline(ygo.map(d => ({ cards: duelDeckCards(d), names: duelDeckNames(d), versions: deckVersions(d), rules: fmtOf(d) === 'edison' ? 'edison' : 'modern' })), t => { info.textContent = t; });
       // anche il resto dell'app: font e pagine già salvati dal service worker
       settings.duelOffline = { at: Date.now(), decks: ygo.length, cards: r.cards };
       saveJSON(KEY_SETTINGS, settings);
@@ -1452,7 +1456,7 @@ function renderDuelSetup() {
     const arenaSel = gs.arena && (ARENAS[gs.arena] || gs.arena === 'random') ? gs.arena : 'classic';
     const arena = arenaSel === 'random' ? Object.keys(ARENAS).filter(k => k !== 'classic')[Math.floor(Math.random() * (Object.keys(ARENAS).length - 1))] : arenaSel;
     const fieldBg = gs.fieldBg || 'fixed', gfx = gs.gfx || 'high', view3d = gs.view || '3d';
-    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx, view: view3d, enh: !!gs.enh };
+    settings.duel = { mine: mine.id, opp: opp.id, first: firstSel, ai, speed, arena: arenaSel, fieldBg, gfx, view: view3d, enh: !!gs.enh, both: !!gs.both };
     saveJSON(KEY_SETTINGS, settings);
     const btn = $('#duelStart');
     unlockAudio();   // dentro il tocco: su iPhone l'audio si sblocca solo così
@@ -1474,7 +1478,7 @@ function renderDuelSetup() {
     btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ steps: sandbox && !!settings.duel.enh, test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine).concat(sbExtraCodes(boards.mine)), names: { ...duelDeckNames(mine), ...sbExtraNames(boards.mine) }, hand: hands.mine, board: boards.mine, versions: deckVersions(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp).concat(sbExtraCodes(boards.opp)), names: { ...duelDeckNames(opp), ...sbExtraNames(boards.opp) }, hand: hands.opp, board: boards.opp, versions: deckVersions(opp) }, first: firstSel, ai, speed, arena, gfx, view3d: view3d !== 'flat', fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ steps: sandbox && !!settings.duel.enh, both: sandbox && !!settings.duel.both, test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine).concat(sbExtraCodes(boards.mine)), names: { ...duelDeckNames(mine), ...sbExtraNames(boards.mine) }, hand: hands.mine, board: boards.mine, versions: deckVersions(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp).concat(sbExtraCodes(boards.opp)), names: { ...duelDeckNames(opp), ...sbExtraNames(boards.opp) }, hand: hands.opp, board: boards.opp, versions: deckVersions(opp) }, first: firstSel, ai, speed, arena, gfx, view3d: view3d !== 'flat', fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');
@@ -3102,7 +3106,7 @@ function renderDeck() {
         <button class="zadd" data-add="${s}" aria-label="Aggiungi carte">${icon('plus')}</button></div>
       ${s === 'main' && n ? (mtg ? mtgStatsHTML(d) : `<p class="dsum">${nM} mostri · ${nS} magie · ${nT} trappole</p>`) : ''}
       <div class="dgrid">${copies.length
-        ? copies.map(e => `<button class="dcard${overIds.has(e.card.id) ? ' over' : ''}" data-s="${s}" data-id="${e.card.id}"${hc(e.card)}><img src="${esc(e.card.small)}" alt="${esc(e.card.name)}" loading="lazy">${mtg ? mtgBadge(e.card) : banBadge(e.card.id)}${d.versions && d.versions[e.card.id] ? '<i class="pre-badge">PRE</i>' : ''}</button>`).join('')
+        ? copies.map(e => `<button class="dcard${overIds.has(e.card.id) ? ' over' : ''}" data-s="${s}" data-id="${e.card.id}"${hc(e.card)}><img src="${esc(e.card.small)}" alt="${esc(e.card.name)}" loading="lazy">${mtg ? mtgBadge(e.card) : banBadge(e.card.id)}${d.versions && d.versions[e.card.id] > 0 ? '<i class="pre-badge">PRE</i>' : ''}</button>`).join('')
         : `<p class="muted small">Tocca ＋ per aggiungere carte.</p>`}</div>
     </div>`;
   }).join('');
@@ -3141,11 +3145,12 @@ function deckCardSheet(s, id) {
     const vers = map.get(+id);
     const box = document.getElementById('verBox');
     if (!vers || !box) return;
-    const cur = (d.versions || {})[id] || 0;
-    const ed = fmtOf(d) === 'edison';
+    const ed = fmtOf(d) === 'edison', auto = ed && ED_ORIG.has(+id);
+    const saved = (d.versions || {})[id] || 0;
+    const cur = saved === -1 ? 0 : saved || (auto ? vers[0].p : 0);
     const opt = (v, label, sub) => `<button class="ver-opt${+cur === +v ? ' on' : ''}" data-v="${v}"><b>${label}</b><small>${sub}</small></button>`;
     box.innerHTML = `<div class="ver-box"><h3>Versione dell'effetto nel duello</h3>
-      <p class="muted small">${ed ? 'Nel formato Edison (2010) di solito vale il testo originale, prima delle errata successive.' : 'Questa carta ha anche una versione originale, precedente alle errata.'}</p>
+      <p class="muted small">${ed ? (auto ? 'Nei duelli Edison questa carta usa già il testo originale del 2010. Se vuoi, scegli quello di oggi.' : 'Nel 2010 il testo poteva essere diverso: controlla quale effetto vuoi usare.') : 'Questa carta ha anche una versione originale, precedente alle errata.'}</p>
       <div class="ver-opts">${opt(0, 'Attuale', 'testo di oggi, dopo le errata')}${vers.map((v, i) => opt(v.p, `Originale (pre-errata)${vers.length > 1 ? ' ' + (i + 1) : ''}`, 'effetto com\'era prima')).join('')}</div>
       <div class="desc ver-desc" id="verDesc"></div></div>`;
     const showDesc = v => {
@@ -3160,7 +3165,7 @@ function deckCardSheet(s, id) {
       if (!b) return;
       const v = +b.dataset.v;
       d.versions = Object.assign({}, d.versions);
-      if (v) d.versions[id] = v; else delete d.versions[id];
+      if (v && !(auto && v === vers[0].p)) d.versions[id] = v; else if (!v && auto) d.versions[id] = -1; else delete d.versions[id];
       d.updated = Date.now();
       saveData();
       box.querySelectorAll('.ver-opt').forEach(x => x.classList.toggle('on', x === b));

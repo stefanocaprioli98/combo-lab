@@ -2680,3 +2680,7 @@ button.sb-slot { padding: 0; background: var(--panel); color: var(--text); font:
 .sb-tag.ok { border-color: #3fbf7f; }
 .sb-tag.no { border-color: #e05a5a; }
 .sb-empty { margin: 4px 0 0; }
+.ask-opp { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--accent); color: var(--text); font-weight: 700; font-size: 14px; text-align: center; }
+.rg-warn { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); border-left: 3px solid var(--accent); background: var(--panel2); }
+.rguide ul { margin: 6px 0 10px; padding-left: 20px; }
+.rguide li { margin: 4px 0; }

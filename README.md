@@ -51,7 +51,7 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
   con le regole applicate in automatico dal motore di EDOPro.
 - Tavolo con zone, mano, Cimitero, carte bandite ed Extra Deck; tocchi una carta illuminata per evocarla,
   attivarla o attaccare; il motore chiede le scelte quando servono (bersagli, catene, zone, posizione).
-- Regole automatiche in base al formato del tuo deck: **Moderne** (Master Rule 5) o **Edison** (2010, con priorità degli effetti Ignizione).
+- Regole automatiche in base al formato del tuo deck: **Moderne** (Master Rule 5) o **Edison** (2010: Damage Step a 7 tempi, priorità degli effetti Ignizione, testi originali delle carte principali).
 - **Annulla** per tornare a prima dell'ultima mossa.
 - **Pausa** (⏸) per fermare la CPU durante le sue combo e guardare il campo con calma.
 - La CPU **Difficile** prova le sue alternative in un Web Worker separato: il duello resta fluido mentre pensa.
@@ -67,9 +67,10 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - **Leggi l'effetto** tenendo premuto su una miniatura nelle finestre di scelta (es. carte da aggiungere dal Deck); su computer col tasto destro.
 - Tasto **⇄ Inverti** per scambiare il tuo deck con quello dell'avversario.
 - **Modalità Test**: scegli le 5 carte della tua mano iniziale e di quella dell'avversario (restano salvate per ogni deck; 🧹 Pulisci le toglie in un colpo).
-- **Ruling (Edison e moderno)**: riepilogo delle differenze (primo turno, Magie Terreno, Mostri Trappola, Extra Deck e zone, testi PSCT) con esempi di carte, più le regole uguali che confondono (catene, costi, evocato correttamente, tempismo, Damage Step, SEGOC). Include le errata (testi originali del 2010), le regole tipiche del moderno (limiti per turno, "Quando" e "Se", negazioni, restrizioni, hand trap) e gli esempi con le carte dei tuoi deck Edison e moderni. Le carte negli esempi si ingrandiscono (mouse sopra da PC, tocco lungo da telefono). È la scheda **Ruling** della schermata principale, divisa in Edison e Moderno. Le opzioni grafiche del duello (campo, sfondo, qualità, vista 3D) sono nelle Impostazioni.
+- **Ruling (Edison e moderno)**: le differenze complicate tra i due formati (tempi del Damage Step, effetti innescati, priorità, ordine in catena, replay…) con esempi, fonti e limiti noti, più le regole uguali che confondono.
 - **Modalità Sperimentale**: si vede tutto il campo, tuo e dell'avversario, e si tocca una zona per riempirla: Life Points, mano (fino a 10), mostri, Magie/Trappole, Magia Terreno, Cimitero e carte bandite (scoperte o coperte). Si sceglie la posizione delle carte e se un mostro conta come evocato correttamente; si può cercare e usare qualsiasi carta, anche fuori dal deck.
 - **Duella Enhanced** (interruttore nella Modalità Sperimentale): la Battle Phase passo per passo, compresi i tempi del Damage Step, con cosa succede e cosa si può attivare in ognuno.
+- **Decido io per l'avversario** (interruttore nella Modalità Sperimentale): nel tuo turno scegli tu anche le risposte dell'avversario.
 - **Versioni pre-errata**: per 67 carte (Sangan, Witch of the Black Forest, Brionac…) scegli nel deck se nel duello usare l'effetto attuale o quello originale.
 - **Campi di battaglia** animati: Vulcano, Abisso, Foresta, Ghiacciaio, Tempesta, Cosmo, Deserto.
 - Opzione per far diventare lo sfondo l'illustrazione della **Magia Terreno** attiva (due metà unite da una fascia di nuvole se ce ne sono due); quando lascia il campo si crepa e si frantuma come vetro.
