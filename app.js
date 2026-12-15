@@ -4150,7 +4150,7 @@ function init() {
   showAppVersion();
 }
 
-/* versione nella home, accanto al titolo: "v138 · 25c1c80"
+/* versione nella home, accanto al titolo: "v139 · dcbb252" (il numero in verde)
    - il numero è VERSION di sw.js, letto dal sito a ogni apertura (senza cache del browser): è quello pubblicato
    - il commit è l'ultimo del branch main, chiesto all'API pubblica di GitHub; il repository si ricava
      dall'indirizzo di GitHub Pages (utente.github.io/repository), quindi in locale non compare
@@ -4162,7 +4162,7 @@ async function showAppVersion() {
   try {
     const txt = await (await fetch('sw.js', { cache: 'no-store' })).text();
     const v = (txt.match(/const VERSION = '([^']+)'/) || [])[1];
-    if (v) parts.push(v);
+    if (v) parts.push(`<b class="app-ver-n">${v.replace(/[^\w.-]/g, '')}</b>`);
   } catch (e) { /* offline e sw.js mai salvato: niente numero */ }
   const owner = (location.hostname.match(/^([^.]+)\.github\.io$/) || [])[1];
   const repo = location.pathname.split('/')[1];
@@ -4171,14 +4171,14 @@ async function showAppVersion() {
       const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/commits/main`, { headers: { Accept: 'application/vnd.github+json' } });
       if (res.ok) {
         const c = await res.json();
-        parts.push(c.sha.slice(0, 7));
+        parts.push(c.sha.slice(0, 7).replace(/[^0-9a-f]/g, ''));
         const d = c.commit && c.commit.committer && c.commit.committer.date;
         if (d) el.title = `Ultimo commit su main: ${new Date(d).toLocaleString('it-IT')}`;
       }
     } catch (e) { /* offline o limite dell'API: solo il numero */ }
   }
   if (!parts.length) return;
-  el.textContent = parts.join(' · ');
+  el.innerHTML = parts.join(' · ');
   el.hidden = false;
 }
 

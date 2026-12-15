@@ -39,7 +39,8 @@ button { font-family: inherit; cursor: pointer; }
 }
 .topbar h1 { flex: 1; margin: 0 6px; font-size: 22px; letter-spacing: .3px; }
 /* versione pubblicata accanto al titolo della home */
-.topbar h1 .app-ver { margin-left: 6px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant: normal; text-transform: none; font-size: 11px; font-weight: 600; letter-spacing: .2px; color: var(--muted, var(--text)); opacity: .75; white-space: nowrap; vertical-align: middle; }
+.topbar h1 .app-ver { margin-left: 6px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-variant: normal; text-transform: none; font-size: 11px; font-weight: 600; letter-spacing: .2px; color: var(--muted, var(--text)); white-space: nowrap; vertical-align: middle; }
+.topbar h1 .app-ver-n { font-weight: 700; color: #5dd68a; }
 .icon-btn {
   background: none; border: 0; color: var(--text);
   width: 42px; height: 42px; border-radius: 10px;
