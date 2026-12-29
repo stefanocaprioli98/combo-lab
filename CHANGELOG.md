@@ -13,6 +13,8 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 - **Status nascosto**: gli amici ti vedono sempre OFF. Vale su tutti i tuoi dispositivi.
 - Lo status si vede solo dopo che la richiesta è stata accettata; l'email non viene mai mostrata.
 - Serve un account. Le regole di sicurezza sono in `firestore.rules` e vanno pubblicate nella console Firebase.
+- `firestore.rules` è il file completo del progetto Firebase: contiene anche le regole di Magic Lab 3D, che usa lo stesso progetto.
+- Se il primo ON di un amico appena accettato va perso, l'app ricontrolla dopo 2 secondi.
 
 ## 15 dicembre 2026
 

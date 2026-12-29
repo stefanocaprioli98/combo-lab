@@ -130,6 +130,7 @@ I dati di ogni utente sono salvati in Firestore sotto `users/<id utente>/` e le 
 di sicurezza permettono a ogni account di leggere e scrivere solo i propri dati.
 Gli amici (`friends.js`) usano le raccolte `social`, `codes`, `friendships` e `presence`. Le loro regole sono in
 `firestore.rules`: il file non si pubblica da solo, va copiato in Firebase → Firestore Database → Regole.
+Il progetto Firebase è condiviso con Magic Lab 3D: il file contiene anche le sue regole (raccolte `mlab…`), da non togliere.
 La configurazione Firebase presente nel codice identifica il progetto e non dà accesso ai dati.
 
 ### Provarla in locale

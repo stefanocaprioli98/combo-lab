@@ -68,18 +68,28 @@ function frFail(e) {
   friendsChanged();
 }
 
+/* ascolta lo status di un amico. Se risulta OFF, dopo 2 secondi riapre l'ascolto una volta sola:
+   un ON scritto nell'istante esatto in cui si inizia ad ascoltare può andare perso */
+function frListen(o, again) {
+  const st = fr;
+  const un = fb.F.onSnapshot(frDoc('presence', o), s => {
+    st.pres.set(o, s.exists() ? s.data() : null);
+    friendsChanged();
+  }, e => { console.warn('status', e); st.presUnsub.delete(o); st.pres.delete(o); friendsChanged(); });
+  st.presUnsub.set(o, un);
+  if (again) setTimeout(() => {
+    const p = st.pres.get(o);
+    if (fr !== st || st.presUnsub.get(o) !== un || (p && p.on)) return;
+    un();
+    frListen(o, false);
+  }, 2000);
+}
+
 /* ascolta lo status dei soli amici accettati (dopo la conferma del server, altrimenti la lettura è negata) */
 function frWatch() {
   const want = new Set(frAccepted().map(frOther));
   for (const [o, un] of fr.presUnsub) if (!want.has(o)) { un(); fr.presUnsub.delete(o); fr.pres.delete(o); }
-  for (const l of frAccepted()) {
-    const o = frOther(l), st = fr;
-    if (l.local || fr.presUnsub.has(o)) continue;
-    fr.presUnsub.set(o, fb.F.onSnapshot(frDoc('presence', o), s => {
-      st.pres.set(o, s.exists() ? s.data() : null);
-      friendsChanged();
-    }, e => { console.warn('status', e); st.presUnsub.delete(o); st.pres.delete(o); friendsChanged(); }));
-  }
+  for (const l of frAccepted()) if (!l.local && !fr.presUnsub.has(frOther(l))) frListen(frOther(l), true);
   // un altro tuo dispositivo si è chiuso e ha scritto OFF, ma qui l'app è aperta: torna ON
   if (want.size && !fr.mine) {
     fr.mine = fb.F.onSnapshot(frDoc('presence', fr.uid), s => { if (s.exists() && !s.data().on && frCanShow()) frBeat(true); }, () => {});
