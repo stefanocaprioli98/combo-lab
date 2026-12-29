@@ -5,6 +5,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 29 dicembre 2026
+
+### v143 — Amici
+- Nuova scheda **Amici** nella home: mostra solo l'elenco degli amici, con ON o OFF. Prima chi è ON.
+- L'ingranaggio della scheda contiene tutto il resto: il tuo codice, "Invita un amico" (link da mandare in chat), aggiungi con il codice, il tuo nome, le richieste e la rimozione degli amici. Un numero rosso segnala le richieste da accettare.
+- **Status nascosto**: gli amici ti vedono sempre OFF. Vale su tutti i tuoi dispositivi.
+- Lo status si vede solo dopo che la richiesta è stata accettata; l'email non viene mai mostrata.
+- Serve un account. Le regole di sicurezza sono in `firestore.rules` e vanno pubblicate nella console Firebase.
+
 ## 15 dicembre 2026
 
 ### v142 — Duella: tutto il tavolo nello schermo del telefono

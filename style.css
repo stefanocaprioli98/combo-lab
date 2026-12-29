@@ -345,6 +345,28 @@ textarea.field { resize: vertical; min-height: 60px; }
 
 /* ---------- Home: schede Combo / Deck ---------- */
 .seg.tabs { margin-bottom: 12px; }
+.seg.tabs { gap: 2px; }
+.seg.tabs button { flex: 1 1 auto; padding: 10px 2px; min-width: 0; }
+@media (max-width: 350px) { .seg.tabs button { font-size: 13px; } }
+/* scheda Amici */
+.seg.tabs button.has-req { position: relative; }
+.seg.tabs button.has-req::after { content: ""; position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+.fr-head { display: flex; align-items: center; justify-content: space-between; min-height: 42px; }
+.fr-head .section-title { margin: 0; }
+.fr-head .icon-btn { position: relative; }
+.fr-badge { position: absolute; top: 1px; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #1c0505; font: 700 11px/17px system-ui, sans-serif; text-align: center; }
+.fr-list { display: grid; gap: 8px; }
+.fr-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.fr-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr-row span { font-size: 13px; font-weight: 700; color: var(--muted); }
+.fr-row.on span { color: #6fd08c; }
+.fr-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--muted); }
+.fr-row.on .fr-dot { background: #6fd08c; border-color: #6fd08c; }
+.sheet .fr-row { padding: 8px 8px 8px 14px; background: var(--panel2); }
+.sheet .fr-row .btn { flex: none; min-width: 0; padding: 8px 12px; }
+.fr-code { display: flex; align-items: center; gap: 10px; }
+.fr-code b { flex: 1; font: 700 24px/1.2 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 2px; user-select: text; -webkit-user-select: text; }
+.fr-code .btn { flex: none; }
 .ci-text small { display: block; }
 .ci-text .ci-deck { color: var(--accent); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu button.on { outline: 2px solid var(--accent); }

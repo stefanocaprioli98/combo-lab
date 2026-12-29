@@ -78,6 +78,11 @@ Tutte le modifiche sono elencate in [CHANGELOG.md](CHANGELOG.md).
 - Chi inizia: tu, l'avversario o **Roll the Dice**; animazioni e suoni (regolabili nelle impostazioni).
 - Avversario controllato dalla CPU: **Fermo**, **Facile**, **Normale** o **Difficile** (prova le mosse sul motore prima di sceglierle).
 
+### Amici
+- Scheda **Amici**: elenco degli amici con **ON** (app aperta) o **OFF**.
+- Ingranaggio della scheda: il tuo codice, link d'invito, aggiungi con il codice, nome, richieste, rimozione e status **nascosto**.
+- Serve un account. Se un amico chiude l'app di colpo, passa a OFF entro circa 3 minuti e mezzo.
+
 ### Aspetto
 - Impostazioni → Temi: **Millennium**, **Arcano** o **Neon**, scelti separatamente per Yu-Gi-Oh! e per Magic.
 - Font dei titoli e motivo di sfondo diversi per ogni tema, animazioni leggere.
@@ -123,6 +128,8 @@ Tocca la nuvola in alto nella home e accedi con lo stesso account su ogni dispos
 
 I dati di ogni utente sono salvati in Firestore sotto `users/<id utente>/` e le regole
 di sicurezza permettono a ogni account di leggere e scrivere solo i propri dati.
+Gli amici (`friends.js`) usano le raccolte `social`, `codes`, `friendships` e `presence`. Le loro regole sono in
+`firestore.rules`: il file non si pubblica da solo, va copiato in Firebase → Firestore Database → Regole.
 La configurazione Firebase presente nel codice identifica il progetto e non dà accesso ai dati.
 
 ### Provarla in locale

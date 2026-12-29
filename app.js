@@ -612,7 +612,7 @@ function rootsOf(c) {
   return [n || [...c.nodes].sort((a, b) => a.y - b.y || a.x - b.x)[0]];
 }
 
-let homeTab = ['decks', 'duel', 'rules'].includes(settings.tab) ? settings.tab : 'combos';
+let homeTab = ['decks', 'duel', 'rules', 'friends'].includes(settings.tab) ? settings.tab : 'combos';
 
 function renderHome() {
   const game = settings.game === 'mtg' ? 'mtg' : 'ygo';
@@ -625,6 +625,7 @@ function renderHome() {
     $('#paneDecks').hidden = true;
     $('#paneDuel').hidden = true;
     $('#paneRules').hidden = true;
+    $('#paneFriends').hidden = true;
     $('#newComboBtn').hidden = false;
     $('#fabLabel').textContent = 'Nuovo deck';
     renderMtgDecks();
@@ -634,11 +635,13 @@ function renderHome() {
   $('#paneDecks').hidden = homeTab !== 'decks';
   $('#paneDuel').hidden = homeTab !== 'duel';
   $('#paneRules').hidden = homeTab !== 'rules';
-  $('#newComboBtn').hidden = homeTab === 'duel' || homeTab === 'rules';
+  $('#paneFriends').hidden = homeTab !== 'friends';
+  $('#newComboBtn').hidden = ['duel', 'rules', 'friends'].includes(homeTab);
   [...$('#homeTabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === homeTab));
   $('#fabLabel').textContent = homeTab === 'decks' ? 'Nuovo deck' : 'Nuova combo';
   if (homeTab === 'duel') { renderDuelSetup(); return; }
   if (homeTab === 'rules') { renderRules(); return; }
+  if (homeTab === 'friends') { renderFriends(); return; }
   renderCombos();
   renderDecks();
 }
@@ -3793,12 +3796,13 @@ function onAuthChange(user) {
   cloudReady = false;
   cloudUnsubs.forEach(u => u());
   cloudUnsubs = [];
-  if (!user) { setCloudState('off'); return; }
+  if (!user) { setCloudState('off'); friendsAuth(null); return; }
   if (syncMeta.uid !== user.uid) {            // primo accesso con questo account su questo dispositivo
     syncMeta = { uid: user.uid, synced: {}, pendingDel: [] };
     saveSyncMeta();
   }
   setCloudState(navigator.onLine ? 'syncing' : 'offline');
+  friendsAuth(user);
   const first = new Set(), reconciled = new Set();
   for (const coll of COLLS) {
     const ref = fb.F.collection(fb.db, 'users', user.uid, coll);
@@ -3981,9 +3985,11 @@ async function openAccount(mode = 'login', keepEmail = '') {
     $('#acSync').onclick = () => pushDirty();
     $('#acOut').onclick = async () => {
       if (!confirm('Uscire dall\'account?\nCombo e deck restano su questo dispositivo, ma non verranno più sincronizzati.')) return;
+      await friendsSignOut();   // gli amici ti vedono subito OFF
       await fb.A.signOut(fb.auth);
       syncMeta = { uid: null, synced: {}, pendingDel: [] };
       saveSyncMeta();
+      friendsChanged();
       dismissSheet();
       toast('Sei uscito dall\'account');
     };
@@ -4094,7 +4100,7 @@ function init() {
     settings.tab = homeTab;
     saveJSON(KEY_SETTINGS, settings);
     renderHome();
-    if (homeTab !== 'duel' && homeTab !== 'rules') animateIn(homeTab === 'decks' ? $('#deckList') : $('#comboList'), 'animate-list');
+    if (!['duel', 'rules', 'friends'].includes(homeTab)) animateIn(homeTab === 'decks' ? $('#deckList') : $('#comboList'), 'animate-list');
   };
   $('#deckList').addEventListener('click', e => {
     const item = e.target.closest('.combo-item');
@@ -4140,6 +4146,7 @@ function init() {
   renderHome();
   refreshBanlist(false);
   initCloud();
+  initFriends();
   setTimeout(refreshCardTexts, 2500);
 
   const m = location.hash.match(/^#c=(.+)$/);
