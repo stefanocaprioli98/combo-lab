@@ -26,7 +26,7 @@ const LOC_NAME = { 1: 'Deck', 2: 'Mano', 4: 'Campo', 8: 'Campo', 16: 'Cimitero',
 const PHASE_NAME = { 1: 'Draw Phase', 2: 'Standby Phase', 4: 'Main Phase 1', 8: 'Battle Phase', 16: 'Battle Phase', 32: 'Battle Phase',
   64: 'Battle Phase', 128: 'Battle Phase', 256: 'Main Phase 2', 512: 'End Phase' };
 const SELECTS = new Set([10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 132, 140, 141, 142, 143]);
-const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 1024 | 2048 | 65536 | 8388608 | 1048576; // codice, posizione, tipo, livello, rango, ATK, DEF, ATK/DEF originali, materiali, link, carta pubblica
+const QF = 1 | 2 | 8 | 16 | 32 | 256 | 512 | 1024 | 2048 | 65536 | 8388608 | 1048576 | 262144; // codice, posizione, tipo, livello, rango, ATK, DEF, ATK/DEF originali, materiali, link, carta pubblica, proprietario
 const T = { MONSTER: 0x1, SPELL: 0x2, TRAP: 0x4, NORMAL: 0x10, EFFECT: 0x20, FUSION: 0x40, RITUAL: 0x80, SYNCHRO: 0x2000,
   TOKEN: 0x4000, XYZ: 0x800000, PENDULUM: 0x1000000, LINK: 0x4000000 };
 const isExtraType = t => (t & (T.FUSION | T.SYNCHRO | T.XYZ | T.LINK)) !== 0;
@@ -2045,6 +2045,11 @@ const freePlaces = req => zoneList(req).slice(0, req.count);
 
 /* ---------- interfaccia ---------- */
 const view = () => typeof document === 'undefined' ? null : document.getElementById('duelView');
+/* retro di una carta del giocatore p, con la sleeve del suo deck (se scelta) */
+function backHTML(p, cls = '') {
+  const x = (p === D.me ? D.cfg.mine : D.cfg.opp) || {};
+  return sleeveBackHTML(x.sleeve, x.holo, cls);
+}
 const keyOf = (p, loc, seq) => `${p}|${loc}|${seq}`;
 
 function q(p, loc) { return E.core.duelQueryLocation(D.h, { flags: QF, controller: p, location: loc }) || []; }
@@ -2173,8 +2178,8 @@ function cardHTML(c, p, loc, seq, opts = {}) {
   const stat = isMon ? (c.type & T.LINK ? sv(c.attack, c.baseAttack) : `${sv(c.attack, c.baseAttack)}/${sv(c.defense, c.baseDefense)}`) : '';
   const mats = c.overlayCards && c.overlayCards.length ? `<i class="mats">${c.overlayCards.length}</i>` : '';
   return `<div class="${cls.join(' ')}" data-k="${k}">${showFace
-    ? `<img src="${imgS(c.code)}" alt="" decoding="sync" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>${facedown ? '<span class="back fdflip"></span>' : ''}`
-    : '<span class="back"></span>'}${stat ? `<b class="stat">${stat}</b>` : ''}${mats}</div>`;
+    ? `<img src="${imgS(c.code)}" alt="" decoding="sync" onerror="this.classList.add('noimg')"><span class="dc-name">${esc(nameOf(c.code))}</span>${facedown ? backHTML(c.owner ?? p, 'fdflip') : ''}`
+    : backHTML(c.owner ?? p)}${stat ? `<b class="stat">${stat}</b>` : ''}${mats}</div>`;
 }
 
 function pileHTML(label, p, loc, list, count, opts = {}) {
@@ -2186,7 +2191,7 @@ function pileHTML(label, p, loc, list, count, opts = {}) {
   const ext = loc === L.EXTRA ? ' extra' + (opts.act && opts.glow === 'g-sum' ? ' x-ready' : '') : '';   // Extra Deck: viola; scintilla se puoi evocare
   const sparks = ext.includes('x-ready') ? '<span class="x-run"><i></i><i class="b"></i></span><span class="x-sparks">' + Array.from({ length: 10 }, (_, k) => `<i style="--x:${(8 + (k * 37) % 84)}%;--dl:${(k * 0.17).toFixed(2)}s"></i>`).join('') + '</span>' : '';
   return `<button class="dpile${any}${glow}${rem}${ext}" data-pile="${p}|${loc}">${sparks}
-    ${top && faceup ? `<img src="${imgS(top.code)}" alt="" decoding="sync" onerror="this.classList.add('noimg')">` : count ? '<span class="back"></span>' : ''}
+    ${top && faceup ? `<img src="${imgS(top.code)}" alt="" decoding="sync" onerror="this.classList.add('noimg')">` : count ? backHTML(p) : ''}
     <b>${count}</b><small>${label}</small></button>`;
 }
 
@@ -2267,7 +2272,7 @@ function render() {
   D.prevHand = handCount;
   const oppHand = S[op].hand.map((c, i) => c && c.isPublic && c.code
     ? cardHTML(c, op, L.HAND, i, { upright: true })
-    : '<span class="back mini"></span>').join('');
+    : backHTML(op, 'mini')).join('');
 
   let bar = '';
   if (D.over) bar = `<button class="btn primary" data-do="again">Rigioca</button><button class="btn" data-do="exit">Esci</button>`;
@@ -3117,7 +3122,7 @@ function fly(fx) {
   }
   const el = document.createElement('div');
   el.className = 'dfly';
-  el.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
+  el.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : backHTML(fx.from.controller);
   Object.assign(el.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
   document.body.appendChild(el);
   const isCell = toEl.classList.contains('dc');
@@ -3176,7 +3181,7 @@ function portalBanish(fx, a, b, show, toEl) {
   later(() => vf.remove(), 1300);
   const card = document.createElement('div');
   card.className = 'dfly dportal-card';
-  card.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
+  card.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : backHTML(fx.from.controller);
   Object.assign(card.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
   document.body.appendChild(card);
   // la carta trema, si solleva un attimo e poi viene risucchiata ruotando
@@ -3197,7 +3202,7 @@ function portalBanish(fx, a, b, show, toEl) {
     const p2 = makePortal(bx, by, Math.max(b.width, b.height) * 2.3, 'out');
     const c2 = document.createElement('div');
     c2.className = 'dfly dportal-card';
-    c2.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>';
+    c2.innerHTML = show ? `<img src="${imgS(fx.code)}" alt="">` : backHTML(fx.from.controller);
     const w = a.width * 0.8, h = a.height * 0.8;
     Object.assign(c2.style, { left: bx - w / 2 + 'px', top: by - h / 2 + 'px', width: w + 'px', height: h + 'px' });
     document.body.appendChild(c2);
@@ -3564,7 +3569,7 @@ function burnCard(fx) {
   c.className = 'dburn';
   Object.assign(c.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
   c.style.setProperty('--ox', ox + '%'); c.style.setProperty('--oy', oy + '%');
-  c.innerHTML = (fx.code ? `<img src="${imgS(fx.code)}" alt="">` : '<span class="back"></span>') + '<i class="bn-edge"></i>';
+  c.innerHTML = (fx.code ? `<img src="${imgS(fx.code)}" alt="">` : backHTML(fx.from.controller)) + '<i class="bn-edge"></i>';
   document.body.appendChild(c);
   later(() => c.remove(), 1550);
   sfx('move');
@@ -3606,7 +3611,7 @@ function flipCover(fx, delay) {
   const ov = document.createElement('div');
   ov.className = 'dflipov' + (el.classList.contains('def') ? ' def' : '');
   Object.assign(ov.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
-  ov.innerHTML = '<span class="back"></span>';
+  ov.innerHTML = backHTML(+fx.key.split('|')[0]);
   document.body.appendChild(ov);
   el.style.visibility = 'hidden';
   fx.cover = ov;
@@ -4098,7 +4103,7 @@ function tileHTML(c, i, on) {
   const facedown = !D.askOpp && c.controller !== D.me && ((c.position & 0xA) || [L.DECK, L.HAND, L.EXTRA].includes(c.location));
   const where = (LOC_NAME[c.location] || '') + (c.controller !== D.me ? ' · avv.' : '');
   const extra = c.amount !== undefined && c.amount > 0 ? ` · ${c.amount & 0xffff}${c.amount >>> 16 ? '/' + (c.amount >>> 16) : ''}` : '';
-  return `<button class="dtile${on ? ' on' : ''}" data-i="${i}"${facedown || !c.code ? '' : ` data-code="${c.code}"`}>${facedown || !c.code ? '<span class="back"></span>' : `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">`}
+  return `<button class="dtile${on ? ' on' : ''}" data-i="${i}"${facedown || !c.code ? '' : ` data-code="${c.code}"`}>${facedown || !c.code ? backHTML(c.controller) : `<img src="${imgS(c.code)}" alt="" loading="lazy" onerror="this.classList.add('noimg')">`}
     <span>${esc(facedown || !c.code ? 'Carta coperta' : nameOf(c.code))}</span><small>${esc(where + extra)}</small></button>`;
 }
 
@@ -4450,7 +4455,7 @@ function revealDraw(code, from, done) {
   const v = view();
   const el = document.createElement('div');
   el.className = 'ddraw-card';
-  el.innerHTML = `<div class="ddc-inner"><span class="back ddc-back"></span><img class="ddc-front" src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>`;
+  el.innerHTML = `<div class="ddc-inner">${backHTML(D.me, 'ddc-back')}<img class="ddc-front" src="${imgL(code)}" alt="" onerror="this.src='${imgS(code)}'"></div>`;
   // un po' più grande del Deck, appena sopra di esso
   const W = Math.min(from.width * 1.9, 150), H = W * 86 / 59;
   const cx = Math.min(window.innerWidth - W / 2 - 8, Math.max(W / 2 + 8, from.left + from.width / 2 - W * 0.6));
@@ -4589,6 +4594,7 @@ async function start(cfg, rep) {
   setFxLevel(reduceMotion() || GFX === 'low' ? 0 : GFX === 'high' ? 1 : 0.5);
   fxOn();   // WebGL e shader si preparano adesso, durante il caricamento, non alla prima particella in pieno duello   // campo in prospettiva, carte con spessore e ombra
   startArena(cfg.arena || 'classic');
+  for (const x of [cfg.mine, cfg.opp]) { const u = sleeveUrl(x && x.sleeve); if (u) new Image().src = u; }   // sleeve pronte prima della prima mano
   v.querySelector('.duel-status').innerHTML = '<b>Duello</b><small>Preparazione…</small>';
   const body = v.querySelector('.duel-body');
   const steps = [];
@@ -4639,7 +4645,7 @@ function saveReplay() {
   if (!D || D.sim || D.watch || D.savedReplay || D.history.length < 4) return;
   D.savedReplay = true;
   const c = D.cfg;
-  const side = x => ({ name: x.name, cards: x.cards, hand: x.hand || [], board: x.board || null, versions: x.versions || null });
+  const side = x => ({ name: x.name, cards: x.cards, hand: x.hand || [], board: x.board || null, versions: x.versions || null, sleeve: x.sleeve || null, holo: !!x.holo });
   const r = {
     v: 1, id: Date.now().toString(36), at: Date.now(), mine: c.mine.name || 'Tu', opp: c.opp.name || 'Avversario',
     result: !D.over ? 'stop' : D.over.winner === D.me ? 'won' : D.over.winner < 0 ? 'draw' : 'lost',

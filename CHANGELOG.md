@@ -5,6 +5,15 @@ Ogni versione corrisponde a una pubblicazione dell'app (il numero è la versione
 
 ---
 
+## 30 dicembre 2026
+
+### v144 — Sleeve per i deck
+- Ogni deck Yu-Gi-Oh! può avere la sua **sleeve**: 16 disegni, più il retro classico.
+- Si sceglie dal menu del deck (⋮) o da Duella, toccando il riquadro del deck: vale per il tuo e per quello dell'avversario.
+- Tasto **✨ Holo** nella scelta della sleeve: un riflesso arcobaleno scorre sulle carte. Si attiva deck per deck e si vede anche in duello (fermo con la grafica Bassa).
+- Nel duello la sleeve si vede su Deck, Extra Deck, carte coperte, mano dell'avversario, pescata e animazioni. Una carta coperta che cambia controllo tiene la sleeve del proprietario.
+- La scelta è salvata nel deck: segue account, backup, duplicati e replay. "Prepara per giocare offline" scarica anche le sleeve usate.
+
 ## 29 dicembre 2026
 
 ### v143 — Amici

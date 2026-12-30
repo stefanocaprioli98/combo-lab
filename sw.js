@@ -1,9 +1,9 @@
 /* Service worker: rende l'app utilizzabile offline.
    - file dell'app: prima la rete (così gli aggiornamenti arrivano subito), poi la cache
-   - immagini carte: prima la cache (scaricate una sola volta)
+   - immagini carte e sleeve: prima la cache (scaricate una sola volta)
    - API carte: prima la rete, poi la cache
    - librerie Firebase: prima la cache (così il login funziona anche offline) */
-const VERSION = 'v143';
+const VERSION = 'v144';
 const SHELL_CACHE = 'combolab-shell-' + VERSION;
 const IMG_CACHE = 'combolab-img';
 const API_CACHE = 'combolab-api';
@@ -80,6 +80,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(cacheFirst(req, IMG_CACHE));
   } else if (url.hostname === 'db.ygoprodeck.com') {
     e.respondWith(networkFirst(req, API_CACHE, 8000, () => fetch(req)));
+  } else if (url.origin === self.location.origin && url.pathname.includes('/sleeves/')) {
+    e.respondWith(cacheFirst(req, IMG_CACHE));   // sleeve: non cambiano, restano anche dopo un aggiornamento
   } else if (url.origin === self.location.origin) {
     e.respondWith(networkFirst(req, SHELL_CACHE, 3500, () => fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })));
   }

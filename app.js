@@ -1391,7 +1391,8 @@ function renderDuelSetup() {
             <span class="dc-txt"><b>${esc(d.name)}</b><small>${duelCounts(d)} <i>Main-Extra-Side</i> · ${FORMATS[fmtOf(d)] ? FORMATS[fmtOf(d)].label : ''}</small></span>
           </button>`;
         }).join('')}</div>
-        <button class="btn" id="coverBtn" style="width:100%;margin-top:12px">🖼 Cambia l'immagine di "${esc(pick[side].name)}"</button>`, { tall: true });
+        <button class="btn" id="coverBtn" style="width:100%;margin-top:12px">🖼 Cambia l'immagine di "${esc(pick[side].name)}"</button>
+        <button class="btn" id="sleeveBtn" style="width:100%;margin-top:8px">🎴 Sleeve: ${esc(sleeveName(pick[side]))}</button>`, { tall: true });
       document.querySelectorAll('#sheet .dc-row').forEach(r => {
         r.onclick = () => {
           pick[side] = decks.find(d => d.id === r.dataset.id);
@@ -1401,6 +1402,7 @@ function renderDuelSetup() {
         };
       });
       $('#coverBtn').onclick = () => chooseDuelCover(pick[side]);
+      $('#sleeveBtn').onclick = () => chooseSleeve(pick[side]);
     };
   });
 
@@ -1412,6 +1414,8 @@ function renderDuelSetup() {
     try {
       const m = await import('./duel.js');
       const r = await m.prepareOffline(ygo.map(d => ({ cards: duelDeckCards(d), names: duelDeckNames(d), versions: deckVersions(d), rules: fmtOf(d) === 'edison' ? 'edison' : 'modern' })), t => { info.textContent = t; });
+      // sleeve dei deck: il service worker le salva quando vengono scaricate
+      await Promise.all([...new Set(ygo.map(d => sleeveUrl(d.sleeve)).filter(Boolean))].map(u => fetch(u).catch(() => {})));
       // anche il resto dell'app: font e pagine già salvati dal service worker
       settings.duelOffline = { at: Date.now(), decks: ygo.length, cards: r.cards };
       saveJSON(KEY_SETTINGS, settings);
@@ -1481,12 +1485,71 @@ function renderDuelSetup() {
     btn.disabled = true;
     try {
       const m = await import('./duel.js');
-      await m.openDuel({ steps: sandbox && !!settings.duel.enh, both: sandbox && !!settings.duel.both, test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine).concat(sbExtraCodes(boards.mine)), names: { ...duelDeckNames(mine), ...sbExtraNames(boards.mine) }, hand: hands.mine, board: boards.mine, versions: deckVersions(mine) }, opp: { name: opp.name, cards: duelDeckCards(opp).concat(sbExtraCodes(boards.opp)), names: { ...duelDeckNames(opp), ...sbExtraNames(boards.opp) }, hand: hands.opp, board: boards.opp, versions: deckVersions(opp) }, first: firstSel, ai, speed, arena, gfx, view3d: view3d !== 'flat', fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
+      await m.openDuel({ steps: sandbox && !!settings.duel.enh, both: sandbox && !!settings.duel.both, test: testMode || sandbox, sandbox, mine: { name: mine.name, cards: duelDeckCards(mine).concat(sbExtraCodes(boards.mine)), names: { ...duelDeckNames(mine), ...sbExtraNames(boards.mine) }, hand: hands.mine, board: boards.mine, versions: deckVersions(mine), sleeve: mine.sleeve, holo: !!mine.holo }, opp: { name: opp.name, cards: duelDeckCards(opp).concat(sbExtraCodes(boards.opp)), names: { ...duelDeckNames(opp), ...sbExtraNames(boards.opp) }, hand: hands.opp, board: boards.opp, versions: deckVersions(opp), sleeve: opp.sleeve, holo: !!opp.holo }, first: firstSel, ai, speed, arena, gfx, view3d: view3d !== 'flat', fieldArena: fieldBg === 'field', rules: fmtOf(mine) === 'edison' ? 'edison' : 'modern' });
     } catch (e) {
       console.error(e);
       toast('Non riesco ad aprire il duello: controlla la connessione');
     } finally { btn.disabled = false; }
   };
+}
+
+/* ---------- sleeve: il retro delle carte, una per deck (d.sleeve) ----------
+   Per aggiungerne una: immagine 480x720 in sleeves/<id>.webp e una riga qui.
+   Il service worker le tiene in memoria: se cambi un'immagine, usa un id nuovo. */
+const SLEEVES = {
+  'dark-magician': 'Mago Nero',
+  'kuriboh-mago': 'Kuriboh Mago Nero',
+  'blue-eyes-ultimate': 'Drago Finale Occhi Blu',
+  'toon-ultimate': 'Drago Finale Occhi Blu Toon',
+  'red-eyes-metal': 'Drago Nero di Metallo Occhi Rossi',
+  'slifer': 'Slifer il Drago del Cielo',
+  'ra': 'Il Drago Alato di Ra',
+  'summoned-skull': 'Teschio Evocato',
+  'summoned-skull-fulmini': 'Teschio Evocato (fulmini)',
+  'jinzo': 'Jinzo',
+  'cyber-twin': 'Cyber Drago Gemello',
+  'ancient-gear': 'Drago Ingranaggio Antico',
+  'dreadmaster': 'Dreadmaster',
+  'harpie': 'Arpia',
+  'solemn-judgment': 'Giudizio Solenne',
+  'metamorphosis': 'Metamorfosi'
+};
+const hasSleeve = id => typeof id === 'string' && Object.prototype.hasOwnProperty.call(SLEEVES, id);
+const sleeveUrl = id => hasSleeve(id) ? `sleeves/${id}.webp` : '';
+const sleeveName = d => hasSleeve(d.sleeve) ? SLEEVES[d.sleeve] + (d.holo ? ' ✨ holo' : '') : 'classica';
+/* retro di una carta: sleeve (anche holo) oppure retro classico; usato nella scelta e nel duello */
+function sleeveBackHTML(id, holo, cls = '') {
+  const u = sleeveUrl(id);
+  return `<span class="back${cls ? ' ' + cls : ''}${u ? ' sleeve' + (holo ? ' holo' : '') : ''}"${u ? ` style="--sl:url('${u}')"` : ''}></span>`;
+}
+/* scelta della sleeve e dell'effetto holo (d.holo): si salva a ogni tocco, il foglio resta aperto per provarle */
+function chooseSleeve(d) {
+  openSheet(`<h2>Sleeve di "${esc(d.name)}"</h2>
+    <div class="row-btns"><button class="btn" id="holoBtn"></button><button class="btn primary" id="sleeveOk">Fatto</button></div>
+    <div class="cover-grid sleeve-grid">${[['', 'Classica'], ...Object.entries(SLEEVES)]
+      .map(([id, name]) => `<button data-id="${id}">${sleeveBackHTML(id, false)}<em>${esc(name)}</em></button>`).join('')}</div>`, { tall: true });
+  const grid = $('#sheet .sleeve-grid'), holo = $('#holoBtn');
+  const draw = () => {
+    const cur = hasSleeve(d.sleeve) ? d.sleeve : '';
+    grid.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('on', b.dataset.id === cur);
+      b.setAttribute('aria-pressed', b.dataset.id === cur);
+      b.querySelector('.back').classList.toggle('holo', !!d.holo && !!b.dataset.id);
+    });
+    holo.textContent = `✨ Holo: ${d.holo ? 'sì' : 'no'}`;
+    holo.setAttribute('aria-pressed', !!d.holo);
+    holo.classList.toggle('holo-on', !!d.holo);
+  };
+  const changed = () => { d.updated = Date.now(); saveData(); draw(); };
+  grid.onclick = e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.id) d.sleeve = b.dataset.id; else delete d.sleeve;
+    changed();
+  };
+  holo.onclick = () => { if (d.holo) delete d.holo; else d.holo = true; changed(); };
+  $('#sleeveOk').onclick = () => { dismissSheet(); toast(`Sleeve: ${sleeveName(d)}`); };
+  draw();
 }
 
 /* scelta dell'immagine del deck tra i suoi mostri */
@@ -3440,6 +3503,7 @@ function deckMenu(id, fromDeck) {
     ${mtg ? '' : `<button data-a="combo">${icon('plus')} Nuova combo con questo deck</button>`}
     ${fromDeck ? '' : `<button data-a="rename">${icon('edit')} Rinomina</button>`}
     ${mtg ? '' : `<button data-a="format">${icon('board')} Formato: ${FORMATS[fmtOf(d)].label}</button>`}
+    ${mtg ? '' : `<button data-a="sleeve">${icon('hand')} Sleeve: ${esc(sleeveName(d))}</button>`}
     ${fromDeck ? `<button data-a="sort">${icon('layout')} Riordina per tipo</button>` : ''}
     <button data-a="dup">${icon('copy')} Duplica</button>
     ${mtg ? `<button data-a="mtgtxt">${icon('download')} Esporta lista (.txt)</button>
@@ -3450,6 +3514,7 @@ function deckMenu(id, fromDeck) {
     const a = e.target.closest('button')?.dataset.a;
     if (!a) return;
     if (a === 'open') { dismissSheet(); openDeck(id); }
+    else if (a === 'sleeve') { dismissSheet(); chooseSleeve(d); }
     else if (a === 'format') { dismissSheet(); changeDeckFormat(d); }
     else if (a === 'sort') { dismissSheet(); sortDeck(d); d.updated = Date.now(); saveData(); renderDeck(); toast('Carte riordinate per tipo'); }
     else if (a === 'combo') { dismissSheet(); if (currentDeck) closeDeck(); newCombo(id); }
